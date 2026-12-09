@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from urllib.parse import quote
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -30,6 +30,14 @@ class Settings(BaseSettings):
 
     llm_enabled: bool = False
     allowed_origins: str = ""
+
+    @field_validator("allowed_origins")
+    @classmethod
+    def _no_wildcard_origin(cls, v: str) -> str:
+        # Credentialed CORS with "*" would let any site call the API with the session cookie.
+        if "*" in v:
+            raise ValueError("ALLOWED_ORIGINS must list explicit origins, not a wildcard")
+        return v
 
     @property
     def sqlalchemy_url(self) -> str:

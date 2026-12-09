@@ -12,6 +12,7 @@ x-app: &app
     LLM_ENABLED: "false"
     ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
   secrets: [db_password, master_key, hmac_key]
+  security_opt: ["no-new-privileges:true"]
   networks: [internal]
 
 services:
@@ -38,6 +39,12 @@ services:
     image: caddy:2
     restart: unless-stopped
     command: caddy file-server --root /srv --listen :80
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    security_opt: ["no-new-privileges:true"]
     volumes:
       - ./web:/srv:ro
     mem_limit: 64m
@@ -61,6 +68,11 @@ services:
   worker:
     <<: *app
     command: procrastinate --app=arthashastra.agents.app.app worker --concurrency 4
+    healthcheck:
+      test: ["CMD", "procrastinate", "--app=arthashastra.agents.app.app", "healthchecks"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
     depends_on:
       api: { condition: service_healthy }
     mem_limit: 512m
@@ -92,6 +104,12 @@ services:
       PGDATABASE: arthashastra
       PGPASSFILE: /tmp/.pgpass
     secrets: [db_password, age_recipient]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f entrypoint.sh >/dev/null"]
+      interval: 60s
+      timeout: 3s
+      retries: 3
     volumes:
       - backups:/backups
     depends_on:

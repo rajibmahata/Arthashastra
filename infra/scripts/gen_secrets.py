@@ -1,8 +1,13 @@
-"""Create dev secrets in ./secrets if missing. Never overwrites. Run: make secrets."""
+"""Create DEV secrets in ./secrets if missing. Never overwrites. Run: make secrets.
+
+Production: generate the age identity offline and put only its public recipient on the
+server. A private key on the same host as the backups defeats the encryption.
+"""
 
 from __future__ import annotations
 
 import base64
+import os
 import secrets
 import subprocess
 import sys
@@ -17,17 +22,20 @@ def write(name: str, value: str) -> None:
         print(f"keep   {name}")
         return
     path.write_text(value, encoding="utf-8", newline="")
+    os.chmod(path, 0o600)
     print(f"create {name}")
 
 
 def age_recipient() -> str:
     """Public key of a throwaway age identity. The private key is printed once to a local file."""
     out = subprocess.run(  # noqa: S603
-        ["docker", "run", "--rm", "alpine:3", "sh", "-c", "apk add -q age >/dev/null && age-keygen 2>&1"],  # noqa: S607
+        ["docker", "run", "--rm", "alpine:3.20", "sh", "-c", "apk add -q age >/dev/null && age-keygen 2>&1"],  # noqa: S607
         check=True, capture_output=True, text=True,
     ).stdout
     pub = next(line.split(": ", 1)[1].strip() for line in out.splitlines() if "public key" in line)
-    (ROOT / "age_identity.dev.txt").write_text(out, encoding="utf-8")
+    ident = ROOT / "age_identity.dev.txt"
+    ident.write_text(out, encoding="utf-8")
+    os.chmod(ident, 0o600)
     return pub
 
 

@@ -2,8 +2,8 @@
 COMPOSE := docker compose -f infra/docker-compose.yml -f infra/docker-compose.dev.yml
 UV := uv run --project services
 PY_SRC := services/arthashastra
-SEMGREP_IMAGE := semgrep/semgrep:latest
-GITLEAKS_IMAGE := zricethezav/gitleaks:latest
+SEMGREP_IMAGE := semgrep/semgrep@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062
+GITLEAKS_IMAGE := zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
 
 .PHONY: dev down secrets test lint security e2e accuracy perf qa smoke
 

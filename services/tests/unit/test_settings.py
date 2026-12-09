@@ -18,3 +18,28 @@ def test_settings_secret_file(tmp_path: Path) -> None:
 def test_database_url_wins() -> None:
     s = Settings(database_url="postgresql+psycopg://a:b@h:1/d")
     assert s.sqlalchemy_url.endswith("@h:1/d")
+
+
+def test_secret_never_in_logs(tmp_path: Path, capsys) -> None:  # type: ignore[no-untyped-def]
+    import structlog
+
+    from arthashastra.logging import configure_logging
+
+    (tmp_path / "db_password").write_text("s3cr3t-value")
+    s = Settings(_secrets_dir=str(tmp_path))  # type: ignore[call-arg]
+    configure_logging()
+    structlog.get_logger().info("settings_loaded", settings=repr(s), db_password=s.db_password)
+    out = capsys.readouterr().out
+    assert "s3cr3t-value" not in out
+
+
+def test_wildcard_origin_rejected() -> None:
+    import pytest
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        Settings(allowed_origins="*")
+    assert Settings(allowed_origins="https://a.in, https://b.in").cors_origins == [
+        "https://a.in",
+        "https://b.in",
+    ]

@@ -30,6 +30,6 @@ def test_alembic_roundtrip(pg_url: str) -> None:
 
 async def test_procrastinate_schema(pg_url: str) -> None:
     s = Settings(database_url=pg_url)
-    assert await ensure_procrastinate_schema(s) is True
+    await ensure_procrastinate_schema(s)  # applies once, or no-op on a reused database
     assert _query(s.conninfo, "SELECT to_regclass('procrastinate_jobs') IS NOT NULL") is True
-    assert await ensure_procrastinate_schema(s) is False  # second run is a no-op
+    assert await ensure_procrastinate_schema(s) is False  # a further run is always a no-op
