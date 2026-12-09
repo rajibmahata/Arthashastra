@@ -5,7 +5,7 @@ Build in order. One milestone per branch. Each milestone ends with `make qa` gre
 | # | Milestone | Lead subagent | Support | Done when |
 | --- | --- | --- | --- | --- |
 | M0 | Repo scaffold: monorepo layout, Docker Compose (caddy, web, api, worker, postgres, backup), Makefile, CI, pre-commit | devops-engineer | solution-architect | `make dev` starts all containers; `/health` green; CI runs empty test suite |
-| M1 | Security foundation: crypto module (AES-GCM envelope, HMAC), keygen, masking, auth (argon2, TOTP, passkeys), audit log | security-engineer | backend-engineer | ACS.1, ACS.2, AC1.2 pass; crypto unit tests 100% |
+| M1 | Security foundation: crypto module (AES-GCM envelope, HMAC), keygen, masking, auth (argon2, TOTP, passkeys), audit log; owns the tables users, webauthn_credentials, audit_log, devices, sessions, recovery_codes and the wrapped data key (ADR 002); first user via CLI (ADR 003) | security-engineer | backend-engineer | ACS.1, ACS.2, AC1.2 pass; crypto unit tests 100% |
 | M2 | Data model + migrations + seed taxonomy, merchant directory, system rules | database-engineer | data-parser-engineer | Alembic upgrade/downgrade clean; seed loads; AC1.1 passes |
 | M3 | Agent runtime: Procrastinate setup, ingest agent, retry policy, health, housekeeping | backend-engineer | devops-engineer | AC2.2 passes; failed job creates alert |
 | M4 | SMS parser + short codes for owner banks with golden fixtures; parse agent; dedup agent | data-parser-engineer | qa-engineer | AC5.1 to AC5.3, AC6.1, AC6.2 pass |

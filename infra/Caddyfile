@@ -1,0 +1,32 @@
+{
+	# Only 80 and 443 are public. Automatic HTTPS (Lets Encrypt) in production.
+	admin off
+}
+
+{$SITE_ADDRESS:localhost} {
+	# "internal" = Caddy local CA (dev). Production sets CADDY_TLS to the ACME contact email.
+	tls {$CADDY_TLS:internal}
+
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	request_body {
+		max_size 20MB
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		reverse_proxy web:80
+	}
+}

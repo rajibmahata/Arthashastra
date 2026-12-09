@@ -1,0 +1,64 @@
+"""Application settings. Secrets come from Docker secret files, never from git or logs."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from urllib.parse import quote
+
+from pydantic import SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="",
+        secrets_dir="/run/secrets",
+        extra="ignore",
+    )
+
+    environment: str = "dev"
+    database_url: str | None = None
+    db_host: str = "db"
+    db_port: int = 5432
+    db_name: str = "arthashastra"
+    db_user: str = "arthashastra"
+    db_password: SecretStr | None = None
+    db_connect_timeout_s: int = 3
+
+    master_key: SecretStr | None = None
+    hmac_key: SecretStr | None = None
+
+    llm_enabled: bool = False
+    allowed_origins: str = ""
+
+    @field_validator("allowed_origins")
+    @classmethod
+    def _no_wildcard_origin(cls, v: str) -> str:
+        # Credentialed CORS with "*" would let any site call the API with the session cookie.
+        if "*" in v:
+            raise ValueError("ALLOWED_ORIGINS must list explicit origins, not a wildcard")
+        return v
+
+    @property
+    def sqlalchemy_url(self) -> str:
+        """Async SQLAlchemy URL (psycopg 3 driver)."""
+        if self.database_url:
+            return self.database_url
+        pw = quote(self.db_password.get_secret_value(), safe="") if self.db_password else ""
+        return (
+            f"postgresql+psycopg://{self.db_user}:{pw}@{self.db_host}:{self.db_port}/{self.db_name}"
+        )
+
+    @property
+    def conninfo(self) -> str:
+        """Plain libpq URL for psycopg and Procrastinate."""
+        return self.sqlalchemy_url.replace("postgresql+psycopg://", "postgresql://", 1)
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [o.strip() for o in self.allowed_origins.split(",") if o.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

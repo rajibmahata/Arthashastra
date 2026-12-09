@@ -45,7 +45,7 @@ One place that shows where every rupee goes (spending, EMI, investment, transfer
 
 | Area | Requirement |
 | --- | --- |
-| Privacy | Raw SMS never leaves the phone unfiltered; never stored on server |
+| Privacy | Raw SMS never leaves the phone unfiltered; the server keeps a body (encrypted) only while its parse fails, max 30 days (CLAUDE.md rule 2, docs/07-SECURITY.md) |
 | Security | Field-level AES-256-GCM for PII; 2FA; see 07-SECURITY.md |
 | Accuracy | >= 95% correct classification on monthly 50-sample audit |
 | Performance | SMS batch of 500 processed end to end < 60 s on a 2 vCPU VPS; dashboard API p95 < 300 ms |

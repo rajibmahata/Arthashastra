@@ -1,0 +1,6 @@
+# Dev overrides: unprivileged ports, same stack. Used by `make dev`.
+services:
+  caddy:
+    ports: !override
+      - "8080:80"
+      - "8443:443"
