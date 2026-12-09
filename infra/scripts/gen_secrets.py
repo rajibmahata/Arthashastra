@@ -22,7 +22,9 @@ def write(name: str, value: str) -> None:
         print(f"keep   {name}")
         return
     path.write_text(value, encoding="utf-8", newline="")
-    os.chmod(path, 0o600)
+    # Compose bind-mounts file secrets with the host mode, and the containers run as other
+    # uids (api 10001, backup 70). So files are 0644 and the directory is 0700 (owner only).
+    os.chmod(path, 0o644)
     print(f"create {name}")
 
 
@@ -41,6 +43,7 @@ def age_recipient() -> str:
 
 def main() -> int:
     ROOT.mkdir(exist_ok=True)
+    os.chmod(ROOT, 0o700)
     write("db_password", secrets.token_urlsafe(24))
     write("master_key", base64.b64encode(secrets.token_bytes(32)).decode())
     write("hmac_key", base64.b64encode(secrets.token_bytes(32)).decode())

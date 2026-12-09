@@ -13,6 +13,7 @@ import structlog
 # (skill secure-field step 5).
 REDACTED_KEYS: set[str] = {
     "password",
+    "db_password",
     "new_password",
     "pdf_password",
     "token",

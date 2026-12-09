@@ -30,6 +30,7 @@ def test_secret_never_in_logs(tmp_path: Path, capsys) -> None:  # type: ignore[n
     configure_logging()
     structlog.get_logger().info("settings_loaded", settings=repr(s), db_password=s.db_password)
     out = capsys.readouterr().out
+    assert "settings_loaded" in out  # the line really was written
     assert "s3cr3t-value" not in out
 
 

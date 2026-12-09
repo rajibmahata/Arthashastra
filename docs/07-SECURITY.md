@@ -34,6 +34,8 @@ Goal: a stolen server, database dump or backup reveals nothing useful. No system
 
 ## Key management
 
+- Secret files: `secrets/` is mode 0700 (owner only) and the files inside are 0644, because Compose bind-mounts file secrets with host modes and the containers run as non-root uids. On the VPS, restrict who can enter the directory instead of the file modes.
+
 - MASTER_KEY generated once (`python -m arthashastra.security.keygen`), stored as Docker secret and in an offline password manager.
 - Rotation: new master key re-wraps per-user data keys; no bulk re-encryption needed.
 - Loss of MASTER_KEY = loss of encrypted fields. Document backup of the key.
