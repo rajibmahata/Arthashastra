@@ -1,0 +1,32 @@
+# secrets
+secrets/*
+!secrets/*.example
+.env
+.env.*
+*.pem
+*.key
+*.age
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.egg-info/
+# node / expo
+node_modules/
+.expo/
+dist/
+# os / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+# local claude
+.claude/settings.local.json
+# backups
+backups/

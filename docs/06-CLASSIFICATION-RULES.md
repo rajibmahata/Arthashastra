@@ -1,0 +1,106 @@
+# 06 - Categories, Classification and Validation Rules
+
+## Category taxonomy (seed)
+
+Level 1 flow types (system, fixed): `income`, `spending`, `emi`, `investment`, `transfer_person`, `own_move`, `refund`.
+
+| Flow type | Level 2 categories |
+| --- | --- |
+| income | Salary, Interest, Cashback, Dividend, Other income |
+| spending | Food and dining, Groceries, Transport and fuel, Shopping, Bills and utilities, Rent and housing, Health, Education, Subscriptions, Travel, Entertainment, Insurance, Tax, Cash, Fees and charges, Personal care, Gifts and donations, Other |
+| emi | Home loan, Car loan, Personal loan, Education loan, Card EMI, Other loan |
+| investment | Mutual funds, Stocks and ETFs, PPF, EPF, NPS, FD and RD, Gold, Other investment |
+| transfer_person | Family, Friends, Rent to landlord, Lending, Other person |
+| own_move | Self transfer, Credit card bill, Wallet top-up |
+| refund | Refund, Reversal |
+
+Level 3 = merchant or instrument, created automatically.
+
+## Normalisation of counterparty text
+
+1. Uppercase, collapse spaces.
+2. Remove prefixes: `UPI/`, `UPI-`, `IMPS/`, `NEFT/`, `POS `, `ECOM `, `BIL/`, `ONL/`, `ACH/`, `NACH/`.
+3. Remove reference numbers (runs of 6+ digits), dates, city names list, suffixes `PVT LTD`, `PRIVATE LIMITED`, `LTD`, `INDIA`, `IN`.
+4. UPI handle: split `name@bank`; personal if local part is a 10-digit phone or matches a person name pattern and no merchant match.
+5. rapidfuzz `token_set_ratio >= 90` against merchant_directory and existing counterparties.
+
+## Bank short-code dictionary
+
+| Code | Mode | Meaning |
+| --- | --- | --- |
+| UPI, UPI/P2A, UPI/P2M | upi | UPI to person (P2A) or merchant (P2M) |
+| IMPS, NEFT, RTGS | imps / neft / rtgs | Bank transfer |
+| NACH DR, ACH DR, ACH-DR, ECS | nach / ecs | Auto-debit mandate |
+| SI | si | Standing instruction |
+| POS | pos | Card swipe |
+| ECOM, ONLINE | ecom | Online card payment |
+| ATM WDL, ATW, NWD, CASH WDL | atm | Cash withdrawal |
+| BIL, ONL, BPAY, BBPS | bill | Bill payment |
+| INFT, MMT, TPT | internal | Internal / mobile / third-party transfer within bank |
+| CHQ, CLG, CTS | cheque | Cheque clearing |
+| REV, RVSL, REVERSAL | (inherits) | Reversal of earlier transaction |
+| CHRG, FEE, GST ON, SMS CHGS | other | Bank charges |
+| INT.PD, INT CR, CR INT | other | Interest credited |
+| MANDATE, AUTOPAY | upi / nach | Recurring mandate |
+
+## Rule engine
+
+Rules are rows in `rules` with `layer`, `priority`, `conditions` (JSON) and `action` (JSON). First match wins in this layer order:
+
+| Layer | Name | Source | Example |
+| --- | --- | --- | --- |
+| 1 | user | User corrections | counterparty_hmac = X -> Food and dining / Swiggy |
+| 2 | ownership | Registered own accounts, cards, UPI IDs | counterparty in own payment_ids -> own_move / Self transfer |
+| 3 | structural | System rules on codes and keywords | mode = nach AND counterparty.kind in (bank, nbfc) -> emi |
+| 4 | recurrence | recurring_series | belongs to active series kind=subscription -> Subscriptions |
+| 5 | directory | merchant_directory | SWIGGY -> Food and dining |
+| 6 | ml | scikit-learn | TF-IDF(char 3-5 grams of normalised text + mode + amount bucket) -> LogisticRegression |
+| 7 | llm | GPT-5 nano (optional) | masked text + fixed category list, JSON schema output |
+| 8 | review | User | needs_review |
+
+Condition operators: `eq`, `in`, `contains_any`, `regex`, `amount_between`, `direction`, `mode_in`, `counterparty_kind_in`, `day_of_month_between`, `same_amount_as_series`.
+
+Confidence: layers 1 to 3 = 1.0; layer 4 = 0.95; layer 5 = 0.9; layer 6 = model probability; layer 7 = min(model stated, 0.85). Auto-accept threshold 0.80.
+
+## Identification rules (structural layer)
+
+| Type | Conditions (all must match) | Action |
+| --- | --- | --- |
+| Salary | credit; mode in (neft, imps, rtgs); payer = configured employer OR same payer monthly within +/-5 days and +/-20% amount | income / Salary |
+| EMI | debit; mode in (nach, ecs, si) OR text contains EMI/LOAN; payee kind in (bank, nbfc) | emi / loan by lender, link loans row |
+| SIP | debit; mode in (nach, ach, upi mandate); payee matches BSE STAR MF, NSE MFSS, AMC names, CAMS, KFINTECH, broker | investment / Mutual funds, status confirmed when CAS purchase same amount within 7 days |
+| Broker funding | debit to broker (directory kind=broker) | investment / Stocks and ETFs |
+| PPF / NPS / RD / FD | contains PPF, NPS, PRAN, RD, FD, TERM DEPOSIT | investment / matching category |
+| Credit card bill | debit; payee is own card (payment_ids) OR text contains CC/CARD PAYMENT AND amount equals last card statement due | own_move / Credit card bill |
+| Self transfer | debit on own account A and credit on own account B, same amount, within 2 days | own_move / Self transfer (both legs) |
+| Transfer to person | debit; mode in (upi, imps, neft); counterparty kind = person; no directory match | transfer_person / Other person; if monthly repeat -> ask Rent or Family |
+| Subscription | MANDATE/AUTOPAY OR recurring merchant same amount monthly/yearly | spending / Subscriptions, recurring |
+| Insurance | payee kind insurer OR contains PREMIUM | spending / Insurance |
+| Tax | contains TDS, ADVANCE TAX, CBDT, SELF ASSESSMENT, CHALLAN | spending / Tax |
+| Cash | mode = atm | spending / Cash |
+| Fees | contains CHRG, FEE, GST ON, SMS CHGS AND payee = own bank AND amount < INR 5,000 | spending / Fees and charges |
+| Refund | credit; contains REV/REFUND/REVERSAL OR matches earlier debit same counterparty and amount within 60 days | refund, linked to original |
+| Interest / cashback | credit; contains INT.PD, INT CR, CASHBACK | income / Interest or Cashback |
+| Wallet top-up | debit to own wallet (payment_ids kind=wallet) | own_move / Wallet top-up |
+
+Ambiguity rule: `AMC` = asset management company if debit >= INR 500 to a fund house; annual maintenance charge if small debit by own bank.
+
+## Validation rules
+
+| ID | Rule | On failure |
+| --- | --- | --- |
+| V1 | Balance continuity: balance_after(prev) +/- amount = balance_after(this) per account, ordered by time | Flag gap; create "missing transaction" alert |
+| V2 | Statement reconciliation: every statement line maps to one transaction and vice versa for the period | List unmatched both sides in /validation/status |
+| V3 | Dedup integrity: no two transactions share the dedup key | Merge, log in audit |
+| V4 | No double counting: own_move never counts in spending; card swipes count, card bill does not | Test enforced in insights |
+| V5 | SIP cross-check: every SIP debit has a CAS purchase within 7 days after next CAS upload | Mark SIP unconfirmed, alert |
+| V6 | EMI cross-check: EMI debit amount equals loans.emi_paise +/- 1 rupee | Alert on mismatch |
+| V7 | Sanity: amount > 3x 90-day median for category | Unusual spend alert |
+| V8 | Salary expected: no salary credit by usual day + 3 | Alert |
+| V9 | Confidence gate: confidence < 0.80 -> needs_review, excluded from insights | Review queue |
+| V10 | Audit: every label change writes audit_log with rule_id and actor | Hard requirement |
+
+## Accuracy measurement
+
+- `make accuracy` runs `arthashastra.classify.eval` on `services/tests/fixtures/labelled/*.jsonl` (real anonymised transactions with gold labels). Report precision per flow type and overall accuracy. Gate: overall >= 95%, own_move and emi >= 99%.
+- Monthly in-app audit: 50 random auto-labelled transactions shown for confirmation; result stored in settings.

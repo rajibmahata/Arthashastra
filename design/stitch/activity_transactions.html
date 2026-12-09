@@ -1,0 +1,322 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Activity — Kosh</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'light-primary': '#003A3E',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#0F5257',
+        'light-on-primary-container': '#E0F2F3',
+        'light-secondary': '#AB3425',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFDAD4',
+        'light-on-secondary-container': '#6D0300',
+        'light-tertiary': '#50290C',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFDBC7',
+        'light-on-tertiary-container': '#4D2609',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7F9FB',
+        'light-on-background': '#191C1E',
+        'light-surface': '#F7F9FB',
+        'light-surface-dim': '#D8DADC',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F4F6',
+        'light-surface-container': '#ECEEF0',
+        'light-surface-container-high': '#E6E8EA',
+        'light-surface-container-highest': '#E0E3E5',
+        'light-on-surface': '#191C1E',
+        'light-surface-variant': '#DBE4E5',
+        'light-on-surface-variant': '#404849',
+        'light-outline': '#707979',
+        'light-outline-variant': '#BFC8C9',
+        'light-inverse-surface': '#2D3133',
+        'light-inverse-on-surface': '#EFF1F3',
+        'light-inverse-primary': '#96D0D6',
+        'dark-primary': '#96D0D6',
+        'dark-on-primary': '#00363A',
+        'dark-primary-container': '#0F5257',
+        'dark-on-primary-container': '#E0F2F3',
+        'dark-secondary': '#FFB4A8',
+        'dark-on-secondary': '#680200',
+        'dark-secondary-container': '#8D1E12',
+        'dark-on-secondary-container': '#FFEDEA',
+        'dark-tertiary': '#F8B991',
+        'dark-on-tertiary': '#4D2609',
+        'dark-tertiary-container': '#6B3F20',
+        'dark-on-tertiary-container': '#FFEDE4',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#101415',
+        'dark-on-background': '#E0E3E5',
+        'dark-surface': '#101415',
+        'dark-surface-dim': '#101415',
+        'dark-surface-bright': '#363A3B',
+        'dark-surface-container-lowest': '#0B0F10',
+        'dark-surface-container-low': '#191C1E',
+        'dark-surface-container': '#1D2022',
+        'dark-surface-container-high': '#272A2C',
+        'dark-surface-container-highest': '#323537',
+        'dark-on-surface': '#E0E3E5',
+        'dark-surface-variant': '#404849',
+        'dark-on-surface-variant': '#BFC8C9',
+        'dark-outline': '#899293',
+        'dark-outline-variant': '#404849',
+        'dark-inverse-surface': '#E0E3E5',
+        'dark-inverse-on-surface': '#2D3133',
+        'dark-inverse-primary': '#2B676C',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Manrope"', 'sans-serif'],
+        'headline': ['"Manrope"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Fragment Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.35px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700&amp;family=Instrument+Sans:wght@400;500;600&amp;family=Fragment+Mono&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto px-page-margin pt-gutter-lg pb-24 flex flex-col gap-gutter-lg" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- App Header (Shared Shell) -->
+    <header class="flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <div class="w-9 h-9 rounded-md bg-light-primary flex items-center justify-center text-light-on-primary">
+          <span class="material-symbols-outlined text-[20px]">account_balance_wallet</span>
+        </div>
+        <span data-design-text-token="title-lg" class="font-headline text-title-lg text-light-on-surface">Kosh</span>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <a href="../sources/Sources.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Open sources and security" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container-high">
+          <span class="material-symbols-outlined text-[20px]">tune</span>
+        </a>
+        <a href="../auth-login/Login.html" aria-label="Account and lock" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-primary-container text-light-on-primary-container">
+          <span data-design-text-token="label-md" class="font-label text-label-md">RM</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Search & Filter Chips -->
+    <section class="flex flex-col gap-gutter-md">
+      <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Activity</h1>
+
+      <div class="relative flex items-center">
+        <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant absolute left-gutter-md pointer-events-none" aria-hidden="true">search</span>
+        <input type="search" placeholder="Search merchant, UPI ID, or amount..." aria-label="Search transactions" class="w-full rounded-full bg-light-surface-container-lowest border-0 pl-10 pr-gutter-lg py-gutter-md font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:ring-2 focus:ring-light-primary">
+      </div>
+
+      <div class="flex items-center gap-gutter-sm overflow-x-auto pb-gutter-xs">
+        <button data-component-id="chip-filter-active" data-component-type="chip" data-component-variant="filter" aria-pressed="true" type="button" class="shrink-0 rounded-full bg-light-primary text-light-on-primary px-gutter-lg py-gutter-sm">
+          <span data-design-text-token="label-md" class="font-label text-label-md">All</span>
+        </button>
+        <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="shrink-0 rounded-full bg-light-surface-container-lowest text-light-on-surface px-gutter-lg py-gutter-sm hover:bg-light-surface-container-high">
+          <span data-design-text-token="label-md" class="font-label text-label-md">Spend</span>
+        </button>
+        <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="shrink-0 rounded-full bg-light-surface-container-lowest text-light-on-surface px-gutter-lg py-gutter-sm hover:bg-light-surface-container-high">
+          <span data-design-text-token="label-md" class="font-label text-label-md">EMI</span>
+        </button>
+        <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="shrink-0 rounded-full bg-light-surface-container-lowest text-light-on-surface px-gutter-lg py-gutter-sm hover:bg-light-surface-container-high">
+          <span data-design-text-token="label-md" class="font-label text-label-md">Invest</span>
+        </button>
+        <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" class="shrink-0 rounded-full bg-light-surface-container-lowest text-light-on-surface px-gutter-lg py-gutter-sm hover:bg-light-surface-container-high">
+          <span data-design-text-token="label-md" class="font-label text-label-md">P2P</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Needs Review Banner -->
+    <div class="rounded-lg bg-warning-container p-gutter-md flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-[20px] text-on-warning-container">help</span>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-warning-container">Tap &#39;?&#39; to confirm category so Kosh learns your rule</span>
+      </div>
+      <span data-design-text-token="label-md" class="font-label text-label-md text-on-warning-container shrink-0">1 left</span>
+    </div>
+
+    <!-- Today Group -->
+    <section class="flex flex-col gap-gutter-sm">
+      <h2 data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Today</h2>
+      <div class="rounded-lg bg-light-surface-container-lowest divide-y divide-light-surface-container-low">
+        <div class="p-gutter-lg flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md">
+            <div class="w-10 h-10 rounded-full bg-light-surface-container-low flex items-center justify-center text-light-secondary">
+              <span class="material-symbols-outlined text-[20px]">restaurant</span>
+            </div>
+            <div class="flex flex-col">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Swiggy</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Food · SMS</span>
+            </div>
+          </div>
+          <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface tabular-nums">-₹420</span>
+        </div>
+
+        <div class="p-gutter-lg flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-10 h-10 rounded-full bg-warning-container flex items-center justify-center text-on-warning-container shrink-0">
+                <span class="material-symbols-outlined text-[20px]">person</span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Amit (UPI)</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Transfer to person · Needs review</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-gutter-sm shrink-0">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface tabular-nums whitespace-nowrap">-₹5,000</span>
+              <button type="button" aria-label="Confirm category for Amit" class="w-7 h-7 rounded-full bg-warning text-on-warning flex items-center justify-center shrink-0">
+                <span data-design-text-token="label-md" class="font-label text-label-md">?</span>
+              </button>
+            </div>
+          </div>
+          <div class="flex items-center gap-gutter-xs pl-14">
+            <button type="button" class="rounded-full bg-light-surface-container-low px-gutter-md py-gutter-xs hover:bg-light-surface-container-high">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">Rent</span>
+            </button>
+            <button type="button" class="rounded-full bg-light-surface-container-low px-gutter-md py-gutter-xs hover:bg-light-surface-container-high">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">Loan to friend</span>
+            </button>
+            <button type="button" class="rounded-full bg-light-surface-container-low px-gutter-md py-gutter-xs hover:bg-light-surface-container-high">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">Family</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Yesterday Group -->
+    <section class="flex flex-col gap-gutter-sm">
+      <h2 data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant">Yesterday</h2>
+      <div class="rounded-lg bg-light-surface-container-lowest divide-y divide-light-surface-container-low">
+        <div class="p-gutter-lg flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md">
+            <div class="w-10 h-10 rounded-full bg-light-primary-container flex items-center justify-center text-light-on-primary-container">
+              <span class="material-symbols-outlined text-[20px]">savings</span>
+            </div>
+            <div class="flex flex-col">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Axis Bluechip SIP</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Investment · NACH</span>
+            </div>
+          </div>
+          <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface tabular-nums">-₹10,000</span>
+        </div>
+
+        <div class="p-gutter-lg flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md">
+            <div class="w-10 h-10 rounded-full bg-success-container flex items-center justify-center text-on-success-container">
+              <span class="material-symbols-outlined text-[20px]">payments</span>
+            </div>
+            <div class="flex flex-col">
+              <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Monthly Salary</span>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">Income · NEFT</span>
+            </div>
+          </div>
+          <span data-design-text-token="title-md" class="font-title text-title-md text-success tabular-nums">+₹1,20,000</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Shared Bottom Navigation -->
+  <nav aria-label="Primary navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] z-30 bg-light-surface-container-lowest border-t border-light-surface-container-high px-gutter-sm py-gutter-sm">
+    <div class="grid grid-cols-5 items-center">
+      <a href="../home/Home.html" class="flex flex-col items-center gap-0.5 py-gutter-xs text-light-on-surface-variant hover:text-light-on-surface">
+        <span class="material-symbols-outlined text-[22px]">home</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Home</span>
+      </a>
+      <a href="../activity/Activity.html" class="flex flex-col items-center gap-0.5 py-gutter-xs text-light-primary" aria-current="page">
+        <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;">receipt_long</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Activity</span>
+      </a>
+      <a href="../recurring/Recurring.html" class="flex flex-col items-center gap-0.5 py-gutter-xs text-light-on-surface-variant hover:text-light-on-surface">
+        <span class="material-symbols-outlined text-[22px]">event_repeat</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Recurring</span>
+      </a>
+      <a href="../wealth/Wealth.html" class="flex flex-col items-center gap-0.5 py-gutter-xs text-light-on-surface-variant hover:text-light-on-surface">
+        <span class="material-symbols-outlined text-[22px]">trending_up</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Wealth</span>
+      </a>
+      <a href="../ask/Ask.html" class="flex flex-col items-center gap-0.5 py-gutter-xs text-light-on-surface-variant hover:text-light-on-surface">
+        <span class="material-symbols-outlined text-[22px]">auto_awesome</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Ask</span>
+      </a>
+    </div>
+  </nav>
+
+
+</body></html>
