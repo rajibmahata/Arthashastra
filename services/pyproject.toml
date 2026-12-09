@@ -1,0 +1,68 @@
+[project]
+name = "arthashastra"
+version = "0.0.1"
+description = "Arthashastra: agentic personal finance for India"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "pydantic>=2.8",
+  "pydantic-settings>=2.4",
+  "sqlalchemy[asyncio]>=2.0.34",
+  "psycopg[binary,pool]>=3.2",
+  "alembic>=1.13",
+  "procrastinate>=2.0",
+  "structlog>=24.4",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3",
+  "pytest-asyncio>=0.24",
+  "pytest-cov>=5.0",
+  "hypothesis>=6.112",
+  "testcontainers[postgres]>=4.8",
+  "httpx>=0.27",
+  "ruff>=0.6",
+  "mypy>=1.11",
+  "bandit>=1.7",
+  "pip-audit>=2.7",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["arthashastra"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["arthashastra/db/migrations/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "ASYNC", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+addopts = "-q"
+markers = ["integration: needs PostgreSQL (testcontainers or TEST_DATABASE_URL)"]
+
+[tool.coverage.run]
+source = ["arthashastra"]
+omit = ["arthashastra/db/migrations/*"]
+
+[tool.coverage.report]
+fail_under = 70
