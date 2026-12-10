@@ -47,6 +47,7 @@ def main() -> int:
     write("db_password", secrets.token_urlsafe(24))
     write("master_key", base64.b64encode(secrets.token_bytes(32)).decode())
     write("hmac_key", base64.b64encode(secrets.token_bytes(32)).decode())
+    write("jwt_key", base64.b64encode(secrets.token_bytes(32)).decode())
     if not (ROOT / "age_recipient").exists():
         write("age_recipient", age_recipient())
     else:

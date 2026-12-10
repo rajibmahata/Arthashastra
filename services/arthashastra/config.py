@@ -26,7 +26,18 @@ class Settings(BaseSettings):
     db_connect_timeout_s: int = 3
 
     master_key: SecretStr | None = None
+    # Version of master_key; stored on each user row with the wrapped data key (rotation).
+    master_key_version: int = 1
     hmac_key: SecretStr | None = None
+    # Signs access, pending and passkey challenge tokens. Separate so it can rotate alone (D4).
+    jwt_key: SecretStr | None = None
+
+    # Passkeys are bound to this domain (D7). A domain change means enrolling passkeys again.
+    rp_id: str = "localhost"
+    rp_name: str = "Arthashastra"
+    rp_origin: str = "https://localhost:8443"
+
+    rate_limit_enabled: bool = True
 
     llm_enabled: bool = False
     allowed_origins: str = ""

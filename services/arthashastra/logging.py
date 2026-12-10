@@ -32,18 +32,42 @@ REDACTED_KEYS: set[str] = {
     "last4",
     "upi_id",
     "vpa",
+    # M1 auth and crypto fields
+    "jwt_key",
+    "data_key",
+    "wrapped_data_key",
+    "secret",
+    "otpauth_uri",
+    "code",
+    "totp_code",
+    "recovery_code",
+    "recovery_codes",
+    "pending_token",
+    "challenge_token",
+    "device_token",
+    "credential",
+    "set-cookie",
+    "ip",
+    "client_ip",
+    "device_name",
+    "name",
+    "account_number",
 }
 REDACTED = "[redacted]"
 
 
-def _redact(value: Any) -> Any:
+def redact(value: Any) -> Any:
+    """Copy of ``value`` with every key on the redaction list replaced, at any depth."""
     if isinstance(value, Mapping):
         return {
-            k: REDACTED if str(k).lower() in REDACTED_KEYS else _redact(v) for k, v in value.items()
+            k: REDACTED if str(k).lower() in REDACTED_KEYS else redact(v) for k, v in value.items()
         }
     if isinstance(value, list | tuple):
-        return [_redact(v) for v in value]
+        return [redact(v) for v in value]
     return value
+
+
+_redact = redact
 
 
 def redact_processor(
@@ -59,9 +83,12 @@ def redact_processor(
     return event_dict
 
 
-def configure_logging(level: int = logging.INFO) -> None:
-    logging.basicConfig(format="%(message)s", stream=sys.stdout, level=level)
+def configure_logging(level: int = logging.INFO, *, stderr: bool = False) -> None:
+    """JSON logs on stdout (services) or stderr (CLI, whose stdout carries one-time output)."""
+    stream = sys.stderr if stderr else sys.stdout
+    logging.basicConfig(format="%(message)s", stream=stream, level=level)
     structlog.configure(
+        logger_factory=structlog.PrintLoggerFactory(sys.stderr if stderr else None),
         processors=[
             structlog.contextvars.merge_contextvars,
             structlog.processors.add_log_level,
