@@ -13,6 +13,14 @@ dependencies = [
   "alembic>=1.13",
   "procrastinate>=2.0",
   "structlog>=24.4",
+  "cryptography>=43",
+  "argon2-cffi>=23.1",
+  "pyjwt>=2.9",
+  "pyotp>=2.9",
+  "webauthn>=2.2",
+  "slowapi>=0.1.9",
+  "uuid-utils>=0.9",
+  "segno>=1.6",
 ]
 
 [dependency-groups]
@@ -62,6 +70,8 @@ markers = ["integration: needs PostgreSQL (testcontainers or TEST_DATABASE_URL)"
 
 [tool.coverage.run]
 source = ["arthashastra"]
+# SQLAlchemy async runs ORM code in greenlets; without this, lines after an await are missed.
+concurrency = ["greenlet", "thread"]
 omit = ["arthashastra/db/migrations/*"]
 
 [tool.coverage.report]

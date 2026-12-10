@@ -1,6 +1,13 @@
-# Dev overrides: unprivileged ports, same stack. Used by `make dev`.
+# Dev overrides: unprivileged ports, ENVIRONMENT=dev and the matching passkey origin. Used by `make dev`.
 services:
   caddy:
     ports: !override
       - "8080:80"
       - "8443:443"
+  api:
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-dev}
+      RP_ORIGIN: ${RP_ORIGIN:-https://localhost:8443}
+  worker:
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-dev}

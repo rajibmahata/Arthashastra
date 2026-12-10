@@ -7,11 +7,16 @@ x-app: &app
   image: arthashastra-app:dev
   restart: unless-stopped
   environment:
-    ENVIRONMENT: ${ENVIRONMENT:-dev}
+    # Production by default: missing keys stop the api and OpenAPI docs are off.
+    # docker-compose.dev.yml sets dev.
+    ENVIRONMENT: ${ENVIRONMENT:-prod}
     DB_HOST: db
     LLM_ENABLED: "false"
     ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
-  secrets: [db_password, master_key, hmac_key]
+    # Passkeys are bound to this domain and origin (plan M1 D7).
+    RP_ID: ${RP_ID:-localhost}
+    RP_ORIGIN: ${RP_ORIGIN:-https://localhost}
+  secrets: [db_password, master_key, hmac_key, jwt_key]
   security_opt: ["no-new-privileges:true"]
   networks: [internal]
 
@@ -34,7 +39,11 @@ services:
       web: { condition: service_started }
     security_opt: ["no-new-privileges:true"]
     mem_limit: 64m
-    networks: [internal, public]
+    networks:
+      # Fixed address: the api trusts X-Forwarded-For from this address only (plan M1 D6).
+      internal:
+        ipv4_address: ${CADDY_IP:-10.89.47.10}
+      public: {}
 
   web:
     image: caddy:2
@@ -55,7 +64,8 @@ services:
     <<: *app
     command: >
       sh -c "python -m arthashastra.db.migrate &&
-      exec uvicorn arthashastra.api.app:app_factory --factory --host 0.0.0.0 --port 8000 --workers 2"
+      exec uvicorn arthashastra.api.app:app_factory --factory --host 0.0.0.0 --port 8000 --workers 2
+      --proxy-headers --forwarded-allow-ips=${CADDY_IP:-10.89.47.10}"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3).status == 200 else 1)"]
       interval: 10s
@@ -121,6 +131,12 @@ services:
 networks:
   internal:
     internal: true
+    # Overrides must stay consistent: CADDY_IP inside INTERNAL_SUBNET but outside
+    # INTERNAL_IP_RANGE, so no dynamically addressed container can take the Caddy address.
+    ipam:
+      config:
+        - subnet: ${INTERNAL_SUBNET:-10.89.47.0/24}
+          ip_range: ${INTERNAL_IP_RANGE:-10.89.47.128/25}
   public: {}
 
 volumes:
@@ -133,4 +149,5 @@ secrets:
   db_password: { file: ../secrets/db_password }
   master_key: { file: ../secrets/master_key }
   hmac_key: { file: ../secrets/hmac_key }
+  jwt_key: { file: ../secrets/jwt_key }
   age_recipient: { file: ../secrets/age_recipient }

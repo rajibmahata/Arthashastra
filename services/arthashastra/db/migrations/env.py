@@ -5,8 +5,10 @@ from __future__ import annotations
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+from arthashastra.db.models import Base
+
 config = context.config
-target_metadata = None  # models arrive in M1/M2
+target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
