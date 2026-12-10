@@ -1,0 +1,73 @@
+# System taxonomy (docs/06-CLASSIFICATION-RULES.md). Level 1 = flow type, level 2 below it.
+# Keys are permanent: the row id is derived from the key. Bump version when anything changes.
+# A removed entry is deactivated, never deleted.
+version: 1
+flows:
+  - key: income
+    name: Income
+    categories:
+      - [salary, Salary]
+      - [interest, Interest]
+      - [cashback, Cashback]
+      - [dividend, Dividend]
+      - [other_income, Other income]
+  - key: spending
+    name: Spending
+    categories:
+      - [food_and_dining, Food and dining]
+      - [groceries, Groceries]
+      - [transport_and_fuel, Transport and fuel]
+      - [shopping, Shopping]
+      - [bills_and_utilities, Bills and utilities]
+      - [rent_and_housing, Rent and housing]
+      - [health, Health]
+      - [education, Education]
+      - [subscriptions, Subscriptions]
+      - [travel, Travel]
+      - [entertainment, Entertainment]
+      - [insurance, Insurance]
+      - [tax, Tax]
+      - [cash, Cash]
+      - [fees_and_charges, Fees and charges]
+      - [personal_care, Personal care]
+      - [gifts_and_donations, Gifts and donations]
+      - [other, Other]
+  - key: emi
+    name: EMI
+    categories:
+      - [home_loan, Home loan]
+      - [car_loan, Car loan]
+      - [personal_loan, Personal loan]
+      - [education_loan, Education loan]
+      - [card_emi, Card EMI]
+      - [other_loan, Other loan]
+  - key: investment
+    name: Investment
+    categories:
+      - [mutual_funds, Mutual funds]
+      - [stocks_and_etfs, Stocks and ETFs]
+      - [ppf, PPF]
+      - [epf, EPF]
+      - [nps, NPS]
+      - [fd_and_rd, FD and RD]
+      - [gold, Gold]
+      - [other_investment, Other investment]
+  - key: transfer_person
+    name: Transfer to person
+    categories:
+      - [family, Family]
+      - [friends, Friends]
+      - [rent_to_landlord, Rent to landlord]
+      - [lending, Lending]
+      - [other_person, Other person]
+  - key: own_move
+    name: Own account move
+    categories:
+      - [self_transfer, Self transfer]
+      - [credit_card_bill, Credit card bill]
+      - [wallet_top_up, Wallet top-up]
+  - key: refund
+    name: Refund
+    categories:
+      - [refund, Refund]
+      - [reversal, Reversal]

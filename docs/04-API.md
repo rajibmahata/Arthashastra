@@ -49,7 +49,7 @@ Pending tokens, passkey challenge tokens and device tokens are rejected by every
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| GET/POST/PATCH | /accounts, /payment-ids | Own accounts and UPI IDs |
+| GET/POST/PATCH | /accounts, /payment-ids | Own accounts and UPI IDs (M2, below) |
 | GET | /transactions?month=&flow=&category=&status=&q= | Paged list |
 | PATCH | /transactions/{id} | Change category, flow, notes; `create_rule: true` creates a user rule and re-applies |
 | POST | /transactions/{id}/split | Split cash or mixed payments |
@@ -68,6 +68,26 @@ Pending tokens, passkey challenge tokens and device tokens are rejected by every
 | GET | /export?format=csv\|xlsx | Full export |
 | DELETE | /me | Permanent delete (requires re-auth) |
 | GET | /health | Liveness + DB + queue depth |
+
+## Accounts and payment IDs (M2)
+
+| Method | Path | Body | Result |
+| --- | --- | --- | --- |
+| GET | /accounts?cursor=&limit= | | 200 `{items, next_cursor}`; limit 1 to 200, default 50, oldest first |
+| POST | /accounts | `{kind, institution, last4?, display_name?, is_own?}` | 201 account |
+| PATCH | /accounts/{account_id} | any of `institution, last4, display_name, is_own` (`kind` is fixed) | 200 account |
+| GET | /payment-ids?cursor=&limit= | | 200 `{items, next_cursor}` |
+| POST | /payment-ids | `{kind, value, account_id?}` | 201 payment ID |
+| PATCH | /payment-ids/{payment_id} | any of `value, account_id` (`null` unlinks) | 200 payment ID |
+
+- Account: `{id, kind, institution, last4_masked, display_name, is_own, created_at, updated_at}`. Payment ID: `{id, kind, value_masked, account_id, created_at, updated_at}`. Last 4 digits and payment ID values are returned masked only (`xx1234`, `n***@okhdfc`). `display_name` is the own label of the user and is returned as written.
+- `last4` is exactly 4 digits and is required for `bank` and `card`.
+- `institution` and `display_name`: 1 to 64 characters, no control characters, no run of 5 or more digits (also when split by space, dot, underscore, comma, colon, plus, slash or hyphen).
+- `value` by kind (stored lower case): `upi` is `name@handle`; `card` is the last 4 digits; `wallet` is a UPI ID or the last 4 digits. Refused: any handle ending `.npci` (such as `number@IFSC.ifsc.npci`) a name part with 11 or more digits unless it is 91 plus a mobile number, and a name part of exactly 10 digits that does not start with 6, 7, 8 or 9.
+- 422 problem+json never repeats the value. 409 when the same account (kind, institution ignoring case, last 4) or payment ID (kind, value) exists; for an account without last 4 digits the message suggests adding them. 404 for a missing row or a row or `account_id` of another user.
+- Every create and change writes audit_log (`account.created`, `account.updated`, `payment_id.created`, `payment_id.updated`) with field names only.
+- Responses are sent with `Cache-Control: no-store`.
+- There is no delete yet.
 
 ## Rate limits (slowapi)
 

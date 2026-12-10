@@ -24,6 +24,8 @@ Level 3 = merchant or instrument, created automatically.
 4. UPI handle: split `name@bank`; personal if local part is a 10-digit phone or matches a person name pattern and no merchant match.
 5. rapidfuzz `token_set_ratio >= 90` against merchant_directory and existing counterparties.
 
+Seeded directory patterns are stored already normalised (upper case, single spaces, at least 4 characters, never an IFSC bank code) and are exempt from the suffix and city stripping of step 3. So M6 matches them against the text after steps 1 and 2 and the removal of reference numbers and dates, before suffixes and cities are stripped (`AIR INDIA` keeps `INDIA`).
+
 ## Bank short-code dictionary
 
 | Code | Mode | Meaning |
@@ -60,6 +62,51 @@ Rules are rows in `rules` with `layer`, `priority`, `conditions` (JSON) and `act
 
 Condition operators: `eq`, `in`, `contains_any`, `regex`, `amount_between`, `direction`, `mode_in`, `counterparty_kind_in`, `day_of_month_between`, `same_amount_as_series`.
 
+### Condition format (M2)
+
+`conditions` is `{"all": [node, ...]}`. A node is a group (`{"all": [...]}`, `{"any": [...]}` or `{"not": node}`, which negates one node) or a test `{"op", "value", "field"?}`. `action` is `{"flow_type", "category_id"}`. Within a layer the lower `priority` number is tried first; no two seeded rules of a layer share one.
+
+| Operator | Value |
+| --- | --- |
+| eq, in, contains_any, regex | tests `field`; regex uses Python syntax, case ignored, with word boundaries for short keywords |
+| amount_between | `[min, max]` in paise, inclusive |
+| direction | debit or credit |
+| mode_in | list of modes |
+| counterparty_kind_in | list of counterparty kinds |
+| day_of_month_between | `[first, last]` |
+| same_amount_as_series | true or false |
+
+Fields the M6 engine must supply: `text` (narration, upper case, single spaces), `own_payment_id_kind` (kind of the own payment ID that is the payee; never the card, wallet or UPI ID used to pay, so a swipe on an own card does not count), `counterparty_is_own_bank` (the payee is the bank of the account, including charge lines with no other payee), `directory_match` (a merchant_directory entry matched), `directory_category` (category key of the matched entry, if it has one).
+
+### Seeded system rules (M2, `db/seed/rules.yaml`)
+
+| Layer, priority | Key | Covers |
+| --- | --- | --- |
+| ownership 10 | sys.own.card_bill | debit to an own card by a transfer or bill mode -> Credit card bill |
+| ownership 20 | sys.own.wallet_top_up | debit to an own wallet by a transfer or bill mode -> Wallet top-up |
+| ownership 30 | sys.own.upi_transfer | counterparty is an own UPI ID -> Self transfer |
+| structural 100, 110 | sys.refund.reversal, sys.refund.refund | credit with REV, RVSL, REVERSAL / REFUND |
+| structural 120, 130 | sys.income.cashback, sys.income.interest | credit with CASHBACK / INT.PD, INT CR, CR INT |
+| structural 200, 210 | sys.fees.bank_charge, sys.fees.annual_maintenance | own bank charge under INR 5,000; AMC from own bank under INR 500 |
+| structural 300 | sys.tax.challan | TDS, ADVANCE TAX, CBDT, SELF ASSESSMENT, CHALLAN but not E-CHALLAN |
+| structural 310 | sys.cash.atm | mode atm |
+| structural 400 to 420 | sys.investment.ppf, .nps, .rd_fd | PPF / NPS Trust or Protean payee, NPS CONTRIBUTION, NPS TRUST, PRAN with digits, never a person payee / RD, FD, deposit words; never card or ATM narration, and RD, FD also not UPI or cheque |
+| structural 500 | sys.sip.mandate | nach, ecs or UPI mandate to an AMC, RTA, broker or MF platform |
+| structural 600 | sys.emi.lender | bank or NBFC payee with a mandate mode or EMI, LOAN, and no card wording (CARD, CC, CCPAY) -> Other loan (M6 refines by lender and links loans) |
+| structural 700 | sys.investment.broker_funding | debit to a broker |
+| structural 800 | sys.subscription.mandate | MANDATE or AUTOPAY to a payee whose directory category is Subscriptions |
+| structural 810 | sys.insurance.premium | insurer payee, or PREMIUM with no directory match |
+| structural 900 | sys.transfer.person | UPI, IMPS or NEFT debit to a person with no directory match |
+
+Left to M6 code because they need history or configuration: Salary (configured employer or monthly repeat), Self transfer pairing of two legs, Credit card bill by text and statement due amount, Refund matched to an earlier debit, Subscription by repeating amount, the monthly repeat question for person transfers, CAS confirmation of SIPs, and choosing the loan category by lender.
+
+Directory matching (M6):
+
+- The longest matching pattern wins (`AMAZON PRIME` before `AMAZON`, `STATE BANK OF INDIA` before `BANK OF INDIA`).
+- Bank and NBFC entries match the counterparty name only, never the full narration: bank names appear in the narration of payments to anyone.
+- Directory layer labels apply to debits only. A credit from a merchant is not spending there.
+- An entry without a category gives the payee kind but no label (banks, NBFCs and `AMAZON PAY`, which pays bills, people and shops).
+
 Confidence: layers 1 to 3 = 1.0; layer 4 = 0.95; layer 5 = 0.9; layer 6 = model probability; layer 7 = min(model stated, 0.85). Auto-accept threshold 0.80.
 
 ## Identification rules (structural layer)
@@ -70,13 +117,13 @@ Confidence: layers 1 to 3 = 1.0; layer 4 = 0.95; layer 5 = 0.9; layer 6 = model 
 | EMI | debit; mode in (nach, ecs, si) OR text contains EMI/LOAN; payee kind in (bank, nbfc) | emi / loan by lender, link loans row |
 | SIP | debit; mode in (nach, ach, upi mandate); payee matches BSE STAR MF, NSE MFSS, AMC names, CAMS, KFINTECH, broker | investment / Mutual funds, status confirmed when CAS purchase same amount within 7 days |
 | Broker funding | debit to broker (directory kind=broker) | investment / Stocks and ETFs |
-| PPF / NPS / RD / FD | contains PPF, NPS, PRAN, RD, FD, TERM DEPOSIT | investment / matching category |
+| PPF / NPS / RD / FD | contains PPF, RD, FD, TERM DEPOSIT. NPS: payee is the NPS Trust or Protean entry, or text has NPS CONTRIBUTION, NPS TRUST or PRAN followed by digits; never a person payee | investment / matching category |
 | Credit card bill | debit; payee is own card (payment_ids) OR text contains CC/CARD PAYMENT AND amount equals last card statement due | own_move / Credit card bill |
 | Self transfer | debit on own account A and credit on own account B, same amount, within 2 days | own_move / Self transfer (both legs) |
 | Transfer to person | debit; mode in (upi, imps, neft); counterparty kind = person; no directory match | transfer_person / Other person; if monthly repeat -> ask Rent or Family |
-| Subscription | MANDATE/AUTOPAY OR recurring merchant same amount monthly/yearly | spending / Subscriptions, recurring |
+| Subscription | MANDATE/AUTOPAY to a payee listed as a subscription OR recurring merchant same amount monthly/yearly | spending / Subscriptions, recurring |
 | Insurance | payee kind insurer OR contains PREMIUM | spending / Insurance |
-| Tax | contains TDS, ADVANCE TAX, CBDT, SELF ASSESSMENT, CHALLAN | spending / Tax |
+| Tax | contains TDS, ADVANCE TAX, CBDT, SELF ASSESSMENT, CHALLAN (an E-CHALLAN is a traffic fine, not tax) | spending / Tax |
 | Cash | mode = atm | spending / Cash |
 | Fees | contains CHRG, FEE, GST ON, SMS CHGS AND payee = own bank AND amount < INR 5,000 | spending / Fees and charges |
 | Refund | credit; contains REV/REFUND/REVERSAL OR matches earlier debit same counterparty and amount within 60 days | refund, linked to original |

@@ -1,4 +1,5 @@
-"""One-shot migration: Alembic head, then the Procrastinate queue schema if absent."""
+"""One-shot migration: Alembic head, system seed data, then the Procrastinate queue schema
+if absent."""
 
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from alembic import command
 from alembic.config import Config
 
 from arthashastra.config import Settings, get_settings
+from arthashastra.db.seed import apply_seeds
 from arthashastra.logging import configure_logging
 
 log = structlog.get_logger()
@@ -48,8 +50,16 @@ def main() -> None:
     configure_logging()
     settings = get_settings()
     upgrade_alembic(settings)
+    seeds = apply_seeds(settings)
     applied = asyncio.run(ensure_procrastinate_schema(settings))
-    log.info("migrate_done", procrastinate_schema_applied=applied)
+    log.info(
+        "migrate_done",
+        procrastinate_schema_applied=applied,
+        seed_rows_changed=seeds.changed,
+        seed_categories=seeds.categories,
+        seed_merchants=seeds.merchants,
+        seed_rules=seeds.rules,
+    )
 
 
 if __name__ == "__main__":

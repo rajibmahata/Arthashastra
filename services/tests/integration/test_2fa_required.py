@@ -56,7 +56,7 @@ async def _assert_rejected(
 ) -> None:
     for method, path in routes:
         url = path
-        for raw in ("session_id", "device_id", "credential_id"):
+        for raw in ("session_id", "device_id", "credential_id", "account_id", "payment_id"):
             url = url.replace(raw, str(uuid.uuid4()))
         r = await client.request(method, url, headers=headers, json={})
         assert r.status_code == 401, (method, path, r.status_code, r.text)
@@ -67,9 +67,18 @@ async def test_2fa_required(
     app: FastAPI, client: httpx.AsyncClient, user: AppUser, clock: Clock
 ) -> None:
     routes = protected_routes(app)
-    # the walk really covers the M1 data routes
+    # the walk really covers the M1 and M2 data routes
     for expected in ("/api/v1/me", "/api/v1/sessions", "/api/v1/devices"):
         assert any(p == expected for _, p in routes), expected
+    for method, path in (
+        ("GET", "/accounts"),
+        ("POST", "/accounts"),
+        ("PATCH", "/accounts/account_id"),
+        ("GET", "/payment-ids"),
+        ("POST", "/payment-ids"),
+        ("PATCH", "/payment-ids/payment_id"),
+    ):
+        assert (method, PREFIX + path) in routes, (method, path)
 
     # 1. no token
     await _assert_rejected(client, routes, {})
