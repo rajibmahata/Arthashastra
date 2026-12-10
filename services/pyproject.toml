@@ -21,6 +21,7 @@ dependencies = [
   "slowapi>=0.1.9",
   "uuid-utils>=0.9",
   "segno>=1.6",
+  "pyyaml>=6.0.4",
 ]
 
 [dependency-groups]
@@ -35,6 +36,8 @@ dev = [
   "mypy>=1.11",
   "bandit>=1.7",
   "pip-audit>=2.7",
+  "types-pyyaml>=6.0.12.20261206",
+  "coverage>=7.9",
 ]
 
 [build-system]
@@ -70,8 +73,10 @@ markers = ["integration: needs PostgreSQL (testcontainers or TEST_DATABASE_URL)"
 
 [tool.coverage.run]
 source = ["arthashastra"]
-# SQLAlchemy async runs ORM code in greenlets; without this, lines after an await are missed.
-concurrency = ["greenlet", "thread"]
+# sys.monitoring (Python 3.12) about halves the test run. It records lines per code object, so
+# ORM code that SQLAlchemy runs in greenlets is counted without greenlet tracing.
+core = "sysmon"
+concurrency = ["thread"]
 omit = ["arthashastra/db/migrations/*"]
 
 [tool.coverage.report]

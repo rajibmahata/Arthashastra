@@ -49,7 +49,7 @@ flowchart TD
 
 ## Runtime rules
 
-1. **Idempotency:** each task takes ids, not payloads. Exception (ADR 001): statement, CAS and Excel uploads are parsed in-process in the API from in-memory bytes (the password never leaves that request); they write results and then enqueue id-only jobs (dedup, reconcile, portfolio). Natural keys: `raw_events(user_id, body_sha256)`, `transactions` dedup key `(account_id, amount_paise, direction, ref_no_hmac)` or `(account_id, amount_paise, direction, occurred_at +/- 3 min)`. Procrastinate `queueing_lock` per entity prevents double enqueue.
+1. **Idempotency:** each task takes ids, not payloads. Exception (ADR 001): statement, CAS and Excel uploads are parsed in-process in the API from in-memory bytes (the password never leaves that request); they write results and then enqueue id-only jobs (dedup, reconcile, portfolio). Natural keys: `raw_events(user_id, body_hmac)`, `transactions` dedup key `(account_id, amount_paise, direction, ref_no_hmac)` or `(account_id, amount_paise, direction, occurred_at +/- 3 min)`. Procrastinate `queueing_lock` per entity prevents double enqueue.
 2. **Ordering:** `validate` for one account runs serially (Procrastinate `lock = account:{id}`) so balance continuity is checked in order. Other agents run in parallel (worker concurrency 4).
 3. **Retries:** 3 retries with exponential backoff (10 s, 60 s, 300 s). After that the job is marked failed and an alert is created for the owner. No silent drops.
 4. **Transactions:** an agent writes its result and enqueues the next job in one DB transaction (`procrastinate` job defer inside the same connection).

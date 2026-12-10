@@ -1,0 +1,221 @@
+# System rules (docs/06-CLASSIFICATION-RULES.md). The engine arrives in M6.
+# Layer order first (ownership before structural), then priority, lower number first.
+# conditions: "all" must match; "any" needs one; "not" negates one node. Amounts are integer
+# paise, bounds inclusive. own_payment_id_kind is the payee, never the instrument used to pay.
+# field "text" is the narration in upper case with single spaces; regexes use word boundaries
+# so that EMI does not match PREMIUM. Keys are permanent. Bump version when anything changes.
+version: 2
+rules:
+  - key: sys.own.card_bill
+    layer: ownership
+    priority: 10
+    flow_type: own_move
+    category: own_move.credit_card_bill
+    all:
+      - {op: direction, value: debit}
+      - {op: mode_in, value: [upi, imps, neft, rtgs, nach, ecs, si, bill, internal, cheque]}
+      - {op: eq, field: own_payment_id_kind, value: card}
+  - key: sys.own.wallet_top_up
+    layer: ownership
+    priority: 20
+    flow_type: own_move
+    category: own_move.wallet_top_up
+    all:
+      - {op: direction, value: debit}
+      - {op: mode_in, value: [upi, imps, neft, rtgs, nach, ecs, si, bill, internal, cheque]}
+      - {op: eq, field: own_payment_id_kind, value: wallet}
+  - key: sys.own.upi_transfer
+    layer: ownership
+    priority: 30
+    flow_type: own_move
+    category: own_move.self_transfer
+    all:
+      - {op: eq, field: own_payment_id_kind, value: upi}
+
+  - key: sys.refund.reversal
+    layer: structural
+    priority: 100
+    flow_type: refund
+    category: refund.reversal
+    all:
+      - {op: direction, value: credit}
+      - {op: regex, field: text, value: '\b(REV|RVSL|REVERSAL|REVERSED)\b'}
+  - key: sys.refund.refund
+    layer: structural
+    priority: 110
+    flow_type: refund
+    category: refund.refund
+    all:
+      - {op: direction, value: credit}
+      - {op: regex, field: text, value: '\bREFUND(ED)?\b'}
+  - key: sys.income.cashback
+    layer: structural
+    priority: 120
+    flow_type: income
+    category: income.cashback
+    all:
+      - {op: direction, value: credit}
+      - {op: regex, field: text, value: '\bCASHBACK\b'}
+  - key: sys.income.interest
+    layer: structural
+    priority: 130
+    flow_type: income
+    category: income.interest
+    all:
+      - {op: direction, value: credit}
+      - {op: regex, field: text, value: '\b(INT\.PD|INT CR|CR INT)\b'}
+
+  - key: sys.fees.bank_charge
+    layer: structural
+    priority: 200
+    flow_type: spending
+    category: spending.fees_and_charges
+    all:
+      - {op: direction, value: debit}
+      - {op: regex, field: text, value: '\b(CHRG|CHRGS|CHARGES|FEE|FEES|GST ON|SMS CHGS)\b'}
+      - {op: eq, field: counterparty_is_own_bank, value: true}
+      - {op: amount_between, value: [1, 499999]}
+  # "AMC" from the own bank for a small amount is an annual maintenance charge, not a fund house.
+  - key: sys.fees.annual_maintenance
+    layer: structural
+    priority: 210
+    flow_type: spending
+    category: spending.fees_and_charges
+    all:
+      - {op: direction, value: debit}
+      - {op: regex, field: text, value: '\bAMC\b'}
+      - {op: eq, field: counterparty_is_own_bank, value: true}
+      - {op: amount_between, value: [1, 49999]}
+
+  - key: sys.tax.challan
+    layer: structural
+    priority: 300
+    flow_type: spending
+    category: spending.tax
+    all:
+      - {op: direction, value: debit}
+      - any:
+          - {op: regex, field: text, value: '\b(TDS|ADVANCE TAX|CBDT|SELF ASSESSMENT)\b'}
+          # an e-challan is a traffic fine
+          - all:
+              - {op: regex, field: text, value: '\bCHALLAN\b'}
+              - not: {op: regex, field: text, value: '\bE[ -]?CHALLAN\b'}
+  - key: sys.cash.atm
+    layer: structural
+    priority: 310
+    flow_type: spending
+    category: spending.cash
+    all:
+      - {op: direction, value: debit}
+      - {op: mode_in, value: [atm]}
+
+  # Card and ATM narration is left out: "RD" there usually means a road.
+  - key: sys.investment.ppf
+    layer: structural
+    priority: 400
+    flow_type: investment
+    category: investment.ppf
+    all:
+      - {op: direction, value: debit}
+      - {op: mode_in, value: [upi, imps, neft, rtgs, nach, ecs, si, internal, cheque, other]}
+      - {op: regex, field: text, value: '\bPPF\b'}
+  - key: sys.investment.nps
+    layer: structural
+    priority: 410
+    flow_type: investment
+    category: investment.nps
+    all:
+      - {op: direction, value: debit}
+      - {op: mode_in, value: [upi, imps, neft, rtgs, nach, ecs, si, internal, cheque, other]}
+      # NPS and PRAN alone are also shop and person names
+      - not: {op: counterparty_kind_in, value: [person]}
+      - any:
+          - all:
+              - {op: counterparty_kind_in, value: [govt]}
+              - {op: eq, field: directory_category, value: investment.nps}
+          - {op: regex, field: text, value: '\b(NPS CONTRIBUTION|NPS TRUST)\b'}
+          - {op: regex, field: text, value: '\bPRAN[ :#./-]*[0-9]{4,}'}
+  - key: sys.investment.rd_fd
+    layer: structural
+    priority: 420
+    flow_type: investment
+    category: investment.fd_and_rd
+    all:
+      - {op: direction, value: debit}
+      - {op: mode_in, value: [imps, neft, rtgs, nach, ecs, si, internal, other]}
+      - {op: regex, field: text, value: '\b(RD|FD|TERM DEPOSIT|RECURRING DEPOSIT|FIXED DEPOSIT)\b'}
+
+  - key: sys.sip.mandate
+    layer: structural
+    priority: 500
+    flow_type: investment
+    category: investment.mutual_funds
+    all:
+      - {op: direction, value: debit}
+      - any:
+          - {op: mode_in, value: [nach, ecs]}
+          - all:
+              - {op: mode_in, value: [upi]}
+              - {op: regex, field: text, value: '\b(MANDATE|AUTOPAY)\b'}
+      - any:
+          - {op: counterparty_kind_in, value: [amc, rta, broker]}
+          - {op: regex, field: text, value: '\b(BSE STAR MF|NSE MFSS|CAMS|KFINTECH)\b'}
+
+  - key: sys.emi.lender
+    layer: structural
+    priority: 600
+    flow_type: emi
+    category: emi.other_loan
+    all:
+      - {op: direction, value: debit}
+      - {op: counterparty_kind_in, value: [bank, nbfc]}
+      - any:
+          - {op: mode_in, value: [nach, ecs, si]}
+          - {op: regex, field: text, value: '\b(EMI|LOAN)\b'}
+      # a card bill autopay to a bank is not a loan
+      - not: {op: regex, field: text, value: '\b(CC|CARD|CARDS|CREDITCARD|CCPAY|CCPAYMENT|CCBILL)\b'}
+
+  - key: sys.investment.broker_funding
+    layer: structural
+    priority: 700
+    flow_type: investment
+    category: investment.stocks_and_etfs
+    all:
+      - {op: direction, value: debit}
+      - {op: counterparty_kind_in, value: [broker]}
+
+  # Only payees listed as subscriptions: a utility, loan or card autopay is something else.
+  - key: sys.subscription.mandate
+    layer: structural
+    priority: 800
+    flow_type: spending
+    category: spending.subscriptions
+    all:
+      - {op: direction, value: debit}
+      - {op: eq, field: directory_category, value: spending.subscriptions}
+      - {op: regex, field: text, value: '\b(MANDATE|AUTOPAY)\b'}
+
+  # The keyword half skips known merchants ("YOUTUBE PREMIUM" is not insurance).
+  - key: sys.insurance.premium
+    layer: structural
+    priority: 810
+    flow_type: spending
+    category: spending.insurance
+    all:
+      - {op: direction, value: debit}
+      - any:
+          - {op: counterparty_kind_in, value: [insurer]}
+          - all:
+              - {op: regex, field: text, value: '\bPREMIUM\b'}
+              - {op: eq, field: directory_match, value: false}
+
+  - key: sys.transfer.person
+    layer: structural
+    priority: 900
+    flow_type: transfer_person
+    category: transfer_person.other_person
+    all:
+      - {op: direction, value: debit}
+      - {op: mode_in, value: [upi, imps, neft]}
+      - {op: counterparty_kind_in, value: [person]}
+      - {op: eq, field: directory_match, value: false}

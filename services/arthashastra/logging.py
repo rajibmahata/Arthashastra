@@ -52,6 +52,18 @@ REDACTED_KEYS: set[str] = {
     "device_name",
     "name",
     "account_number",
+    # M2 fields that are encrypted at rest
+    "display_name",
+    "display_alias",
+    "value",
+    "folio",
+    "filename",
+    "endpoint",
+    "p256dh",
+    "auth",
+    "content",
+    "tool_calls",
+    "notes",
 }
 REDACTED = "[redacted]"
 

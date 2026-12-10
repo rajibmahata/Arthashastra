@@ -42,6 +42,82 @@ COLUMNS: dict[str, tuple[str, str]] = {
     "audit_log.entity": ("safe", "table name"),
     "audit_log.detail": ("safe", "passes the log redaction list (security.audit)"),
     "audit_log.ip_hmac": ("hmac", ""),
+    # M2
+    "accounts.last4_enc": ("enc", ""),
+    "accounts.display_name_enc": ("enc", ""),
+    "payment_ids.value_enc": ("enc", ""),
+    "raw_events.body_enc": ("enc", ""),
+    "uploads.filename_enc": ("enc", ""),
+    "counterparties.name_enc": ("enc", ""),
+    "counterparties.display_alias_enc": ("enc", ""),
+    "transactions.notes_enc": ("enc", ""),
+    "holdings.folio_enc": ("enc", ""),
+    "other_assets.name_enc": ("enc", ""),
+    "push_subscriptions.endpoint_enc": ("enc", ""),
+    "push_subscriptions.p256dh_enc": ("enc", ""),
+    "push_subscriptions.auth_enc": ("enc", ""),
+    "chat_messages.content_enc": ("enc", ""),
+    "chat_messages.tool_calls_enc": ("enc", ""),
+    "accounts.last4_hmac": ("hmac", ""),
+    "payment_ids.value_hmac": ("hmac", ""),
+    "raw_events.body_hmac": ("hmac", ""),
+    "counterparties.name_hmac": ("hmac", ""),
+    "counterparties.normalized_hmac": ("hmac", ""),
+    "transactions.ref_no_hmac": ("hmac", ""),
+    "holdings.folio_hmac": ("hmac", ""),
+    "investment_txns.folio_hmac": ("hmac", ""),
+    "push_subscriptions.endpoint_hmac": ("hmac", ""),
+    "accounts.kind": ("safe", "enum"),
+    "accounts.institution": ("safe", "bank or wallet name; 5 digits in a row refused"),
+    "payment_ids.kind": ("safe", "enum"),
+    "raw_events.source": ("safe", "enum"),
+    "raw_events.sender": ("safe", "bank sender header from the allowlist (M3)"),
+    "raw_events.status": ("safe", "enum"),
+    "raw_events.error": ("safe", "error code, format checked by the database"),
+    "uploads.kind": ("safe", "enum"),
+    "uploads.sha256": ("safe", "digest of the uploaded file bytes"),
+    "uploads.status": ("safe", "enum"),
+    "uploads.error": ("safe", "error code, format checked by the database"),
+    "counterparties.kind": ("safe", "enum"),
+    "transactions.direction": ("safe", "enum"),
+    "transactions.mode": ("safe", "enum"),
+    "transactions.flow_type": ("safe", "enum"),
+    "transactions.rule_id": ("safe", "rule key or model version, format checked"),
+    "transactions.label_source": ("safe", "enum"),
+    "transactions.status": ("safe", "enum"),
+    "categories.key": ("safe", "seed key, system rows only"),
+    "categories.name": ("safe", "category, merchant or instrument name, never a person"),
+    "categories.flow_type": ("safe", "enum"),
+    "rules.key": ("safe", "seed key, system rows only"),
+    "rules.layer": ("safe", "enum"),
+    "rules.conditions": ("safe", "operators, ids and HMACs, never free text names (D3)"),
+    "rules.action": ("safe", "flow type and category id"),
+    "rules.created_by": ("safe", "enum"),
+    "merchant_directory.key": ("safe", "seed key, system rows only"),
+    "merchant_directory.pattern": ("safe", "business name, never a person"),
+    "merchant_directory.normalized_name": ("safe", "business name, never a person"),
+    "merchant_directory.kind": ("safe", "enum"),
+    "recurring_series.kind": ("safe", "enum"),
+    "recurring_series.interval": ("safe", "enum"),
+    "loans.lender": ("safe", "institution name; 5 digits in a row refused"),
+    "loans.source": ("safe", "enum"),
+    "instruments.isin": ("safe", "public security id"),
+    "instruments.amfi_code": ("safe", "public scheme code"),
+    "instruments.name": ("safe", "public scheme or security name"),
+    "instruments.kind": ("safe", "enum"),
+    "holdings.source": ("safe", "enum"),
+    "investment_txns.kind": ("safe", "enum"),
+    "investment_txns.direction": ("safe", "enum"),
+    "other_assets.kind": ("safe", "enum"),
+    "other_assets.source": ("safe", "enum"),
+    "alerts.kind": ("safe", "alert code"),
+    "alerts.ref_table": ("safe", "table name"),
+    "alerts.payload": ("safe", "ids, amounts and dates only (D3)"),
+    "alerts.status": ("safe", "enum"),
+    "chat_messages.role": ("safe", "enum"),
+    "llm_usage.purpose": ("safe", "enum"),
+    "settings.key": ("safe", "setting name"),
+    "settings.value": ("safe", "ids, amounts and dates only (D3)"),
 }
 SUFFIX = {"enc": "_enc", "hmac": "_hmac", "hash": "_hash"}
 EXCEPTIONS = {"users.wrapped_data_key"}  # encrypted, but named after what it holds
@@ -73,6 +149,13 @@ def test_model_columns_are_listed() -> None:
         if isinstance(c.type, String | Text | LargeBinary | JSONB)
     }
     assert found - COLUMNS.keys() == set(), "classify new columns in COLUMNS"
+
+
+def test_no_stale_entries(migrated: str) -> None:
+    """The list names real columns only, so a renamed column cannot leave its entry behind."""
+    with psycopg.connect(make_settings(migrated).conninfo) as conn:
+        found = {row[0] for row in conn.execute(_SCAN).fetchall()}
+    assert COLUMNS.keys() - found == set()
 
 
 def test_pii_columns_encrypted(migrated: str) -> None:

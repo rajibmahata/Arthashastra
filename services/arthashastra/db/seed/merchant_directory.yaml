@@ -1,0 +1,341 @@
+# Common Indian payees. Written from general knowledge; corrected against real statements in
+# M4 to M6. One row per pattern; the row key comes from the pattern, so changing a pattern
+# deactivates the old row and adds a new one. Bump version when anything changes.
+#
+# Patterns are upper case and matched before suffix and city stripping (docs/06). Banks and
+# NBFCs carry no category: they only tell the rules what
+# kind of payee it is, and are matched against the counterparty name only, never the whole
+# narration. Patterns are stored already normalised, at least 4 characters, never an IFSC
+# bank code, and are exempt from suffix and city stripping. A group with kind_only: true has
+# no label on purpose.
+version: 2
+groups:
+  - kind: merchant
+    category: spending.food_and_dining
+    entries:
+      Swiggy: [SWIGGY]
+      Zomato: [ZOMATO]
+      Dominos: [DOMINOS]
+      McDonalds: [MCDONALDS]
+      KFC: [KFC RESTAURANT]
+      Pizza Hut: [PIZZA HUT]
+      Subway: [SUBWAY]
+      Burger King: [BURGER KING]
+      Starbucks: [STARBUCKS]
+      Cafe Coffee Day: [CAFE COFFEE DAY]
+      Chaayos: [CHAAYOS]
+      Haldirams: [HALDIRAM]
+      Barbeque Nation: [BARBEQUE NATION]
+      EatSure: [EATSURE]
+      Wow Momo: [WOW MOMO]
+  - kind: merchant
+    category: spending.groceries
+    entries:
+      BigBasket: [BIGBASKET]
+      Blinkit: [BLINKIT, GROFERS]
+      Zepto: [ZEPTO]
+      Swiggy Instamart: [SWIGGY INSTAMART, INSTAMART]
+      DMart: [DMART, AVENUE SUPERMARTS]
+      Reliance Fresh: [RELIANCE FRESH]
+      JioMart: [JIOMART]
+      Spencers: [SPENCERS]
+      Natures Basket: [NATURES BASKET]
+      Licious: [LICIOUS]
+      Country Delight: [COUNTRY DELIGHT]
+      Milkbasket: [MILKBASKET]
+      More Retail: [MORE SUPERMARKET]
+  - kind: merchant
+    category: spending.shopping
+    entries:
+      Amazon: [AMAZON]
+      Flipkart: [FLIPKART]
+      Myntra: [MYNTRA]
+      Ajio: [AJIO]
+      Meesho: [MEESHO]
+      Snapdeal: [SNAPDEAL]
+      Tata CLiQ: [TATACLIQ]
+      Croma: [CROMA]
+      Reliance Digital: [RELIANCE DIGITAL]
+      Vijay Sales: [VIJAY SALES]
+      Decathlon: [DECATHLON]
+      IKEA: [IKEA]
+      Pepperfry: [PEPPERFRY]
+      Lifestyle: [LIFESTYLE STORES]
+      Shoppers Stop: [SHOPPERS STOP]
+      Westside: [WESTSIDE, TRENT]
+      Zudio: [ZUDIO]
+      Max Fashion: [MAX FASHION]
+      Pantaloons: [PANTALOONS]
+      FirstCry: [FIRSTCRY]
+      Titan: [TITAN COMPANY]
+      Lenskart: [LENSKART]
+  - kind: merchant
+    category: spending.transport_and_fuel
+    entries:
+      Uber: [UBER]
+      Ola: [OLACABS, OLA CABS]
+      Rapido: [RAPIDO]
+      BluSmart: [BLUSMART]
+      Namma Yatri: [NAMMA YATRI]
+      Indian Oil: [INDIAN OIL, INDIANOIL, IOCL]
+      Bharat Petroleum: [BHARAT PETROLEUM, BPCL]
+      Hindustan Petroleum: [HINDUSTAN PETROLEUM, HPCL]
+      Shell: [SHELL PETROL]
+      Nayara Energy: [NAYARA]
+      FASTag: [FASTAG, NETC FASTAG]
+      Delhi Metro: [DELHI METRO, DMRC]
+      Mumbai Metro: [MUMBAI METRO]
+      Bangalore Metro: [BMRCL]
+  - kind: merchant
+    category: spending.travel
+    entries:
+      IRCTC: [IRCTC]
+      MakeMyTrip: [MAKEMYTRIP]
+      Goibibo: [GOIBIBO]
+      Cleartrip: [CLEARTRIP]
+      Yatra: [YATRA ONLINE, YATRA.COM]
+      ixigo: [IXIGO]
+      EaseMyTrip: [EASEMYTRIP]
+      redBus: [REDBUS]
+      IndiGo: [INDIGO AIRLINES, INTERGLOBE AVIATION]
+      Air India: [AIR INDIA]
+      Akasa Air: [AKASA AIR]
+      SpiceJet: [SPICEJET]
+      OYO: [OYO ROOMS]
+      Airbnb: [AIRBNB]
+      Booking.com: [BOOKING.COM]
+      Agoda: [AGODA]
+  - kind: merchant
+    category: spending.bills_and_utilities
+    entries:
+      Airtel: [AIRTEL]
+      Jio: [RELIANCE JIO, JIO PREPAID, JIO POSTPAID, JIOFIBER]
+      Vi: [VODAFONE IDEA, VODAFONE]
+      BSNL: [BSNL]
+      ACT Fibernet: [ACT FIBERNET, ATRIA CONVERGENCE]
+      Hathway: [HATHWAY]
+      Tata Play: [TATA PLAY, TATASKY]
+      Dish TV: [DISH TV]
+      Adani Electricity: [ADANI ELECTRICITY]
+      Tata Power: [TATA POWER]
+      BSES: [BSES RAJDHANI, BSES YAMUNA]
+      MSEDCL: [MSEDCL, MAHAVITARAN]
+      BESCOM: [BESCOM]
+      TANGEDCO: [TANGEDCO]
+      CESC: [CESC]
+      WBSEDCL: [WBSEDCL]
+      TSSPDCL: [TSSPDCL]
+      Indraprastha Gas: [INDRAPRASTHA GAS]
+      Mahanagar Gas: [MAHANAGAR GAS]
+      Adani Gas: [ADANI TOTAL GAS]
+      Indane: [INDANE]
+      HP Gas: [HP GAS]
+      Bharatgas: [BHARATGAS]
+  - kind: merchant
+    category: spending.subscriptions
+    entries:
+      Netflix: [NETFLIX]
+      Spotify: [SPOTIFY]
+      Amazon Prime: [AMAZON PRIME, PRIME VIDEO]
+      JioHotstar: [HOTSTAR, JIOHOTSTAR]
+      SonyLIV: [SONYLIV]
+      ZEE5: [ZEE5]
+      YouTube Premium: [YOUTUBE PREMIUM, GOOGLE YOUTUBE]
+      Google Play: [GOOGLE PLAY]
+      Google One: [GOOGLE ONE]
+      Apple: [APPLE.COM/BILL, APPLE SERVICES]
+      Microsoft: [MICROSOFT]
+      Adobe: [ADOBE]
+      OpenAI: [OPENAI]
+      Audible: [AUDIBLE]
+      Gaana: [GAANA]
+      LinkedIn: [LINKEDIN]
+      Cult.fit: [CULTFIT, CUREFIT]
+  - kind: merchant
+    category: spending.entertainment
+    entries:
+      BookMyShow: [BOOKMYSHOW]
+      PVR INOX: [PVR CINEMAS, PVR INOX, INOX LEISURE]
+      Cinepolis: [CINEPOLIS]
+      Steam: [STEAM GAMES, STEAMGAMES]
+      PlayStation: [PLAYSTATION]
+      Wonderla: [WONDERLA]
+  - kind: merchant
+    category: spending.health
+    entries:
+      Apollo Pharmacy: [APOLLO PHARMACY]
+      Apollo Hospitals: [APOLLO HOSPITAL]
+      MedPlus: [MEDPLUS]
+      Netmeds: [NETMEDS]
+      PharmEasy: [PHARMEASY]
+      Tata 1mg: [1MG TECHNOLOGIES, TATA 1MG]
+      Practo: [PRACTO]
+      Fortis: [FORTIS]
+      Max Healthcare: [MAX HEALTHCARE, MAX HOSPITAL]
+      Manipal Hospitals: [MANIPAL HOSPITAL]
+      Dr Lal PathLabs: [LAL PATHLABS, LAL PATH LABS]
+      Thyrocare: [THYROCARE]
+      Metropolis: [METROPOLIS HEALTH]
+  - kind: merchant
+    category: spending.education
+    entries:
+      BYJUS: [BYJUS]
+      Unacademy: [UNACADEMY]
+      Coursera: [COURSERA]
+      Udemy: [UDEMY]
+      Physics Wallah: [PHYSICSWALLAH, PHYSICS WALLAH]
+      Vedantu: [VEDANTU]
+      upGrad: [UPGRAD]
+  - kind: merchant
+    category: spending.personal_care
+    entries:
+      Nykaa: [NYKAA]
+      Urban Company: [URBAN COMPANY, URBANCLAP]
+      Lakme Salon: [LAKME SALON]
+      Mamaearth: [MAMAEARTH]
+      Purplle: [PURPLLE]
+  - kind: merchant
+    category: spending.rent_and_housing
+    entries:
+      NoBroker: [NOBROKER]
+      MyGate: [MYGATE]
+      NestAway: [NESTAWAY]
+  - kind: merchant
+    category: spending.gifts_and_donations
+    entries:
+      Ketto: [KETTO]
+      Milaap: [MILAAP]
+      GiveIndia: [GIVEINDIA]
+      PM CARES: [PM CARES]
+      Ferns N Petals: [FERNS N PETALS]
+
+  # Amazon Pay pays bills, people and shops, so it must not be labelled as AMAZON shopping.
+  - kind: merchant
+    kind_only: true
+    entries:
+      Amazon Pay: [AMAZON PAY]
+
+  - kind: bank
+    entries:
+      State Bank of India: [STATE BANK OF INDIA]
+      HDFC Bank: [HDFC BANK]
+      ICICI Bank: [ICICI BANK]
+      Axis Bank: [AXIS BANK]
+      Kotak Mahindra Bank: [KOTAK MAHINDRA BANK, KOTAK BANK]
+      IndusInd Bank: [INDUSIND BANK]
+      Yes Bank: [YES BANK]
+      IDFC FIRST Bank: [IDFC FIRST BANK]
+      Federal Bank: [FEDERAL BANK]
+      RBL Bank: [RBL BANK]
+      Punjab National Bank: [PUNJAB NATIONAL BANK]
+      Bank of Baroda: [BANK OF BARODA]
+      Canara Bank: [CANARA BANK]
+      Union Bank: [UNION BANK]
+      Bank of India: [BANK OF INDIA]
+      Indian Bank: [INDIAN BANK]
+      IDBI Bank: [IDBI BANK]
+      AU Small Finance Bank: [AU SMALL FINANCE BANK]
+      Bandhan Bank: [BANDHAN BANK]
+      Standard Chartered: [STANDARD CHARTERED]
+      HSBC: [HSBC BANK]
+      Citibank: [CITIBANK]
+      Airtel Payments Bank: [AIRTEL PAYMENTS BANK]
+  - kind: nbfc
+    entries:
+      Bajaj Finance: [BAJAJ FINANCE, BAJAJ FINSERV]
+      Tata Capital: [TATA CAPITAL]
+      HDB Financial: [HDB FINANCIAL]
+      Muthoot Finance: [MUTHOOT FINANCE]
+      Manappuram Finance: [MANAPPURAM]
+      Shriram Finance: [SHRIRAM FINANCE]
+      Mahindra Finance: [MAHINDRA FINANCE]
+      Cholamandalam: [CHOLAMANDALAM]
+      Aditya Birla Capital: [ADITYA BIRLA FINANCE]
+      L and T Finance: [L&T FINANCE]
+      Home Credit: [HOME CREDIT]
+      Poonawalla Fincorp: [POONAWALLA FINCORP]
+      PNB Housing Finance: [PNB HOUSING FINANCE]
+      Hero FinCorp: [HERO FINCORP]
+      TVS Credit: [TVS CREDIT]
+      LIC Housing Finance: [LIC HOUSING FINANCE]
+
+  - kind: amc
+    category: investment.mutual_funds
+    entries:
+      SBI Mutual Fund: [SBI MUTUAL FUND]
+      HDFC Mutual Fund: [HDFC MUTUAL FUND]
+      ICICI Prudential Mutual Fund: [ICICI PRUDENTIAL MUTUAL FUND, ICICI PRU MF]
+      Nippon India Mutual Fund: [NIPPON INDIA MUTUAL FUND]
+      Axis Mutual Fund: [AXIS MUTUAL FUND]
+      Kotak Mutual Fund: [KOTAK MUTUAL FUND]
+      Aditya Birla Sun Life Mutual Fund: [ADITYA BIRLA SUN LIFE MUTUAL FUND]
+      UTI Mutual Fund: [UTI MUTUAL FUND]
+      Mirae Asset Mutual Fund: [MIRAE ASSET]
+      DSP Mutual Fund: [DSP MUTUAL FUND]
+      Tata Mutual Fund: [TATA MUTUAL FUND]
+      Franklin Templeton: [FRANKLIN TEMPLETON]
+      PPFAS Mutual Fund: [PPFAS, PARAG PARIKH]
+      Quant Mutual Fund: [QUANT MUTUAL FUND]
+      Motilal Oswal Mutual Fund: [MOTILAL OSWAL MUTUAL FUND]
+      Edelweiss Mutual Fund: [EDELWEISS MUTUAL FUND]
+      Canara Robeco Mutual Fund: [CANARA ROBECO]
+      Bandhan Mutual Fund: [BANDHAN MUTUAL FUND]
+  - kind: rta
+    category: investment.mutual_funds
+    entries:
+      CAMS: [COMPUTER AGE MANAGEMENT]
+      KFintech: [KFINTECH, KFIN TECHNOLOGIES]
+      BSE StAR MF: [BSE STAR MF, INDIAN CLEARING CORP]
+      NSE MFSS: [NSE MFSS, NSE CLEARING]
+      MF Utilities: [MF UTILITIES]
+  - kind: broker
+    category: investment.stocks_and_etfs
+    entries:
+      Zerodha: [ZERODHA]
+      Groww: [GROWW, NEXTBILLION TECHNOLOGY]
+      Upstox: [UPSTOX, RKSV]
+      Angel One: [ANGEL ONE, ANGEL BROKING]
+      ICICI Direct: [ICICI SECURITIES]
+      HDFC Securities: [HDFC SECURITIES]
+      Kotak Securities: [KOTAK SECURITIES]
+      SBI Securities: [SBICAP SECURITIES]
+      5paisa: [5PAISA]
+      Dhan: [DHANHQ, RAISE SECURITIES]
+      Sharekhan: [SHAREKHAN]
+      INDmoney: [INDMONEY]
+      Paytm Money: [PAYTM MONEY]
+  - kind: insurer
+    category: spending.insurance
+    entries:
+      LIC: [LIFE INSURANCE CORPORATION, LIC OF INDIA]
+      HDFC Life: [HDFC LIFE]
+      ICICI Prudential Life: [ICICI PRUDENTIAL LIFE, ICICI PRU LIFE]
+      SBI Life: [SBI LIFE]
+      Max Life: [MAX LIFE]
+      Tata AIA Life: [TATA AIA]
+      Bajaj Allianz: [BAJAJ ALLIANZ]
+      ICICI Lombard: [ICICI LOMBARD]
+      HDFC ERGO: [HDFC ERGO]
+      New India Assurance: [NEW INDIA ASSURANCE]
+      United India Insurance: [UNITED INDIA INSURANCE]
+      National Insurance: [NATIONAL INSURANCE]
+      Oriental Insurance: [ORIENTAL INSURANCE]
+      Star Health: [STAR HEALTH]
+      Niva Bupa: [NIVA BUPA]
+      Care Health: [CARE HEALTH]
+      Go Digit: [GO DIGIT]
+      Acko: [ACKO]
+      Policybazaar: [POLICYBAZAAR]
+  - kind: govt
+    category: spending.tax
+    entries:
+      Income Tax: [INCOME TAX, CBDT]
+      GST: [GSTN]
+  - kind: govt
+    category: investment.epf
+    entries:
+      EPFO: [EPFO]
+  - kind: govt
+    category: investment.nps
+    entries:
+      NPS Trust: [NPS TRUST, PROTEAN NPS]
