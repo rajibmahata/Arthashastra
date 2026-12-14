@@ -17,9 +17,12 @@ Background agents are Python tasks run by Procrastinate workers on PostgreSQL. E
 | 9 | insights | periodic | 1st of month 07:00 IST | user_id, month | monthly report row | Optional (narrative only) |
 | 10 | reconcile | pipeline | statement upload parsed | upload_id | matched / unmatched report | No |
 | 11 | retrain | periodic | weekly Sunday 02:00 IST, if >= 20 new user labels | user_id | new ML model file + eval score | No |
-| 12 | housekeeping | periodic | daily 03:00 IST | - | purge raw bodies, expire tokens, vacuum stats | No |
+| 12 | housekeeping | periodic | hourly | - | null SMS bodies stored over 29 days ago, delete sessions revoked or expired 30 days ago, delete audit rows over 2 years old, remove finished jobs over 7 days old | No |
+| 13 | queue_monitor | periodic | every 5 minutes | - | retry stalled jobs, alert for failed jobs without one, alert if the oldest pending job is over 10 minutes | No |
 
 Chat (F14) is not a background agent: it runs in the API request, calling read-only SQL tools.
+
+Built so far (M3): ingest, housekeeping, queue_monitor. There is no parser yet, so ingest leaves events `received` and queues nothing. M4 adds the parse job there and queues every event still waiting.
 
 ## Orchestration flow
 
@@ -51,12 +54,15 @@ flowchart TD
 
 1. **Idempotency:** each task takes ids, not payloads. Exception (ADR 001): statement, CAS and Excel uploads are parsed in-process in the API from in-memory bytes (the password never leaves that request); they write results and then enqueue id-only jobs (dedup, reconcile, portfolio). Natural keys: `raw_events(user_id, body_hmac)`, `transactions` dedup key `(account_id, amount_paise, direction, ref_no_hmac)` or `(account_id, amount_paise, direction, occurred_at +/- 3 min)`. Procrastinate `queueing_lock` per entity prevents double enqueue.
 2. **Ordering:** `validate` for one account runs serially (Procrastinate `lock = account:{id}`) so balance continuity is checked in order. Other agents run in parallel (worker concurrency 4).
-3. **Retries:** 3 retries with exponential backoff (10 s, 60 s, 300 s). After that the job is marked failed and an alert is created for the owner. No silent drops.
-4. **Transactions:** an agent writes its result and enqueues the next job in one DB transaction (`procrastinate` job defer inside the same connection).
+3. **Retries:** the first run plus 3 retries, after 10 s, 60 s and 300 s (`agents.runtime.AgentRetry`). After that the job is marked failed and a `job_failed` alert is created for the user of the entity, or for the first created user when there is none (scheduled work). One alert per agent, entity and IST day. The queue monitor also writes the alert for any failed job that has none. No silent drops.
+4. **Transactions:** an agent writes its result and enqueues the next job in one DB transaction: `agents.runtime.enqueue(db, task, ids)` defers on the psycopg connection of the SQLAlchemy session, inside a savepoint so that a queueing lock clash (`agent:entity_id`, one waiting job per entity) does not abort the transaction (ADR 006).
 5. **Re-apply:** when a user rule is created or changed, enqueue `classify` for all matching transactions (batched 500), then `recurring` and `insights` refresh.
 6. **LLM guard:** classify layer 7 runs only if `LLM_ENABLED=true`, monthly token cap not reached, and the input is masked (no account numbers, UPI IDs, names, phone numbers; merchant text and amount only). Usage logged in `llm_usage`.
-7. **Observability:** structlog JSON logs with job id, agent, entity id, duration; `/health` reports queue depth and oldest pending job age; alert if oldest job > 10 minutes.
-8. **Time zone:** all schedules in Asia/Kolkata; timestamps stored in UTC.
+7. **Observability:** structlog JSON logs with job id, agent, entity id, attempt, duration and the error type only (never the error message, which can quote data); `/health` reports queue depth, oldest pending job age and failed job count; alert if the oldest pending job is over 10 minutes (`queue_stale`). The monitor runs inside the worker: if the whole worker is down, only `/health` and the container healthcheck show it.
+8. **Time zone:** all schedules in Asia/Kolkata (`app.periodic(..., tzinfo="Asia/Kolkata")`); timestamps stored in UTC. A scheduled run missed by more than 10 minutes (worker down) is skipped until the next one (at most an hour for housekeeping).
+9. **Stalled jobs:** a job in `doing` whose worker sent no heartbeat for 60 s is retried by the queue monitor, within the same retry limit.
+10. **Worker:** `python -m arthashastra.agents.worker` (concurrency 4). Agent modules are listed in `import_paths` of `agents/app.py`. Every log line is JSON: our events pass the redaction list; Procrastinate lines carry its message text (job ids and id arguments) and the error type instead of a traceback.
+11. **Timeout:** a job running over 600 s is cancelled and fails with `TimeoutError`, so it is retried and then alerted like any other failure. Agents must never block the event loop: a blocked loop stops the timeout, the other jobs and the heartbeat.
 
 ## Adding a new agent
 

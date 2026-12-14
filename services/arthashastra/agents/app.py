@@ -1,4 +1,4 @@
-"""Procrastinate app. Agents (tasks) are added from M3 on, one module per agent."""
+"""Procrastinate app. One module per agent, listed in ``import_paths`` so the worker has them."""
 
 from __future__ import annotations
 
@@ -8,5 +8,9 @@ from arthashastra.config import get_settings
 
 app = procrastinate.App(
     connector=procrastinate.PsycopgConnector(conninfo=get_settings().conninfo),
-    import_paths=[],
+    import_paths=[
+        "arthashastra.agents.ingest",
+        "arthashastra.agents.housekeeping",
+        "arthashastra.agents.queue_monitor",
+    ],
 )

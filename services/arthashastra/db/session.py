@@ -16,6 +16,8 @@ def make_engine(settings: Settings) -> AsyncEngine:
     return create_async_engine(
         settings.sqlalchemy_url,
         pool_pre_ping=True,
+        # Database errors must not quote the values of the failed statement in a traceback.
+        hide_parameters=True,
         connect_args={"connect_timeout": settings.db_connect_timeout_s},
     )
 

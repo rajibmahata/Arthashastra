@@ -22,14 +22,15 @@ Goal: a stolen server, database dump or backup reveals nothing useful. No system
 | Passwords | argon2id, run in worker threads (at most 2 at a time per process) so the event loop keeps serving | argon2-cffi, anyio |
 | 2FA | TOTP and passkeys | pyotp, webauthn |
 | Sessions | 15 min access JWT checked against an active session row, rotating refresh in httpOnly Secure SameSite=Strict cookie (reuse revokes the session), device tokens scoped to ingest. See ADR 004 | pyjwt |
-| Rate limiting | Per IP and per device; auth routes 5/min per IP. Lockout on the user row after 5 failed password or second-factor attempts: 15 min, doubling per further lockout up to 24 h, reset only by a full sign-in. uvicorn trusts X-Forwarded-For only from the Caddy address | slowapi |
-| Input | Pydantic validation, upload size cap 20 MB, auth request bodies 64 KB (Caddy), MIME sniff, PDF parsed in memory, zip bomb guard | python-magic |
+| Rate limiting | Per IP and per device; auth routes 5/min per IP and per api process (2 processes, so up to 10/min). Lockout on the user row after 5 failed password or second-factor attempts: 15 min, doubling per further lockout up to 24 h, reset only by a full sign-in. uvicorn trusts X-Forwarded-For only from the Caddy address | slowapi |
+| Input | Pydantic validation, upload size cap 20 MB, auth request bodies 64 KB (Caddy), ingest bodies 1 MB (Caddy and api), MIME sniff, PDF parsed in memory, zip bomb guard | python-magic |
+| Ingest | The server repeats the phone filter: only bank sender headers on an allowlist (promotional `-P` senders refused), OTP messages dropped; neither is stored or logged. Bank SMS bodies are nulled by the hourly housekeeping at 29 days (limit 30). Device token only, `device_id` must match, 30 requests a minute per device and api process (up to 60 with 2 processes). Bodies encrypted; job arguments are ids only | parsers.sms.filter |
 | Disk | Encrypted VPS volume (LUKS) | OS |
 | Backups | pg_dump encrypted with age, offsite copy, monthly restore test | age |
 | Network | Only 80/443 open; Postgres on internal Docker network; SSH keys only; fail2ban; unattended upgrades | ufw, fail2ban |
 | LLM | Masking before any call; fields removed: account numbers, UPI IDs, names, phone, email, PAN | arthashastra.security.masking |
-| Audit | Login, failed login, lockout, recovery code use, password reset, passkey and device changes, session revoke, refresh reuse (M1); export, delete, rule change, label change (later). Append only by trigger; IP stored as HMAC. The trigger stops mistakes and casual edits, not a compromised app role: the app connects as the table owner and could drop the trigger. Tamper evidence needs a separate role or off-host copies (phase 3) | audit_log |
-| Logs | No PII in logs; structlog processor redacts known fields | structlog |
+| Audit | Login, failed login, lockout, recovery code use, password reset, passkey and device changes, session revoke, refresh reuse (M1); export, delete, rule change, label change (later). Append only by trigger, which allows only the deletion of rows older than 2 years (retention, migration 0006); IP stored as HMAC. The trigger stops mistakes and casual edits, not a compromised app role: the app connects as the table owner and could drop the trigger. Tamper evidence needs a separate role or off-host copies (phase 3) | audit_log |
+| Logs | No PII in logs; structlog processor redacts known fields. Agents log and re-raise the error type only; worker lines are JSON with no tracebacks; database errors hide statement parameters | structlog, SQLAlchemy `hide_parameters` |
 | Secrets in code | Pre-commit gitleaks | gitleaks |
 
 ## Key management

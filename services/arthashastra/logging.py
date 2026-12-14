@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import sys
 from collections.abc import Mapping, MutableMapping
+from datetime import UTC, datetime
 from typing import Any
 
 import structlog
@@ -64,6 +66,9 @@ REDACTED_KEYS: set[str] = {
     "content",
     "tool_calls",
     "notes",
+    # M3 ingest
+    "sender",
+    "messages",
 }
 REDACTED = "[redacted]"
 
@@ -112,3 +117,25 @@ def configure_logging(level: int = logging.INFO, *, stderr: bool = False) -> Non
         wrapper_class=structlog.make_filtering_bound_logger(level),
         cache_logger_on_first_use=False,
     )
+
+
+class JsonLineFormatter(logging.Formatter):
+    """One JSON object per standard library record. A traceback becomes the error type only."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        line = {
+            "event": record.getMessage(),
+            "level": record.levelname.lower(),
+            "logger": record.name,
+            "timestamp": datetime.fromtimestamp(record.created, UTC).isoformat(),
+        }
+        if record.exc_info and record.exc_info[0]:
+            line["error_type"] = record.exc_info[0].__name__
+        return json.dumps(line)
+
+
+def json_stdlib_logging(level: int = logging.INFO) -> None:
+    """Send the standard library loggers (Procrastinate) to stdout as JSON lines."""
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(JsonLineFormatter())
+    logging.basicConfig(handlers=[handler], level=level, force=True)

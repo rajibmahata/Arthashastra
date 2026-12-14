@@ -163,7 +163,8 @@ class Device(Base):
 
 
 class AuditLog(Base):
-    """Append only (database trigger). No foreign key: entries outlive a deleted user."""
+    """Append only (database trigger; only rows older than 2 years can be deleted, migration
+    0006). No foreign key: entries outlive a deleted user."""
 
     __tablename__ = "audit_log"
     __table_args__ = (Index("ix_audit_log_user_id_created_at", "user_id", "created_at"),)
@@ -390,10 +391,10 @@ class RawEvent(Base):
         _target("raw_events"),
         UniqueConstraint("user_id", "body_hmac", name="uq_raw_events_user_id_body_hmac"),
         Index("ix_raw_events_user_id_status_received_at", "user_id", "status", "received_at"),
-        # housekeeping: bodies older than 30 days
+        # housekeeping: bodies stored more than 30 days ago (plan M3 D7)
         Index(
-            "ix_raw_events_received_at_with_body",
-            "received_at",
+            "ix_raw_events_created_at_with_body",
+            "created_at",
             postgresql_where=text("body_enc IS NOT NULL"),
         ),
     )

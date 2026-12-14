@@ -100,7 +100,7 @@ def test_alembic_roundtrip(pg_url: str) -> None:
     upgrade_alembic(s)  # and up again, idempotent
     assert _query(s.conninfo, ext) == 1
     assert _count(s.conninfo, M1_TABLES + M2_TABLES) == len(M1_TABLES + M2_TABLES)
-    assert _query(s.conninfo, "SELECT version_num FROM alembic_version") == "0005"
+    assert _query(s.conninfo, "SELECT version_num FROM alembic_version") == "0006"
     assert _query(s.conninfo, _LOCKOUT_COL) == 1
 
 
@@ -145,6 +145,23 @@ def test_downgrade_of_0005_restores_0004(pg_url: str) -> None:
     assert _full_schema(s.conninfo) != before
     command.downgrade(cfg, "0004")
     assert _full_schema(s.conninfo) == before
+    upgrade_alembic(s)
+
+
+_AUDIT_FN = "SELECT pg_get_functiondef(oid) FROM pg_proc WHERE proname = 'audit_log_append_only'"
+
+
+def test_downgrade_of_0006_restores_0005(pg_url: str) -> None:
+    s = Settings(database_url=pg_url)
+    cfg = alembic_config(s)
+    command.downgrade(cfg, "base")
+    command.upgrade(cfg, "0005")
+    before = _full_schema(s.conninfo), _query(s.conninfo, _AUDIT_FN)
+    command.upgrade(cfg, "0006")
+    after = _full_schema(s.conninfo), _query(s.conninfo, _AUDIT_FN)
+    assert after[0]["indexes"] != before[0]["indexes"] and after[1] != before[1]
+    command.downgrade(cfg, "0005")
+    assert (_full_schema(s.conninfo), _query(s.conninfo, _AUDIT_FN)) == before
     upgrade_alembic(s)
 
 

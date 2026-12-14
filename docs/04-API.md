@@ -28,7 +28,7 @@ Pending tokens, passkey challenge tokens and device tokens are rejected by every
 
 **Fresh sign-in.** Passkey enrol and device add need a session signed in during the last 5 minutes. A refresh does not count (the age is the session sign-in time). Otherwise: 403 problem+json with `type` `urn:arthashastra:problem:reauth-required` and detail `Sign in again to continue. This change needs a sign-in from the last 5 minutes.`
 
-**Headers and limits.** Token responses and `/auth/login` send `Cache-Control: no-store`. Caddy refuses `/api/v1/auth/*` request bodies over 64 KB (413); other routes keep the 20 MB cap.
+**Headers and limits.** Token responses and `/auth/login` send `Cache-Control: no-store`. Caddy refuses `/api/v1/auth/*` request bodies over 64 KB and `/api/v1/ingest/*` bodies over 1 MB (413); other routes keep the 20 MB cap.
 
 **Server CLI** (not HTTP): `create-user`, `reset-password`, and `revoke-access` (deletes passkeys, revokes all devices and sessions of a user, leaves password and TOTP alone).
 
@@ -36,7 +36,7 @@ Pending tokens, passkey challenge tokens and device tokens are rejected by every
 
 | Method | Path | Body | Result |
 | --- | --- | --- | --- |
-| POST | /ingest/sms | `{device_id, idempotency_key, messages:[{sender, body, received_at}]}` max 500 | 202 + counts (accepted, duplicate, rejected_sender) |
+| POST | /ingest/sms | `{device_id, idempotency_key, messages:[{sender, body, received_at}]}` max 500 (M3, below) | 202 + counts (accepted, duplicate, rejected_sender, rejected_otp) |
 | POST | /ingest/shortcut | `{body, received_at}` with device token | 202 |
 | POST | /uploads/statement | multipart file + optional `password` (never stored) + account_id | 202 + upload_id |
 | POST | /uploads/cas | multipart file + `password` | 202 + upload_id |
@@ -44,6 +44,16 @@ Pending tokens, passkey challenge tokens and device tokens are rejected by every
 | PUT | /uploads/excel/mapping | column mapping JSON | 200 |
 | GET | /uploads/{id} | | status, parsed_count, errors |
 | POST | /transactions | Manual entry | 201 |
+
+### POST /ingest/sms (M3)
+
+- Auth: device token only (`Authorization: Bearer dev_...`). Access tokens, revoked devices and unknown tokens get 401. `device_id` must be the device of the token, otherwise 403.
+- Body: at most 1 MB (413, checked by Caddy and by the api) and 1 to 500 messages, so a client splits a history import by both limits. `idempotency_key` is 1 to 64 characters of `A-Z a-z 0-9 . _ : -`; it is not stored, because duplicates are detected per message. `sender` is 1 to 64 characters, `body` 1 to 4000, `received_at` an ISO 8601 time with a time zone between the years 2000 and 2100. Unknown fields are refused. 422 problem+json never repeats a value.
+- Filter (neither kind is stored or logged): a sender that is not a bank header on the allowlist (`parsers/sms/filter.py`, format `XX-HDFCBK`, prefix and `-S -T -G` suffix optional; `-P` promotional senders are refused) counts as `rejected_sender`; a message carrying a one time code counts as `rejected_otp`. The code is decided in this order: (1) a code bound to a code word (`482913 is your OTP`, `OTP ... is 482913`, `Use 482913 to login`) is always dropped; (2) otherwise a message about a completed transaction (debited, credited, spent, withdrawn, sent, received, paid, refunded) is kept; (3) otherwise a code word (also bare code or PIN) outside a warning, with a 4 to 8 digit number that is not a card or account ending, amount, balance, limit, reference, phone number or year, is dropped.
+- Storage: `raw_events` with source `sms`, status `received`, the body encrypted. A message already stored (HMAC of the 6 character header, body and received_at as an instant, so another operator prefix or suffix is the same message) counts as `duplicate`, also within one batch. The full sender is stored. Each accepted event gets an `ingest` job in the same transaction.
+- 202: `{accepted, duplicate, rejected_sender, rejected_otp}`; the four add up to the number of messages sent.
+- 429 after 30 requests a minute per device and api process. The api runs 2 processes with separate counters, so the effective limit is up to 60 a minute, depending on which process takes each request.
+- Client handling (for the Android companion): **422** stores nothing from the batch. Do not resend it unchanged. Each entry of `errors` has `loc`; `["body", "messages", n, field]` names message n (from 0): set those messages aside on the phone and send the rest again. Any other `loc` is a client bug: stop and report it. **413**: split the batch. **429**: wait for `Retry-After`. **401**: the device token was revoked, ask for a new one.
 
 ## Data
 
@@ -67,7 +77,7 @@ Pending tokens, passkey challenge tokens and device tokens are rejected by every
 | GET | /validation/status | Balance gaps, unreconciled lines, last CAS date |
 | GET | /export?format=csv\|xlsx | Full export |
 | DELETE | /me | Permanent delete (requires re-auth) |
-| GET | /health | Liveness + DB + queue depth |
+| GET | /health | Liveness + DB + queue `{depth, oldest_pending_age_s, stale, failed}`. `stale`: the oldest due job has waited over 10 minutes. `failed`: number of jobs in state failed that are still in the queue table; housekeeping removes them 7 days after their last event (a count only, the endpoint is public) |
 
 ## Accounts and payment IDs (M2)
 
@@ -91,4 +101,4 @@ Pending tokens, passkey challenge tokens and device tokens are rejected by every
 
 ## Rate limits (slowapi)
 
-Login, TOTP verify, passkey sign-in and password reset 5/min per IP (per API process; the durable control is the escalating lockout on the user row); ingest 30/min per device; uploads 10/hour; chat 30/hour.
+Login, TOTP verify, passkey sign-in and password reset 5/min per IP; ingest 30/min per device; uploads 10/hour; chat 30/hour. Counters live in each api process and the api runs 2 (`--workers 2`), so the effective limits are up to twice these figures: 10/min per IP on sign-in routes and 60/min per device on ingest. For sign-in the durable control is the escalating lockout on the user row.

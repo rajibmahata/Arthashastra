@@ -29,6 +29,8 @@ PUBLIC = {
     ("POST", "/auth/logout"),
     ("POST", "/auth/password/reset"),
 }
+# Ingest routes take a device token and nothing else (plan M3).
+DEVICE_ROUTES = {("POST", PREFIX + "/ingest/sms")}
 # Framework routes (not APIRoute). Disabled when ENVIRONMENT=prod.
 DOC_ROUTES = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
 
@@ -66,7 +68,9 @@ async def _assert_rejected(
 async def test_2fa_required(
     app: FastAPI, client: httpx.AsyncClient, user: AppUser, clock: Clock
 ) -> None:
-    routes = protected_routes(app)
+    every = protected_routes(app)
+    assert DEVICE_ROUTES <= set(every)
+    routes = [r for r in every if r not in DEVICE_ROUTES]
     # the walk really covers the M1 and M2 data routes
     for expected in ("/api/v1/me", "/api/v1/sessions", "/api/v1/devices"):
         assert any(p == expected for _, p in routes), expected
@@ -81,20 +85,22 @@ async def test_2fa_required(
         assert (method, PREFIX + path) in routes, (method, path)
 
     # 1. no token
-    await _assert_rejected(client, routes, {})
+    await _assert_rejected(client, every, {})
 
     # 2. pending token (password step only)
     r = await client.post(
         "/api/v1/auth/login", json={"email": user.email, "password": user.password}
     )
     pending = r.json()["pending_token"]
-    await _assert_rejected(client, routes, bearer(pending))
+    await _assert_rejected(client, every, bearer(pending))
 
     # 3. device token, created by a fully signed-in user
     access = await login(client, user, clock)
     r = await client.post("/api/v1/devices", json={"name": "Pixel"}, headers=bearer(access))
     assert r.status_code == 201, r.text
     await _assert_rejected(client, routes, bearer(r.json()["device_token"]))
+    # a full sign-in is not a device token
+    await _assert_rejected(client, sorted(DEVICE_ROUTES), bearer(access))
 
     # 4. an access token signed with another key
     forged = jwt.encode(
@@ -102,13 +108,13 @@ async def test_2fa_required(
         base64.b64encode(os.urandom(32)),
         algorithm="HS256",
     )
-    await _assert_rejected(client, routes, bearer(forged))
+    await _assert_rejected(client, every, bearer(forged))
 
     # 5. alg=none
     unsigned = jwt.encode(
         jwt.decode(access, options={"verify_signature": False}), None, algorithm="none"
     )
-    await _assert_rejected(client, routes, bearer(unsigned))
+    await _assert_rejected(client, every, bearer(unsigned))
 
     # the real access token works, then stops working once its session is logged out
     assert (await client.get("/api/v1/me", headers=bearer(access))).status_code == 200
