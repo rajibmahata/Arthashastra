@@ -30,3 +30,4 @@ Thumbs.db
 .claude/settings.local.json
 # backups
 backups/
+infra/vps/vps.env

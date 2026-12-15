@@ -1,0 +1,53 @@
+# VPS mode: a host reverse proxy (nginx, Apache or host Caddy that already serves other
+# sites on 80/443) terminates TLS and forwards to 127.0.0.1:${PROXIED_PORT}. This Caddy
+# speaks plain HTTP on :80 inside the container and keeps the same headers and routes as
+# infra/Caddyfile. Keep the two files in step. See docs/DEPLOY-VPS.md and ADR 006.
+{
+	admin off
+	auto_https off
+	servers {
+		# The host proxy reaches us through the Docker bridge (a private address). Only then
+		# is its X-Forwarded-For and X-Forwarded-Proto trusted; the api trusts only this Caddy.
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+		client_ip_headers X-Forwarded-For
+	}
+}
+
+:80 {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	request_body {
+		max_size 20MB
+	}
+
+	@auth path /api/v1/auth/*
+	request_body @auth {
+		max_size 64KB
+	}
+
+	handle /api/* {
+		reverse_proxy api:8000 {
+			# One value only, the real client: uvicorn trusts XFF from this Caddy alone and
+			# would otherwise see the Docker bridge address for every user.
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+
+	handle {
+		reverse_proxy web:80 {
+			# One value only, the real client: uvicorn trusts XFF from this Caddy alone and
+			# would otherwise see the Docker bridge address for every user.
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+}
