@@ -1,0 +1,11 @@
+# VPS overlay for a host that already runs other sites on 80/443 (ADR 006).
+# Caddy listens on loopback only; the host reverse proxy terminates TLS for the subdomain.
+# Use: sh infra/vps/deploy.sh   (reads infra/vps/vps.env)
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:${PROXIED_PORT:-8088}:80"
+    volumes: !override
+      - ./Caddyfile.proxied:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config

@@ -1,0 +1,10 @@
+# Use this instead of nginx-arthashastra.conf if the VPS host already runs Caddy for learnzzy.
+# Append to the host Caddyfile, then: sudo systemctl reload caddy  (TLS is automatic).
+arthashastra.learnzzy.com {
+	request_body {
+		max_size 20MB
+	}
+	reverse_proxy 127.0.0.1:8088 {
+		header_up X-Forwarded-For {remote_host}
+	}
+}

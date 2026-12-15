@@ -1,0 +1,129 @@
+# Deploy on the shared VPS (arthashastra.learnzzy.com)
+
+Target: VPS `167.86.102.41`, which already serves the learnzzy site on ports 80 and 443.
+Arthashastra runs as its own Docker Compose stack. Its Caddy listens on `127.0.0.1:8088`
+only, and the host reverse proxy that already serves learnzzy adds the subdomain and its
+TLS certificate. Nothing of the learnzzy site changes. Why: ADR 006.
+
+```
+browser --https--> host nginx / host Caddy (learnzzy + arthashastra vhosts, TLS)
+                     --http 127.0.0.1:8088--> arthashastra caddy --> api, web
+                                                (db, worker, backup on the internal network)
+```
+
+## 1. DNS
+
+At the DNS provider of `learnzzy.com`, add:
+
+| Type | Name | Value | TTL |
+| --- | --- | --- | --- |
+| A | `arthashastra` | `167.86.102.41` | 300 |
+
+Check from any machine: `nslookup arthashastra.learnzzy.com` returns `167.86.102.41`.
+If the domain is behind Cloudflare, set the record to DNS only (grey cloud) until the
+certificate is issued.
+
+## 2. Server prerequisites (once)
+
+```sh
+ssh <user>@167.86.102.41
+# Which proxy owns 80/443 today? Decides step 5.
+sudo ss -ltnp '( sport = :80 or sport = :443 )'
+# Docker Engine with the compose plugin (skip if `docker compose version` works)
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker "$USER"   # log out and in again
+# Port 8088 must be free (change PROXIED_PORT in step 4 if not)
+sudo ss -ltnp '( sport = :8088 )'
+```
+
+Memory: the stack needs about 300 MB idle and has limits adding up to about 1.6 GB.
+
+## 3. Code and secrets
+
+```sh
+sudo mkdir -p /opt/arthashastra && sudo chown "$USER" /opt/arthashastra
+# private repo: add a read-only deploy key (GitHub repo Settings, Deploy keys) or use a token
+git clone git@github.com:rajibmahata/Arthashastra.git /opt/arthashastra
+cd /opt/arthashastra
+```
+
+Backup key (do this on your own computer, not on the VPS; the private key never goes to
+the server):
+
+```sh
+age-keygen -o arthashastra-backup.key     # keep this file offline and safe
+# copy the "Public key: age1..." value
+```
+
+On the VPS:
+
+```sh
+cd /opt/arthashastra
+mkdir -p secrets && chmod 700 secrets
+printf '%s' 'age1...your public key...' > secrets/age_recipient && chmod 644 secrets/age_recipient
+python3 infra/scripts/gen_secrets.py      # creates db_password, master_key, hmac_key, jwt_key; keeps age_recipient
+```
+
+Copy `secrets/master_key` and `secrets/hmac_key` to your password manager. Without the
+master key the encrypted data cannot be read, even from a backup.
+
+## 4. Settings
+
+```sh
+cp infra/vps/vps.env.example infra/vps/vps.env
+# edit only if 8088 or the 10.89.47.0/24 subnet is taken
+```
+
+## 5. Host reverse proxy
+
+**If nginx owns 80/443** (most likely):
+
+```sh
+sudo cp infra/vps/nginx-arthashastra.conf /etc/nginx/sites-available/arthashastra
+sudo ln -s /etc/nginx/sites-available/arthashastra /etc/nginx/sites-enabled/arthashastra
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d arthashastra.learnzzy.com --redirect
+```
+
+**If a host Caddy owns 80/443**: append `infra/vps/Caddyfile.host-snippet` to the host
+Caddyfile and `sudo systemctl reload caddy`. TLS is automatic.
+
+**If the learnzzy site itself runs in Docker** and publishes 80/443 from a container
+(nginx-proxy, Traefik, etc.), share what `ss` and `docker ps` print and the right
+snippet will be added.
+
+## 6. Start
+
+```sh
+cd /opt/arthashastra
+sh infra/vps/deploy.sh
+```
+
+It builds the image, starts db, api, worker, web, caddy and backup, runs migrations and
+seeds, waits for health on `127.0.0.1:8088`, then tries `https://arthashastra.learnzzy.com`.
+
+## 7. Create the owner account
+
+```sh
+docker compose --env-file infra/vps/vps.env -f infra/docker-compose.yml -f infra/docker-compose.vps.yml \
+  exec api python -m arthashastra.cli create-user
+```
+
+Email and password are prompted. Scan the TOTP QR and store the recovery codes.
+
+## Updating
+
+```sh
+cd /opt/arthashastra && git pull && sh infra/vps/deploy.sh
+```
+
+## Notes
+
+- Passkeys are bound to `arthashastra.learnzzy.com` (RP_ID). Moving to another domain
+  means enrolling passkeys again.
+- Postgres is never published. Only `127.0.0.1:8088` is opened, and only on loopback.
+- The host proxy must overwrite `X-Forwarded-For` with the client address (the nginx
+  file does). Rate limits and the audit log key on it.
+- Until M9 the web root is the placeholder page in `infra/web/`; the API is live.
+- Backups land in the `backups` Docker volume (age encrypted, 14 days). Copying them off
+  the VPS is an M11 task.
