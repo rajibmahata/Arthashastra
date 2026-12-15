@@ -110,3 +110,13 @@ export async function hex(bytes: Uint8Array): Promise<string> {
 export async function fromHex(text: string): Promise<Uint8Array> {
   return (await ready()).from_hex(text);
 }
+
+export async function toBase64(bytes: Uint8Array): Promise<string> {
+  const s = await ready();
+  return s.to_base64(bytes, s.base64_variants.ORIGINAL);
+}
+
+export async function fromBase64(text: string): Promise<Uint8Array> {
+  const s = await ready();
+  return s.from_base64(text, s.base64_variants.ORIGINAL);
+}
