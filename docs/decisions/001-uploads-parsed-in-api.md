@@ -1,5 +1,7 @@
 # ADR 001: Uploads are parsed in the API process, in memory
 
+> Superseded in part by the local-first design (docs/12-LOCAL-FIRST-KEYS-AND-SYNC.md, ADR 007). Kept for history; check ADR 007 before relying on it.
+
 Status: accepted (owner chose defaults, 2026-12-09)
 
 ## Context

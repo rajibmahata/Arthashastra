@@ -1,5 +1,7 @@
 # ADR 002: M1 owns the auth and security tables, M2 the rest
 
+> Superseded in part by the local-first design (docs/12-LOCAL-FIRST-KEYS-AND-SYNC.md, ADR 007). Kept for history; check ADR 007 before relying on it.
+
 Status: accepted (2026-12-09)
 
 ## Context

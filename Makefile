@@ -21,16 +21,21 @@ smoke:
 
 test:
 	cd services && uv run pytest --cov --cov-report=term-missing:skip-covered
+	cd tools/recover && uv run pytest -q
+	npm test
 
 lint:
 	$(UV) ruff check services
 	$(UV) ruff format --check services
 	$(UV) mypy --strict $(PY_SRC)
-	@if [ -f apps/client/package.json ]; then cd apps/client && npm run lint && npx tsc --noEmit; else echo "NOTE: apps/client has no package.json yet (eslint, tsc start in M9a)"; fi
+	cd tools/recover && uv run ruff check . && uv run ruff format --check . && uv run mypy arthashastra_recover
+	npm run lint
+	npm run typecheck
 
 security:
 	$(UV) bandit -q -r $(PY_SRC) -ll
 	$(UV) pip-audit
+	npm audit --audit-level=high
 	docker run --rm -v "$(CURDIR):/src" -w /src $(SEMGREP_IMAGE) semgrep scan --metrics=off --error --config p/python --config p/owasp-top-ten services/arthashastra infra
 	docker run --rm -v "$(CURDIR):/repo" $(GITLEAKS_IMAGE) detect --source /repo --no-banner --redact
 

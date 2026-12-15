@@ -1,5 +1,7 @@
 # ADR 006: Enqueue in the same transaction, retries and failed jobs
 
+> Superseded in part by the local-first design (docs/12-LOCAL-FIRST-KEYS-AND-SYNC.md, ADR 007). Kept for history; check ADR 007 before relying on it.
+
 Status: accepted (plan M3 D1 to D8, owner approved 2026-12-11). Written against Procrastinate 3.12.0.
 
 ## Context

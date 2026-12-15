@@ -1,0 +1,28 @@
+{
+  "note": "Shared by Python (tools/recover) and TypeScript (packages/core). Do not edit by hand: change both implementations and regenerate together.",
+  "kdf": {
+    "password": "Kolkata@2026 \u20b9",
+    "salt": "000102030405060708090a0b0c0d0e0f",
+    "opslimit": 2,
+    "memlimit": 8388608,
+    "auth_key": "560699365d85f2bb9545d251a9c0ccaa94113e0a8fc86141f9119e32e24588be",
+    "wrap_key": "998b794575a14aa36c0b95a6b12d54077ce7b3971eb74c6826d89d5aae1862d6"
+  },
+  "dk": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+  "nonce": "6465666768696a6b6c6d6e6f707172737475767778797a7b",
+  "dk_by_password": "016465666768696a6b6c6d6e6f707172737475767778797a7b99303535fa87dd3e7420d5b332ab32567decc9de763d69d898eacdb4a00ada861bd011323bbac8a910474c7993e455ff",
+  "record": {
+    "ad": "u1|d1|1",
+    "plaintext": "{\"amount_paise\":42000}",
+    "blob": "016465666768696a6b6c6d6e6f707172737475767778797a7b80840879d981584e45e2c8a4e084e02d036842d302817ec3071482e05b9f7b6089c0563b7eef"
+  },
+  "sub_keys": {
+    "search": "ad16092d0e00201c1b851771f7b017f1469c27a2c74ba9857a00f8cd733a4cd3",
+    "database": "094a98810bf4c7325240198fcdfa83465089bd042b5681ccade0e7b26446fbb2"
+  },
+  "admin": {
+    "public": "6da0893fde4962224c0d15d9a33f590c6785d75a27e325e09a2e0a836ad4fd1b",
+    "secret": "06541d1e58105cf420561c1a034cf708d8a79db2297077b10c4377c7a580a80e",
+    "dk_by_admin": "019717d519f5c16f390967200adf7ececff175249e22e961bb4128d01cad1d1f4c1be10cb3f85d0990256acae445741242082a8a37ea94c879a2a4d8b5f989ecb879a6b26f382115243f146d5ab4f80e2d"
+  }
+}

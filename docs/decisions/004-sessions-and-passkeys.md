@@ -1,5 +1,7 @@
 # ADR 004: Sessions, second factor and passkeys
 
+> Superseded in part by the local-first design (docs/12-LOCAL-FIRST-KEYS-AND-SYNC.md, ADR 007). Kept for history; check ADR 007 before relying on it.
+
 Status: accepted (plan M1 D3 to D7, owner approved 2026-12-10)
 
 ## Context

@@ -74,7 +74,7 @@ services:
       start_period: 15s
     depends_on:
       db: { condition: service_healthy }
-    mem_limit: 384m
+    mem_limit: 512m
 
   worker:
     <<: *app

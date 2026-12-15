@@ -38,6 +38,29 @@ jobs:
       - run: uv sync --project services --python 3.12
       - run: cd services && uv run pytest --cov --cov-report=term-missing:skip-covered
 
+  node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm audit --audit-level=high
+
+  recover-tool:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: cd tools/recover && uv sync --python 3.12
+      - run: cd tools/recover && uv run ruff check . && uv run ruff format --check . && uv run mypy arthashastra_recover
+      - run: cd tools/recover && uv run pytest -q
+
   accuracy:
     runs-on: ubuntu-latest
     steps:

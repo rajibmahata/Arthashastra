@@ -1,5 +1,7 @@
 # ADR 003: First user is created by a CLI
 
+> Superseded in part by the local-first design (docs/12-LOCAL-FIRST-KEYS-AND-SYNC.md, ADR 007). Kept for history; check ADR 007 before relying on it.
+
 Status: accepted (2026-12-09), amended in M1 (2026-12-10, see below)
 
 ## Context
