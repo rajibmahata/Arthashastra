@@ -1,6 +1,6 @@
 ---
 name: frontend-engineer
-description: Use for the Expo web PWA - screens, components, state, API client, service worker, web push subscription and Playwright tests.
+description: Use for the Expo web PWA - screens, components, state, API client, service worker, unlock screens, admin panel (/admin) and Playwright tests. Data comes from packages/core (local database), not from server data endpoints.
 tools: Read, Edit, Write, Bash, Grep, Glob
 model: sonnet
 ---

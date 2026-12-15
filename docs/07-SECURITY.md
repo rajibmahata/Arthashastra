@@ -1,64 +1,49 @@
-# 07 - Security and Privacy
+# 07 - Security and Privacy (local-first)
 
-Goal: a stolen server, database dump or backup reveals nothing useful. No system is unhackable; limit the blast radius at every layer.
+Goal: the server cannot read any financial data, even if fully stolen. Key design: docs/12-LOCAL-FIRST-KEYS-AND-SYNC.md.
 
 ## Data classification
 
-| Class | Examples | Handling |
-| --- | --- | --- |
-| Secret | MASTER_KEY, HMAC_KEY, JWT_KEY, VAPID private key, OpenAI key | Docker secrets, never in git or logs |
-| Sensitive PII | PAN, account and card last 4, UPI IDs, payee names, email, phone, folio numbers | AES-256-GCM field encryption + HMAC for lookup |
-| Financial | Amounts, dates, categories, balances | Plain columns inside encrypted disk; access only via API |
-| Never stored | PDF passwords, full account numbers, personal SMS, OTP SMS, plain passwords, TOTP codes, recovery codes, refresh and device tokens | Rejected or dropped; secrets and tokens kept only as argon2id or HMAC |
+| Class | Examples | Where | Protection |
+| --- | --- | --- | --- |
+| Financial data | Transactions, balances, holdings, categories, rules, chat | Devices only; server holds ciphertext | Data Key (DK) on device; SQLCipher on Android; ciphertext at rest in PWA |
+| Keys | DK, wrap_key, auth_key | Devices (memory / Android Keystore) | Never sent in clear; DK only as wrapped blobs |
+| Admin recovery private key | X25519 private key | Offline admin laptop + printed backup | Never on the server or in git |
+| Account data | Email, TOTP secret | Server | Encrypted with SERVER_SECRET; email HMAC for lookup |
+| Transient processing input | SMS text, statement and CAS PDFs, PDF passwords | Server memory during one request | No disk, no logs, no DB |
+| Never stored anywhere | PDF passwords, full account numbers, OTP SMS, personal SMS | - | Dropped |
 
 ## Controls
 
 | Layer | Control | Library / tool |
 | --- | --- | --- |
-| Phone | Sender allowlist (bank DLT headers like XX-HDFCBK), OTP regex drop, personal SMS never read beyond filter | Android companion code |
-| Transport | TLS 1.2+, HSTS, certificate pinning in Android app | Caddy, expo config |
-| Field encryption | AES-256-GCM, 96-bit random nonce, per-user data key wrapped by MASTER_KEY (envelope) | cryptography |
-| Search | HMAC-SHA256(name normalised) for matching without decryption | hmac stdlib |
-| Passwords | argon2id, run in worker threads (at most 2 at a time per process) so the event loop keeps serving | argon2-cffi, anyio |
-| 2FA | TOTP and passkeys | pyotp, webauthn |
-| Sessions | 15 min access JWT checked against an active session row, rotating refresh in httpOnly Secure SameSite=Strict cookie (reuse revokes the session), device tokens scoped to ingest. See ADR 004 | pyjwt |
-| Rate limiting | Per IP and per device; auth routes 5/min per IP and per api process (2 processes, so up to 10/min). Lockout on the user row after 5 failed password or second-factor attempts: 15 min, doubling per further lockout up to 24 h, reset only by a full sign-in. uvicorn trusts X-Forwarded-For only from the Caddy address | slowapi |
-| Input | Pydantic validation, upload size cap 20 MB, auth request bodies 64 KB (Caddy), ingest bodies 1 MB (Caddy and api), file type taken from the first bytes (PDF, ZIP, OLE, text), PDF parsed in memory, XLSX over 100 MB unpacked, PDF streams over 4 MB each or 60 MB together and over 20,000 rows refused. An upload body is read only after the sign-in is checked. A file password lives only in the upload request; loggers that print file content (pdfminer, multipart) are held at warning; the framework is set never to write an upload to disk | pikepdf, msoffcrypto-tool |
-| Ingest | The server repeats the phone filter: only bank sender headers on an allowlist (promotional `-P` senders refused), OTP messages dropped; neither is stored or logged. Bank SMS bodies are nulled by the hourly housekeeping at 29 days (limit 30). Device token only, `device_id` must match, 30 requests a minute per device and api process (up to 60 with 2 processes). Bodies encrypted; job arguments are ids only | parsers.sms.filter |
-| Disk | Encrypted VPS volume (LUKS) | OS |
-| Backups | pg_dump encrypted with age, offsite copy, monthly restore test | age |
-| Network | Only 80/443 open; Postgres on internal Docker network; SSH keys only; fail2ban; unattended upgrades | ufw, fail2ban |
-| LLM | Masking before any call; fields removed: account numbers, UPI IDs, names, phone, email, PAN | arthashastra.security.masking |
-| Audit | Login, failed login, lockout, recovery code use, password reset, passkey and device changes, session revoke, refresh reuse (M1); export, delete, rule change, label change (later). Append only by trigger, which allows only the deletion of rows older than 2 years (retention, migration 0006); IP stored as HMAC. The trigger stops mistakes and casual edits, not a compromised app role: the app connects as the table owner and could drop the trigger. Tamper evidence needs a separate role or off-host copies (phase 3) | audit_log |
-| Logs | No PII in logs; structlog processor redacts known fields. Agents log and re-raise the error type only; worker lines are JSON with no tracebacks; database errors hide statement parameters | structlog, SQLAlchemy `hide_parameters` |
-| Secrets in code | Pre-commit gitleaks | gitleaks |
+| Password handling | Argon2id on device, split into auth_key and wrap_key; server stores argon2id(auth_key) | libsodium, argon2-cffi |
+| Data encryption | XChaCha20-Poly1305 with DK for sync records and snapshots | libsodium |
+| Device storage | SQLCipher (Android); PWA keeps ciphertext in IndexedDB, plaintext only in memory | expo-sqlite (SQLCipher), sql.js |
+| Biometric unlock | DK in Android Keystore behind fingerprint/face; WebAuthn PRF on web where supported | expo-secure-store, WebAuthn |
+| 2FA | TOTP + passkeys for login | pyotp, webauthn |
+| Recovery | Admin-sealed DK (crypto_box_seal), offline unseal tool, email verification, admin approval, audit, user notified | PyNaCl |
+| Recovery choice | "Only I can recover" mode with 24-word code, no admin blob | libsodium |
+| Server statelessness | /process/* never writes DB/disk, no body logging; temp files forbidden (in-memory BytesIO) | tests + middleware |
+| LLM | Masked on device, re-checked on server, token cap, off by default | packages/core/chat, arthashastra.security.masking |
+| Transport | TLS 1.2+, HSTS, certificate pinning in Android app | Caddy |
+| Rate limiting | Per IP, email and device | slowapi |
+| Network | Only 80/443 public; Postgres internal; SSH keys only; fail2ban; unattended upgrades | ufw, fail2ban |
+| Backups | Server dump (already ciphertext) encrypted again with age; device export file encrypted with DK | age |
+| Audit | Logins, key changes, recovery steps, admin actions; device-local audit for label changes | audit_log, local_audit |
 
-## Key management
+## Admin recovery safeguards
 
-- Secret files: `secrets/` is mode 0700 (owner only) and the files inside are 0644, because Compose bind-mounts file secrets with host modes and the containers run as non-root uids. On the VPS, restrict who can enter the directory instead of the file modes.
-
-- Keys generated once with `python -m arthashastra.security.keygen --dir secrets` (writes `master_key`, `hmac_key`, `jwt_key`; refuses to overwrite an existing file). In dev `make secrets` does the same and never overwrites. Store master_key and hmac_key in an offline password manager too.
-- Envelope: each user has a random 32-byte data key, stored in `users.wrapped_data_key` (AES-256-GCM under MASTER_KEY, user id as associated data) with `users.key_version`. Fields use AES-256-GCM with a 12-byte random nonce prefixed and `table.column` as associated data, so a ciphertext moved to another column or user does not decrypt.
-- Search keys: HMAC-SHA256 with HMAC_KEY over the normalised value plus a purpose label (`users.email`, `audit_log.ip`). Rotating HMAC_KEY means recomputing every `_hmac` column, so treat it as permanent.
-- JWT_KEY signs access, pending and passkey challenge tokens only. Rotating it signs everyone out and touches no stored data.
-- Rotation of MASTER_KEY: `security.crypto.rewrap_data_key` re-wraps per-user data keys with the new key and the row gets the new `key_version`; no bulk re-encryption. The runner command is not built yet (open issue).
-- In production (`ENVIRONMENT=prod` or `staging`) the API refuses to start if a key is missing, and OpenAPI docs are off. Compose defaults to `prod`; `docker-compose.dev.yml` sets `dev`.
-- Loss of MASTER_KEY = loss of encrypted fields. Document backup of the key.
-
-## Authentication (M1)
-
-- Users are created by `python -m arthashastra.cli create-user` on the server; email and password are prompted, the TOTP QR, setup key and 10 recovery codes are printed once (ADR 003).
-- Password sign-in always needs a second factor (TOTP, each step once, or a single-use recovery code). A passkey with user verification signs in alone. Details in ADR 004.
-- Unknown email, wrong password and locked account give the same response after the same argon2 work.
-- Passkey enrol and device add need a sign-in from the last 5 minutes (a refresh does not count). Lost device: `cli revoke-access` deletes the passkeys and revokes all devices and sessions.
-- Accepted for M1: knowing an email is enough to lock password sign-in (denial of service). See ADR 004.
-- The learned classifier is a pickle written only by this server and sealed with AES-256-GCM (column `ml_models.blob_enc`): it is opened only after the seal is verified, so a replaced file is refused. The LLM adapter sends only masked merchant text, mode, direction and the number of digits of the amount; a payee that is a person is never sent; the reply must be one key of the fixed list; usage is logged in `llm_usage`. User rules cannot use regular expressions, so a rule cannot make the engine hang.
-- Masking before any LLM call: `security.masking.mask_for_llm(text, known_names)` replaces emails, UPI IDs, PAN (also with a space, hyphen, dot or underscore between its parts), account and card numbers (9 or more digits, also split by spaces, hyphens, dots or underscores), phone numbers, bank-masked references (`XX1234`, `card ending 4321`) and the given names. Amounts and dates stay. Property tests prove the values never survive.
+1. Private key generated offline (`arthashastra-recover keygen`), stored on the admin laptop (encrypted file) and as a printed QR backup in a safe place.
+2. Recovery requires: email code verified by the user + admin approval in the panel + offline tool run. Each step audited.
+3. The user receives an email when recovery is approved and when it is completed.
+4. Users choosing "Only I can recover" have no admin blob; the signup screen explains both choices.
+5. Admin key rotation: new public key ships in an app update; devices re-seal DK to the new key on next unlock.
 
 ## Privacy and DPDP readiness (phase 3)
 
-Purpose-limited consent screen, notice in plain language, export and delete, breach response runbook (72-hour board notification readiness), data retention table (03-DATA-MODEL.md).
+Plain-language notice at signup covering: data stays on your devices, what the server sees (account email, ciphertext, transient processing), the admin recovery option and its meaning, export and delete. Breach runbook still required for account data.
 
-## Security tests (part of make security / CI)
+## Security tests (CI)
 
-bandit, pip-audit, semgrep (p/python, p/owasp-top-ten), gitleaks, OWASP ZAP baseline against staging, unit tests for crypto round-trip, masking, auth flows, and a test that asserts no PII column is stored unencrypted.
+bandit, pip-audit, semgrep, gitleaks, OWASP ZAP baseline; crypto test vectors shared by Python and TypeScript (same inputs give same outputs); tests that /process/* leaves no rows, files or log lines containing input; schema test that the server has no financial columns; recovery flow end to end with a test admin key; password change keeps data readable on all devices.
