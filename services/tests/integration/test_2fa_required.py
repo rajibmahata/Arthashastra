@@ -58,7 +58,14 @@ async def _assert_rejected(
 ) -> None:
     for method, path in routes:
         url = path
-        for raw in ("session_id", "device_id", "credential_id", "account_id", "payment_id"):
+        for raw in (
+            "session_id",
+            "device_id",
+            "credential_id",
+            "account_id",
+            "payment_id",
+            "upload_id",
+        ):
             url = url.replace(raw, str(uuid.uuid4()))
         r = await client.request(method, url, headers=headers, json={})
         assert r.status_code == 401, (method, path, r.status_code, r.text)
@@ -81,6 +88,9 @@ async def test_2fa_required(
         ("GET", "/payment-ids"),
         ("POST", "/payment-ids"),
         ("PATCH", "/payment-ids/payment_id"),
+        ("POST", "/uploads/statement"),
+        ("GET", "/uploads/upload_id"),
+        ("GET", "/validation/status"),
     ):
         assert (method, PREFIX + path) in routes, (method, path)
 

@@ -15,6 +15,7 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 - AC3.1 A password-protected PDF statement with the correct password parses all lines; the password is not present in DB, logs or disk. [test_statement_password_not_persisted]
 - AC3.2 Wrong password returns a clear error and stores nothing. [test_statement_wrong_password]
 - AC3.3 CSV and XLSX statements parse with the same result as the PDF for the same period. [test_statement_formats_equivalent]
+- AC3.4 For every document type the user says whether the file is password protected: a password is asked only then; a locked file uploaded as not protected stores nothing and asks for the password. [test_statement_password_choice]
 
 ## F4 Manual entry
 - AC4.1 A manual cash expense saves with label_source=user and appears on the dashboard. [test_manual_entry]

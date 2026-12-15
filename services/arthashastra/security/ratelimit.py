@@ -13,6 +13,7 @@ from slowapi.util import get_remote_address
 
 AUTH_LIMIT = "5/minute"
 INGEST_LIMIT = "30/minute"
+UPLOAD_LIMIT = "10/minute"
 
 
 def device_key(request: Request) -> str:

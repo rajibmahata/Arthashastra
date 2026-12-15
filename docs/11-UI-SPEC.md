@@ -100,7 +100,7 @@ Design these in Stitch with the same Arthashastra system (preferred), or Claude 
 | S2 | Transaction detail | Decoded bank codes in plain words, sources (SMS, statement), rule that labelled it, audit history, split, notes | 1 |
 | S3 | Alerts | Upcoming and past alerts, dismiss, snooze | 1 |
 | S4 | Recurring calendar | Month grid of due dates | 1 |
-| S5 | Upload flow | File pick, password sheet (never saved), progress, result (parsed count, errors, reconciliation summary) | 1 |
+| S5 | Upload flow | File pick, choice Is this file password protected (every document: statement, CAS, tracker), password sheet only when yes (never saved; also shown if the file turns out to be locked), progress, result (parsed count, errors, reconciliation summary) | 1 |
 | S6 | Excel mapping | Detected columns mapped to fields, preview rows | 1 |
 | S7 | Validation status | Balance gaps, unreconciled lines, last CAS date | 1 |
 | S8 | Accounts and UPI IDs | Add, edit, mask display | 1 |

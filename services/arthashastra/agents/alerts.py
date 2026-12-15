@@ -15,7 +15,7 @@ from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from arthashastra.db.models import Alert, RawEvent, Transaction, User
+from arthashastra.db.models import Alert, RawEvent, Transaction, Upload, User
 
 IST = ZoneInfo("Asia/Kolkata")
 JOB_FAILED = "job_failed"
@@ -26,9 +26,10 @@ _DEFERRED_AT = text(
     "SELECT min(at) FROM procrastinate_events WHERE job_id = :job_id AND type = 'deferred'"
 )
 # Entity argument of a job, and the table whose row names the user.
-ENTITIES: dict[str, type[RawEvent] | type[Transaction]] = {
+ENTITIES: dict[str, type[RawEvent] | type[Transaction] | type[Upload]] = {
     "raw_event_id": RawEvent,
     "transaction_id": Transaction,
+    "upload_id": Upload,
 }
 
 

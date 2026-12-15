@@ -100,9 +100,15 @@ def redact_processor(
     return event_dict
 
 
+# Libraries that log the content they read (PDF text, form fields) at debug level.
+_CONTENT_LOGGERS = ("pdfminer", "pdfplumber", "python_multipart", "multipart")
+
+
 def configure_logging(level: int = logging.INFO, *, stderr: bool = False) -> None:
     """JSON logs on stdout (services) or stderr (CLI, whose stdout carries one-time output)."""
     stream = sys.stderr if stderr else sys.stdout
+    for name in _CONTENT_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
     logging.basicConfig(format="%(message)s", stream=stream, level=level)
     structlog.configure(
         logger_factory=structlog.PrintLoggerFactory(sys.stderr if stderr else None),

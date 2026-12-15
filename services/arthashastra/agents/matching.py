@@ -7,14 +7,19 @@
   account, amount and direction within 3 minutes. Never two without a reference (two card
   swipes look like that), and never different payees or balances.
 
-Both hold a lock per user, so two jobs cannot insert the same payment side by side.
+- ``merge_statement``: joins a statement line with the SMS of the same payment. A statement
+  gives no time of day, so: same account, amount and direction, at most one day apart, and only
+  when exactly one fits on each side (plan M5 D4 and D5).
+
+All hold a lock per user, so two jobs cannot insert the same payment side by side.
 """
 
 from __future__ import annotations
 
 import re
 import uuid
-from datetime import timedelta
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
@@ -27,6 +32,7 @@ from arthashastra.db.models import (
     RawEvent,
     Transaction,
     TransactionSource,
+    Upload,
     User,
 )
 from arthashastra.parsers.sms.parse import ParsedSms
@@ -35,6 +41,7 @@ from arthashastra.security import auth_service
 from arthashastra.security.crypto import Keys, encrypt
 
 WINDOW = timedelta(minutes=3)
+IST = ZoneInfo("Asia/Kolkata")
 _PHONE_HANDLE = re.compile(r"(?:\+?91)?\d{10}@\w+")
 
 
@@ -134,6 +141,16 @@ def _link(db: AsyncSession, transaction: Transaction, event: RawEvent) -> None:
     )
 
 
+async def _sources(db: AsyncSession, transaction_id: uuid.UUID) -> set[str]:
+    return set(
+        await db.scalars(
+            select(RawEvent.source)
+            .join(TransactionSource, TransactionSource.raw_event_id == RawEvent.id)
+            .where(TransactionSource.transaction_id == transaction_id)
+        )
+    )
+
+
 async def record_transaction(
     db: AsyncSession,
     keys: Keys,
@@ -142,15 +159,14 @@ async def record_transaction(
     parsed: ParsedSms,
     *,
     header: str | None = None,
+    account_id: uuid.UUID | None = None,
 ) -> uuid.UUID | None:
     """The id of a new transaction, or None if the event joined an existing one."""
     await lock_user(db, user.id)
-    account_id = await _account(db, keys, user, header, parsed)
-    ref = (
-        None
-        if parsed.ref_no is None
-        else keys.search_key(parsed.ref_no, purpose="transactions.ref_no")
-    )
+    account_id = account_id or await _account(db, keys, user, header, parsed)
+    # Statements pad references with zeros.
+    number = (parsed.ref_no or "").lstrip("0")
+    ref = keys.search_key(number, purpose="transactions.ref_no") if number else None
     fields = {
         "account_id": account_id,
         "counterparty_id": await _counterparty(db, keys, user, parsed.counterparty_raw),
@@ -176,9 +192,13 @@ async def record_transaction(
             )
         )
         if same is not None:
-            _fill(same, **fields)  # type: ignore[arg-type]
-            _link(db, same, event)
-            return None
+            # Two lines of one statement are two payments, whatever their reference says.
+            if event.source == "statement" and "statement" in await _sources(db, same.id):
+                fields["ref_no_hmac"] = None  # the database allows a reference once
+            else:
+                _fill(same, **fields)  # type: ignore[arg-type]
+                _link(db, same, event)
+                return None
     new = Transaction(
         user_id=user.id,
         occurred_at=parsed.occurred_at,
@@ -193,48 +213,25 @@ async def record_transaction(
     return new.id
 
 
-async def merge_close(db: AsyncSession, transaction_id: uuid.UUID) -> None:
+def _compatible(one: Transaction, other: Transaction) -> bool:
+    """False if the references or the balances prove two different payments."""
+    pairs = (
+        (one.ref_no_hmac, other.ref_no_hmac),
+        (one.balance_after_paise, other.balance_after_paise),
+    )
+    return all(a is None or b is None or a == b for a, b in pairs)
+
+
+async def _locked(db: AsyncSession, transaction_id: uuid.UUID) -> Transaction | None:
     user_id = await db.scalar(select(Transaction.user_id).where(Transaction.id == transaction_id))
     if user_id is None:
-        return
+        return None
     await lock_user(db, user_id)
-    one = await db.get(Transaction, transaction_id)
-    if one is None or one.account_id is None:
-        return  # merged meanwhile, or nothing to tell two accounts apart
-    near = await db.scalars(
-        select(Transaction).where(
-            Transaction.user_id == user_id,
-            Transaction.id != one.id,
-            Transaction.account_id == one.account_id,
-            Transaction.amount_paise == one.amount_paise,
-            Transaction.direction == one.direction,
-            Transaction.occurred_at.between(one.occurred_at - WINDOW, one.occurred_at + WINDOW),
-        )
-    )
-    candidates = [
-        other
-        for other in near
-        # Exactly one report has a reference. Two without one are as likely two purchases.
-        if (one.ref_no_hmac is None) != (other.ref_no_hmac is None)
-        and (
-            one.counterparty_id is None
-            or other.counterparty_id is None
-            or one.counterparty_id == other.counterparty_id
-        )
-        and (
-            one.balance_after_paise is None
-            or other.balance_after_paise is None
-            or one.balance_after_paise == other.balance_after_paise
-        )
-    ]
-    if not candidates:
-        return
-    other = min(candidates, key=lambda t: (abs(t.occurred_at - one.occurred_at), t.created_at))
-    keep, drop = sorted((one, other), key=lambda t: (t.created_at, t.id))
-    if drop.status != "parsed":
-        keep, drop = drop, keep
-    if drop.status != "parsed":
-        return  # both already labelled: never delete those
+    return await db.get(Transaction, transaction_id)
+
+
+async def _absorb(db: AsyncSession, keep: Transaction, drop: Transaction) -> None:
+    """Move the sources of ``drop`` to ``keep`` and delete it."""
     await db.execute(
         update(TransactionSource)
         .where(TransactionSource.transaction_id == drop.id)
@@ -251,3 +248,106 @@ async def merge_close(db: AsyncSession, transaction_id: uuid.UUID) -> None:
     await db.delete(drop)
     await db.flush()  # before the reference moves over: it is unique
     _fill(keep, **taken)  # type: ignore[arg-type]
+    await db.flush()
+
+
+async def merge_close(db: AsyncSession, transaction_id: uuid.UUID) -> uuid.UUID:
+    """The id that now stands for this payment."""
+    one = await _locked(db, transaction_id)
+    if one is None or one.account_id is None:
+        return transaction_id  # merged meanwhile, or nothing to tell two accounts apart
+    if await _sources(db, one.id) == {"statement"}:
+        return one.id  # no time of day: merge_statement decides
+    near = await db.scalars(
+        select(Transaction).where(
+            Transaction.user_id == one.user_id,
+            Transaction.id != one.id,
+            Transaction.account_id == one.account_id,
+            Transaction.amount_paise == one.amount_paise,
+            Transaction.direction == one.direction,
+            Transaction.occurred_at.between(one.occurred_at - WINDOW, one.occurred_at + WINDOW),
+        )
+    )
+    candidates = [
+        other
+        for other in near.all()
+        # Exactly one report has a reference. Two without one are as likely two purchases.
+        if (one.ref_no_hmac is None) != (other.ref_no_hmac is None)
+        and (
+            one.counterparty_id is None
+            or other.counterparty_id is None
+            or one.counterparty_id == other.counterparty_id
+        )
+        and _compatible(one, other)
+        and await _sources(db, other.id) != {"statement"}
+    ]
+    if not candidates:
+        return one.id
+    other = min(candidates, key=lambda t: (abs(t.occurred_at - one.occurred_at), t.created_at))
+    keep, drop = sorted((one, other), key=lambda t: (t.created_at, t.id))
+    if drop.status != "parsed":
+        keep, drop = drop, keep
+    if drop.status != "parsed":
+        return one.id  # both already labelled: never delete those
+    await _absorb(db, keep, drop)
+    return keep.id
+
+
+async def _counterparts(db: AsyncSession, one: Transaction, *, lines: bool) -> list[Transaction]:
+    """Transactions of the other side that could be the same payment as ``one``:
+    statement lines if ``lines``, else reports without a statement."""
+    day = one.occurred_at.astimezone(IST).date()
+    near = await db.scalars(
+        select(Transaction).where(
+            Transaction.user_id == one.user_id,
+            Transaction.id != one.id,
+            Transaction.account_id == one.account_id,
+            Transaction.amount_paise == one.amount_paise,
+            Transaction.direction == one.direction,
+            Transaction.occurred_at >= datetime.combine(day - timedelta(days=1), time(), IST),
+            Transaction.occurred_at < datetime.combine(day + timedelta(days=2), time(), IST),
+        )
+    )
+    found = []
+    for other in near.all():
+        sources = await _sources(db, other.id)
+        wanted = sources == {"statement"} if lines else "statement" not in sources
+        if wanted and _compatible(one, other):
+            found.append(other)
+    return found
+
+
+async def merge_statement(db: AsyncSession, transaction_id: uuid.UUID) -> None:
+    one = await _locked(db, transaction_id)
+    if one is None or one.account_id is None:
+        return
+    sources = await _sources(db, one.id)
+    if "statement" in sources and sources != {"statement"}:
+        return  # already joined
+    is_line = sources == {"statement"}
+    others = await _counterparts(db, one, lines=not is_line)
+    if len(others) != 1:
+        return
+    if [t.id for t in await _counterparts(db, others[0], lines=is_line)] != [one.id]:
+        return
+    line, report = (one, others[0]) if is_line else (others[0], one)
+    if line.status == "parsed":
+        await _absorb(db, report, line)  # the report has the real time
+
+
+async def statement_only(db: AsyncSession, upload: Upload) -> list[uuid.UUID]:
+    """Transactions of the period of this upload that only statements know."""
+    if upload.period_from is None or upload.period_to is None:
+        return []
+    rows = await db.scalars(
+        select(Transaction.id)
+        .where(
+            Transaction.user_id == upload.user_id,
+            Transaction.account_id == upload.account_id,
+            Transaction.occurred_at >= datetime.combine(upload.period_from, time(), IST),
+            Transaction.occurred_at
+            < datetime.combine(upload.period_to + timedelta(days=1), time(), IST),
+        )
+        .order_by(Transaction.occurred_at, Transaction.id)
+    )
+    return [i for i in rows.all() if await _sources(db, i) == {"statement"}]

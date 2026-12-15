@@ -38,12 +38,19 @@ Pending tokens, passkey challenge tokens and device tokens are rejected by every
 | --- | --- | --- | --- |
 | POST | /ingest/sms | `{device_id, idempotency_key, messages:[{sender, body, received_at}]}` max 500 (M3, below) | 202 + counts (accepted, duplicate, rejected_sender, rejected_otp) |
 | POST | /ingest/shortcut | `{body, received_at}` with device token | 202 |
-| POST | /uploads/statement | multipart file + optional `password` (never stored) + account_id | 202 + upload_id |
-| POST | /uploads/cas | multipart file + `password` | 202 + upload_id |
-| POST | /uploads/excel | multipart file; first time returns detected columns for mapping | 202 or 200 mapping proposal |
+| POST | /uploads/statement | multipart file + `password_protected` + `password` when true (never stored) + account_id | 202 + upload_id |
+| POST | /uploads/cas | multipart file + `password_protected` + `password` when true (never stored) | 202 + upload_id |
+| POST | /uploads/excel | multipart file + `password_protected` + `password` when true (never stored); first time returns detected columns for mapping | 202 or 200 mapping proposal |
 | PUT | /uploads/excel/mapping | column mapping JSON | 200 |
 | GET | /uploads/{id} | | status, parsed_count, errors |
 | POST | /transactions | Manual entry | 201 |
+
+### Statement upload and reconciliation (M5)
+
+- `POST /uploads/statement`, full sign-in, 10 a minute, multipart: `file`, `account_id` (own bank, card or wallet account), `password_protected` (true or false), `password` (required when true, refused when false; used to open the file, never stored or logged). PDF, CSV or XLSX up to 20 MB. The file is read in memory in the request (ADR 001).
+- 202 `{id, kind, status, parsed_count, error, new_count}`. `new_count` is the number of lines not seen in an earlier upload. `GET /uploads/{id}` returns the same without `new_count`.
+- Errors store nothing. Problem types `urn:arthashastra:problem:` + `password-required`, `wrong-password`, `unsupported-file` (422), `file-too-large` (413), `unreadable-statement` (422, the detail ends with a reason code: `no-table`, `no-lines`, `unreadable-line`, `no-direction`, `balance-mismatch`, `too-many-lines`).
+- `GET /validation/status` returns `{unreconciled: {statement_only, statement_only_total, sms_only, sms_only_total}}`, newest first, at most 200 per list. `sms_only` counts only days an uploaded statement of that account covers. Balance gaps and the last CAS date follow with M6 and M8.
 
 ### POST /ingest/sms (M3)
 

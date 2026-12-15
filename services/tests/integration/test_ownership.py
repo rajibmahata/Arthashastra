@@ -163,6 +163,16 @@ def referencing_rows(
             conn, user_id, counterparty_id=refs["counterparties"]
         ),
         ("loans", "account_id"): lambda: loan(conn, user_id, account_id=refs["accounts"]),
+        ("uploads", "account_id"): lambda: insert(
+            conn,
+            "uploads",
+            user_id=user_id,
+            account_id=refs["accounts"],
+            kind="statement",
+            filename_enc=b"x",
+            sha256=b"x",
+            status="done",
+        ),
         ("investment_txns", "matched_transaction_id"): lambda: investment(
             conn, user_id, shared, matched_transaction_id=refs["transactions"]
         ),

@@ -22,10 +22,11 @@ Background agents are Python tasks run by Procrastinate workers on PostgreSQL. E
 
 Chat (F14) is not a background agent: it runs in the API request, calling read-only SQL tools.
 
-Built so far (M4): ingest, parse, dedup, housekeeping, queue_monitor.
+Built so far (M5): ingest, parse, dedup, reconcile, housekeeping, queue_monitor.
 
 - parse ends an event as `parsed` (transaction or extra source, body deleted), `ignored` (moves no money: balance only, mandate setup, upcoming or declined; body deleted) or `parse_failed` (error code, encrypted body kept, one `parse_failed` alert per sender and IST day).
 - A payment with the same account, amount, direction and reference is linked to the existing transaction when parsed. dedup merges two reports within 3 minutes when exactly one has a reference, only with a known account, and never when payees or balances differ. Both hold an advisory lock per user (`agents/matching.py`). Classify is not queued until M6.
+- Statements (M5): the API reads the file and stores one `raw_events` row per line, without text. A line with the reference of a known transaction joins it. reconcile (after each upload) and dedup (after each SMS) then join a statement line with the SMS of the same account, amount and direction at most one day apart, when exactly one fits on each side and references and balances do not differ. Anything else is listed by `/validation/status`.
 - CLI: `requeue` queues events still `received` that have no job (M3 left them so; a purged body becomes `parse_failed` `body_expired`); `reparse` parses failed events again after a template fix.
 
 ## Orchestration flow

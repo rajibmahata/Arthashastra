@@ -421,6 +421,7 @@ class Upload(Base):
         _check("parsed_count >= 0", "parsed_count"),
         Index("ix_uploads_user_id_created_at", "user_id", "created_at"),
         Index("ix_uploads_user_id_sha256", "user_id", "sha256"),
+        _same_user("uploads", "account_id", "accounts"),
     )
 
     id: Mapped[uuid.UUID] = _pk()
@@ -433,6 +434,10 @@ class Upload(Base):
         Integer, nullable=False, default=0, server_default="0"
     )
     error: Mapped[str | None] = _str(64, nullable=True)
+    # Statement uploads only: what reconciliation compares (migration 0008).
+    account_id: Mapped[uuid.UUID | None] = _ref()
+    period_from: Mapped[date | None] = mapped_column(Date)
+    period_to: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _updated()
 

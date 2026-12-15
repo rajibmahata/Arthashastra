@@ -8,16 +8,15 @@ change nothing (AC2.2). Events and their jobs are written in one transaction (D3
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Coroutine
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request, Response
-from fastapi.routing import APIRoute
+from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy.dialects.postgresql import insert
 
 from arthashastra.agents.ingest import ingest as ingest_agent
 from arthashastra.agents.runtime import enqueue
+from arthashastra.api.capped import capped_route
 from arthashastra.api.deps import Context, CurrentDevice
 from arthashastra.api.schemas.ingest import IngestCounts, SmsBatch
 from arthashastra.db.models import RawEvent, User
@@ -29,27 +28,11 @@ from arthashastra.security.ratelimit import INGEST_LIMIT, device_key, limiter
 MAX_BODY_BYTES = 1_000_000  # Caddy has the same limit (infra/Caddyfile)
 
 
-class _CappedRoute(APIRoute):
-    """Stops reading a request body past the limit, with or without a Content-Length."""
-
-    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
-        handle = super().get_route_handler()
-
-        async def capped(request: Request) -> Response:
-            chunks: list[bytes] = []
-            size = 0
-            async for chunk in request.stream():
-                size += len(chunk)
-                if size > MAX_BODY_BYTES:
-                    raise HTTPException(413, "Send at most 1 MB in one request")
-                chunks.append(chunk)
-            request._body = b"".join(chunks)  # what request.body() returns from now on
-            return await handle(request)
-
-        return capped
-
-
-router = APIRouter(prefix="/ingest", tags=["ingest"], route_class=_CappedRoute)
+router = APIRouter(
+    prefix="/ingest",
+    tags=["ingest"],
+    route_class=capped_route(MAX_BODY_BYTES, "Send at most 1 MB in one request"),
+)
 
 
 @router.post("/sms", response_model=IngestCounts, status_code=202)
