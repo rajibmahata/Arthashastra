@@ -63,7 +63,7 @@ async def test_ingest_idempotent(client: httpx.AsyncClient, phone: Phone, queue:
     r = await client.post(URL, json=body, headers=phone.auth)
     assert r.json()["accepted"] == 0
     assert len(queue.jobs("ingest")) == 5
-    assert events(queue, phone.user.id) == first  # still received, M4 parses them
+    assert [e[0] for e in events(queue, phone.user.id)] == [e[0] for e in first]
 
 
 async def test_same_text_at_another_time_is_new(

@@ -15,17 +15,21 @@ from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from arthashastra.db.models import Alert, RawEvent, User
+from arthashastra.db.models import Alert, RawEvent, Transaction, User
 
 IST = ZoneInfo("Asia/Kolkata")
 JOB_FAILED = "job_failed"
 QUEUE_STALE = "queue_stale"
+PARSE_FAILED = "parse_failed"
 
 _DEFERRED_AT = text(
     "SELECT min(at) FROM procrastinate_events WHERE job_id = :job_id AND type = 'deferred'"
 )
 # Entity argument of a job, and the table whose row names the user.
-ENTITIES: dict[str, type[RawEvent]] = {"raw_event_id": RawEvent}
+ENTITIES: dict[str, type[RawEvent] | type[Transaction]] = {
+    "raw_event_id": RawEvent,
+    "transaction_id": Transaction,
+}
 
 
 def ist_day(at: datetime) -> datetime:

@@ -42,14 +42,25 @@ class Queue:
         )
 
     async def work(self, *queues: str) -> None:
-        """Run a worker until nothing is due."""
-        await app.run_worker_async(
-            wait=False,
-            concurrency=4,
-            queues=list(queues) or None,
-            install_signal_handlers=False,
-            listen_notify=False,
-        )
+        """Run a worker until nothing is due, jobs queued by other jobs included."""
+        wanted = list(queues) or None
+        for _ in range(10):  # a job chain is at most a few agents long
+            await app.run_worker_async(
+                wait=False,
+                concurrency=4,
+                queues=wanted,
+                install_signal_handlers=False,
+                listen_notify=False,
+            )
+            due = self.one(
+                "SELECT count(*) FROM procrastinate_jobs WHERE status = 'todo' "
+                "AND (scheduled_at IS NULL OR scheduled_at <= now()) "
+                "AND (%s::text[] IS NULL OR queue_name = ANY(%s))",
+                wanted,
+                wanted,
+            )
+            if not due:
+                return
 
     def make_due(self) -> None:
         self.sql("UPDATE procrastinate_jobs SET scheduled_at = now() WHERE status = 'todo'")

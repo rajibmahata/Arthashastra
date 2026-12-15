@@ -1,0 +1,2 @@
+VM-ICICIB
+Txn of Rs 900 on Card XX7788 was declined due to insufficient limit

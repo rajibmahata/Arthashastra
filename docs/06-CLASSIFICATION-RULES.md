@@ -45,6 +45,14 @@ Seeded directory patterns are stored already normalised (upper case, single spac
 | INT.PD, INT CR, CR INT | other | Interest credited |
 | MANDATE, AUTOPAY | upi / nach | Recurring mandate |
 
+The full list with meanings, including the keywords the rules below need, is `parsers/sms/codes.py`. Only these words are kept from a message (`transactions.codes`).
+
+## Supported banks (SMS)
+
+| Bank | State |
+| --- | --- |
+| Any sender on `parsers/sms/senders.py` | One generic set of patterns (`parsers/sms/parse.py`), tested only on made-up messages in `fixtures/sms/synthetic/`. No bank is verified against real SMS yet |
+
 ## Rule engine
 
 Rules are rows in `rules` with `layer`, `priority`, `conditions` (JSON) and `action` (JSON). First match wins in this layer order:

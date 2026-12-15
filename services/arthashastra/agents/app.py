@@ -10,6 +10,8 @@ app = procrastinate.App(
     connector=procrastinate.PsycopgConnector(conninfo=get_settings().conninfo),
     import_paths=[
         "arthashastra.agents.ingest",
+        "arthashastra.agents.parse",
+        "arthashastra.agents.dedup",
         "arthashastra.agents.housekeeping",
         "arthashastra.agents.queue_monitor",
     ],

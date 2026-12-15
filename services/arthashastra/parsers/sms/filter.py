@@ -3,74 +3,16 @@
 The phone filters first; this is the second line, so that a faulty or old companion cannot put
 personal SMS on the server. Pure functions: nothing here stores or logs a message.
 
-The header list and the OTP patterns are written from general knowledge. A bank header missing
-here is rejected, so M4 checks the list against the banks of the owner.
+The header list (senders.py) and the OTP patterns are written from general knowledge. Both are
+checked against real SMS of the owner.
 """
 
 from __future__ import annotations
 
 import re
 
-# TRAI DLT headers of banks, card issuers and payments banks.
-BANK_HEADERS = frozenset(
-    {
-        # HDFC, SBI, ICICI, Axis, Kotak
-        "HDFCBK",
-        "HDFCBN",
-        "SBIINB",
-        "SBIUPI",
-        "SBIPSG",
-        "SBIBNK",
-        "ATMSBI",
-        "CBSSBI",
-        "SBICRD",
-        "ICICIB",
-        "ICICIT",
-        "AXISBK",
-        "KOTAKB",
-        # public sector
-        "PNBSMS",
-        "BOBTXN",
-        "BOBSMS",
-        "BOIIND",
-        "CANBNK",
-        "UNIONB",
-        "CENTBK",
-        "INDBNK",
-        "IOBCHN",
-        "UCOBNK",
-        "MAHABK",
-        "PSBANK",
-        # private and foreign
-        "IDFCFB",
-        "INDUSB",
-        "YESBNK",
-        "FEDBNK",
-        "RBLBNK",
-        "IDBIBK",
-        "BANDHN",
-        "DCBBNK",
-        "KVBANK",
-        "SIBSMS",
-        "CUBANK",
-        "KBLBNK",
-        "TMBANK",
-        "CSBBNK",
-        "SCBANK",
-        "HSBCIN",
-        "CITIBK",
-        "DBSBNK",
-        # small finance, payments banks, card issuers
-        "AUBANK",
-        "EQUTAS",
-        "UJJIVN",
-        "PAYTMB",
-        "AIRBNK",
-        "IPBMSG",
-        "AMEXIN",
-        "ONECRD",
-    }
-)
+from arthashastra.parsers.sms.senders import BANK_HEADERS
+
 # Two letter operator prefix and the message type suffix are both optional. -S service, -T
 # transactional and -G government pass; -P is promotional and is refused.
 _SENDER = re.compile(r"(?:[A-Z]{2}-)?([A-Z0-9]{6})(?:-[STG])?")

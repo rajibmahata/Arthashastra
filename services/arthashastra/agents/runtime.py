@@ -29,6 +29,7 @@ from arthashastra.agents import alerts
 from arthashastra.agents.app import app
 from arthashastra.config import Settings, get_settings
 from arthashastra.db.session import make_engine, make_session_factory
+from arthashastra.security.crypto import Keys
 
 RETRY_DELAYS_S = (10, 60, 300)
 # A job still running after this fails with TimeoutError and takes the normal retry path.
@@ -37,6 +38,7 @@ AnyTask = Task[Any, Any, Any]
 
 log = structlog.get_logger()
 _factory: async_sessionmaker[AsyncSession] | None = None
+_keys: Keys | None = None
 # Name of the id argument of each agent that works on one entity.
 _ENTITY_ARG: dict[str, str] = {}
 
@@ -56,15 +58,25 @@ class JobError(Exception):
 
 def bind(settings: Settings) -> AsyncEngine:
     """Point the agents at a database. The worker does this itself on first use."""
-    global _factory
+    global _factory, _keys
     engine = make_engine(settings)
+    _keys = Keys.try_from_settings(settings)
     _factory = make_session_factory(engine)
     return engine
 
 
 def unbind() -> None:
-    global _factory
-    _factory = None
+    global _factory, _keys
+    _factory = _keys = None
+
+
+def keys() -> Keys:
+    """The server keys, for agents that read or write encrypted fields."""
+    if _factory is None:
+        bind(get_settings())
+    if _keys is None:
+        return Keys.from_settings(get_settings())  # raises, naming the missing key
+    return _keys
 
 
 @asynccontextmanager

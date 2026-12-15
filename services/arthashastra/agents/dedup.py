@@ -1,0 +1,14 @@
+"""dedup: merges a new transaction into an earlier report of the same payment."""
+
+from __future__ import annotations
+
+import uuid
+
+from arthashastra.agents import matching
+from arthashastra.agents.runtime import agent_task, session_scope
+
+
+@agent_task("dedup", queue="pipeline", entity_arg="transaction_id")
+async def dedup(transaction_id: str) -> None:
+    async with session_scope() as db:
+        await matching.merge_close(db, uuid.UUID(transaction_id))

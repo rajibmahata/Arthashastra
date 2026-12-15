@@ -3,6 +3,8 @@
     docker compose exec api python -m arthashastra.cli create-user
     docker compose exec api python -m arthashastra.cli reset-password
     docker compose exec api python -m arthashastra.cli revoke-access
+    docker compose exec api python -m arthashastra.cli requeue    (events never parsed)
+    docker compose exec api python -m arthashastra.cli reparse    (after a template fix)
 
 Email and password are always prompted, never taken as arguments (they would end up in the
 shell history and the process list). The TOTP QR code, setup key and recovery codes are printed
@@ -20,6 +22,7 @@ from collections.abc import Sequence
 import segno
 import structlog
 
+from arthashastra.agents.requeue import reparse_failed, requeue_received
 from arthashastra.config import Settings, get_settings
 from arthashastra.db.session import make_engine, make_session_factory
 from arthashastra.logging import configure_logging
@@ -132,6 +135,28 @@ async def _revoke_access(settings: Settings) -> None:
     )
 
 
+async def _requeue(settings: Settings) -> None:
+    engine = make_engine(settings)
+    try:
+        async with make_session_factory(engine)() as db:
+            queued, expired = await requeue_received(db)
+            await db.commit()
+    finally:
+        await engine.dispose()
+    print(f"Queued {queued} events. {expired} had no body left and are marked as failed.")
+
+
+async def _reparse(settings: Settings) -> None:
+    engine = make_engine(settings)
+    try:
+        async with make_session_factory(engine)() as db:
+            queued = await reparse_failed(db)
+            await db.commit()
+    finally:
+        await engine.dispose()
+    print(f"Queued {queued} failed events to be parsed again.")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m arthashastra.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -141,6 +166,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "revoke-access",
         help="delete passkeys and revoke all devices and sessions of a user (email prompted)",
     )
+    sub.add_parser("requeue", help="queue stored SMS that were never parsed")
+    sub.add_parser("reparse", help="parse failed SMS again after a template fix")
     args = parser.parse_args(argv)
     configure_logging(stderr=True)
     settings = get_settings()
@@ -148,6 +175,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         "create-user": _create_user,
         "reset-password": _reset_password,
         "revoke-access": _revoke_access,
+        "requeue": _requeue,
+        "reparse": _reparse,
     }
     action = actions[args.command]
     try:

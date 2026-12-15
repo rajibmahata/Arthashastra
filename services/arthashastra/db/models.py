@@ -37,7 +37,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from uuid_utils.compat import uuid7
 
@@ -662,6 +662,10 @@ class Transaction(Base):
     rule_id: Mapped[str | None] = _str(64, nullable=True)
     label_source: Mapped[str | None] = _str(16, nullable=True)
     status: Mapped[str] = _str(16)
+    # Words of parsers/sms/codes.py only, never message text (plan M4 D1).
+    codes: Mapped[list[str]] = mapped_column(
+        ARRAY(String(16)), nullable=False, default=list, server_default="{}"
+    )
     recurring_id: Mapped[uuid.UUID | None] = _ref()
     notes_enc: Mapped[bytes | None] = _bytes(nullable=True)
     created_at: Mapped[datetime] = _created()

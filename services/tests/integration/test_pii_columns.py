@@ -64,6 +64,7 @@ COLUMNS: dict[str, tuple[str, str]] = {
     "counterparties.name_hmac": ("hmac", ""),
     "counterparties.normalized_hmac": ("hmac", ""),
     "transactions.ref_no_hmac": ("hmac", ""),
+    "transactions.codes": ("safe", "words of a fixed list, parsers/sms/codes.py"),
     "holdings.folio_hmac": ("hmac", ""),
     "investment_txns.folio_hmac": ("hmac", ""),
     "push_subscriptions.endpoint_hmac": ("hmac", ""),
