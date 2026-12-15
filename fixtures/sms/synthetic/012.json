@@ -1,0 +1,17 @@
+{
+ "received_at": "2026-12-01T10:15:30+05:30",
+ "expected": {
+  "amount_paise": 1770,
+  "direction": "debit",
+  "mode": "other",
+  "account_last4": "1234",
+  "account_kind": "bank",
+  "counterparty_raw": null,
+  "ref_no": null,
+  "balance_after_paise": null,
+  "occurred_at": "2026-12-01T10:15:30+05:30",
+  "codes": [
+   "SMS CHGS"
+  ]
+ }
+}

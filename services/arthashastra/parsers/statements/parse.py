@@ -1,0 +1,388 @@
+"""Bank statement tables (PDF, CSV, XLSX) to lines. Columns are found by their header words.
+
+A statement is read exactly or not at all: a line with money that cannot be read, or balances
+that do not follow from the amounts, refuse the whole file. Money is never a float.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import re
+import time
+import zlib
+from base64 import a85decode
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, replace
+from datetime import date, datetime
+from decimal import Decimal
+
+import openpyxl
+import pdfplumber
+import pikepdf
+
+from arthashastra.parsers.files import Document, FileError
+
+MAX_ROWS = 20_000
+MAX_PAGES = 500
+MAX_COLUMNS = 64
+MAX_NARRATION = 500
+MAX_PDF_SECONDS = 60
+# Decoded size of the streams of a PDF. A page of a statement is far below the first.
+MAX_STREAM_BYTES = 4_000_000
+MAX_DECODED_BYTES = 60_000_000
+_DATE_FORMATS = (
+    "%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%d/%m/%y", "%d-%m-%y", "%d-%b-%Y", "%d-%b-%y",
+    "%d %b %Y", "%d %b %y", "%Y-%m-%d",
+)  # fmt: skip
+_MONEY = re.compile(r"(-?)(\d+)(?:\.(\d{1,2}))?")
+# A total or balance row, named at the start of its first words.
+_FOOTER = re.compile(
+    r"(?:(?:grand|page|sub|transaction)\s*)?totals?\b|(?:opening|closing)\s+balance\b|"
+    r"(?:balance\s+)?[bc]/f\b",
+    re.IGNORECASE,
+)
+_DIRECTIONS = {"dr": "debit", "debit": "debit", "d": "debit",
+               "cr": "credit", "credit": "credit", "c": "credit"}  # fmt: skip
+_NARRATION_REF = re.compile(r"(?<!\d)(\d{12})(?!\d)")
+_REF = re.compile(r"[A-Z]{0,8}\d{6,}[A-Z0-9]*", re.IGNORECASE)
+
+Row = Sequence[object]
+
+
+@dataclass(frozen=True)
+class StatementLine:
+    date: date
+    narration: str
+    amount_paise: int
+    direction: str
+    balance_paise: int | None
+    ref_no: str | None
+
+
+class StatementError(Exception):
+    """``code``: no-table, no-lines, unreadable-line, no-direction, balance-mismatch or
+    too-many-lines. The message never quotes the file."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def _text(value: object) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return " ".join(str(value).split())
+
+
+def _money(value: object) -> tuple[int, str | None] | None:
+    """(paise, 'debit' or 'credit' if a Dr or Cr mark says so); None for an empty cell."""
+    mark = None
+    if isinstance(value, bool):
+        raise StatementError("unreadable-line")
+    if isinstance(value, int | float):
+        exact = Decimal(str(value))
+        rounded = exact.quantize(Decimal("0.01"))
+        if abs(exact - rounded) > Decimal("0.000001"):
+            raise StatementError("unreadable-line")
+        return int(rounded * 100), None
+    # Spaces inside stay: two amounts in one cell must never read as one.
+    text = re.sub(r"(?i)\b(?:rs|inr)\b\.?|₹|,", "", _text(value)).strip()
+    if text[-2:].lower() in ("cr", "dr"):
+        mark = "credit" if text[-2:].lower() == "cr" else "debit"
+        text = text[:-2].rstrip("(. ")
+    if text in ("", "-"):
+        return None
+    match = _MONEY.fullmatch(text)
+    if match is None:
+        raise StatementError("unreadable-line")
+    paise = int(match[2]) * 100 + int((match[3] or "").ljust(2, "0"))
+    return -paise if match[1] else paise, mark
+
+
+def _date(value: object) -> date | None:
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    text = _text(value)
+    if not any(c.isdigit() for c in text):
+        return None
+    words = text.split(" ")
+    for candidate in (" ".join(words[:3]), words[0]):
+        for pattern in _DATE_FORMATS:
+            try:
+                return datetime.strptime(candidate, pattern).date()
+            except ValueError:
+                continue
+    return None
+
+
+def _field(name: str) -> str | None:
+    words = set(name.split())
+    if name.startswith("amount"):
+        return "amount"
+    both = words & {"dr", "debit"} and words & {"cr", "credit"}
+    if both or "type" in words or name == "drcr":
+        return "type"
+    if name in ("date", "txn date", "transaction date", "tran date", "posting date"):
+        return "date"
+    if name.startswith(("narration", "description", "particulars", "remarks")) or name in (
+        "details",
+        "transaction details",
+        "transaction description",
+    ):
+        return "narration"
+    if "ref" in name.split() or name.startswith(("chq", "cheque", "ref")):
+        return "ref"
+    if "balance" in name:
+        return "balance"
+    if "withdrawal" in name or name.startswith("debit"):
+        return "debit"
+    if "deposit" in name or name.startswith("credit"):
+        return "credit"
+    return None
+
+
+def _columns(row: Row) -> dict[str, int] | None:
+    """Column of each field if this row is the header."""
+    found: dict[str, int] = {}
+    value_date = None
+    for index, cell in enumerate(row):
+        name = re.sub(r"[^a-z]+", " ", _text(cell).lower()).strip()
+        if name.startswith("value d"):
+            value_date = index
+            continue
+        field = _field(name)
+        if field:
+            found.setdefault(field, index)
+    if value_date is not None:
+        found.setdefault("date", value_date)
+    complete = {"date", "narration"} <= found.keys() and (
+        {"debit", "credit"} <= found.keys() or "amount" in found
+    )
+    return found if complete else None
+
+
+def _delimited(data: bytes) -> list[list[object]]:
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = data.decode("cp1252", errors="replace")
+    for delimiter in (",", ";", "\t", "|"):
+        try:
+            rows: list[list[object]] = []
+            for record in csv.reader(io.StringIO(text), delimiter=delimiter):
+                rows.append(list(record[:MAX_COLUMNS]))
+                _check_size(len(rows))
+        except csv.Error:
+            raise StatementError("no-table") from None
+        if any(_columns(row) for row in rows[:50]):
+            return rows
+    raise StatementError("no-table")
+
+
+def _sheets(data: bytes) -> list[list[object]]:
+    try:
+        book = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+        total = 0
+        for sheet in book.worksheets:
+            rows: list[list[object]] = []
+            sheet.reset_dimensions()  # the size a file claims is not believed
+            for row in sheet.iter_rows(values_only=True, max_col=MAX_COLUMNS):
+                rows.append(list(row))
+                total += 1
+                _check_size(total)
+            if any(_columns(row) for row in rows[:50]):
+                return rows
+    except StatementError:
+        raise
+    except Exception:  # openpyxl raises many types on a broken file
+        raise StatementError("no-table") from None
+    raise StatementError("no-table")
+
+
+def _check_size(rows: int) -> None:
+    if rows > MAX_ROWS:
+        raise StatementError("too-many-lines")
+
+
+def _inflated(stream: pikepdf.Stream) -> int:
+    """Decoded size of a stream, never decoding more than the limit."""
+    filters: object = stream.get("/Filter", [])
+    names = [str(f) for f in filters] if isinstance(filters, pikepdf.Array) else [str(filters)]
+    data = stream.read_raw_bytes()
+    for name in names:
+        if name == "/ASCII85Decode":
+            data = a85decode(data.strip().removesuffix(b"~>"))
+        elif name == "/FlateDecode":
+            data = zlib.decompressobj().decompress(data, MAX_STREAM_BYTES + 1)
+        elif name == "/LZWDecode" or name == "/RunLengthDecode":
+            raise FileError("unsupported-file")
+        # images keep their own format: the text reader does not decode them
+    return len(data)
+
+
+def _check_streams(data: bytes) -> None:
+    """Refuses a small PDF that unpacks into something huge, before it is read."""
+    total = 0
+    with pikepdf.open(io.BytesIO(data)) as pdf:
+        for item in pdf.objects:
+            if isinstance(item, pikepdf.Stream) and item.get("/Subtype") != "/Image":
+                size = _inflated(item)
+                total += size
+                if size > MAX_STREAM_BYTES or total > MAX_DECODED_BYTES:
+                    raise FileError("file-too-large")
+
+
+def _pages(data: bytes) -> list[list[object]]:
+    rows: list[list[object]] = []
+    started = time.monotonic()
+    try:
+        _check_streams(data)
+        with pdfplumber.open(io.BytesIO(data)) as pdf:
+            if len(pdf.pages) > MAX_PAGES:
+                raise StatementError("too-many-lines")
+            for page in pdf.pages:
+                for table in page.extract_tables():
+                    rows.extend(list(row) for row in table)
+                page.flush_cache()  # keeps memory flat over long statements
+                _check_size(len(rows))
+                if time.monotonic() - started > MAX_PDF_SECONDS:
+                    raise StatementError("too-many-lines")
+    except (StatementError, FileError):
+        raise
+    except Exception:
+        raise StatementError("no-table") from None
+    return rows
+
+
+def _direction(kind: str, mark: str | None, card: bool) -> str:
+    """From the Dr or Cr mark of the amount and the type column; they must not disagree.
+    A card amount with neither is a purchase."""
+    stated = _DIRECTIONS.get(kind.lower().rstrip("."))
+    if stated and mark and stated != mark:
+        raise StatementError("no-direction")
+    direction = stated or mark or ("debit" if card and not kind else None)
+    if direction is None:
+        raise StatementError("no-direction")
+    return direction
+
+
+def _reference(narration: str) -> str:
+    """The 12 digit number of a UPI or IMPS narration. A number before an @ is part of a UPI
+    ID (often a phone number), and the reference comes after those."""
+    if not re.search("UPI|IMPS", narration, re.IGNORECASE):
+        return ""
+    found = [
+        m[1] for m in _NARRATION_REF.finditer(narration) if not narration.startswith("@", m.end())
+    ]
+    return found[-1].lstrip("0") if found else ""
+
+
+def _line(row: Row, columns: dict[str, int], day: date, card: bool) -> StatementLine | None:
+    def cell(field: str) -> object:
+        index = columns.get(field)
+        return row[index] if index is not None and index < len(row) else None
+
+    if {"debit", "credit"} <= columns.keys():
+        debit, credit = _money(cell("debit")), _money(cell("credit"))
+        out, into = (debit[0] if debit else 0), (credit[0] if credit else 0)
+        if (out and into) or out < 0 or into < 0:
+            raise StatementError("unreadable-line")
+        if not (out or into):
+            return None  # opening balance and the like
+        amount, direction = (out, "debit") if out else (into, "credit")
+    else:
+        money = _money(cell("amount"))
+        if money is None or money[0] == 0:
+            return None
+        amount, mark = money
+        direction = _direction(_text(cell("type")), mark, card)
+        if amount < 0:
+            raise StatementError("no-direction")
+    balance = _money(cell("balance"))
+    narration = _text(cell("narration"))[:MAX_NARRATION]
+    ref = _text(cell("ref")).lstrip("0")
+    if len(ref) > 35 or not _REF.fullmatch(ref):
+        ref = _reference(narration)
+    signed = None
+    if balance is not None:
+        signed = -balance[0] if balance[1] == "debit" else balance[0]
+    return StatementLine(day, narration, amount, direction, signed, ref or None)
+
+
+def _has_money(row: Row, columns: dict[str, int]) -> bool:
+    for field in ("debit", "credit", "amount"):
+        index = columns.get(field)
+        if index is not None and index < len(row):
+            try:
+                money = _money(row[index])
+            except StatementError:
+                continue  # words in a money column of a line without a date: a note
+            if money and money[0]:
+                return True
+    return False
+
+
+def _lines(rows: Iterable[Row], card: bool) -> list[StatementLine]:
+    columns: dict[str, int] | None = None
+    lines: list[StatementLine] = []
+    for row in rows:
+        header = _columns(row)
+        if header:
+            columns = header
+            continue
+        if columns is None or len(row) <= max(columns["date"], columns["narration"]):
+            continue
+        day = _date(row[columns["date"]])
+        if day is not None:
+            line = _line(row, columns, day, card)
+            if line is not None:
+                lines.append(line)
+            continue
+        words = [_text(row[columns["narration"]]), next((_text(c) for c in row if _text(c)), "")]
+        footer = any(_FOOTER.match(w) for w in words)
+        if _has_money(row, columns):
+            if not footer:
+                raise StatementError("unreadable-line")
+            continue
+        filled = [i for i, c in enumerate(row) if _text(c)]
+        if lines and filled == [columns["narration"]] and not footer:
+            # a narration that wrapped onto its own row
+            joined = f"{lines[-1].narration} {_text(row[filled[0]])}"
+            lines[-1] = replace(lines[-1], narration=joined)
+    if columns is None:
+        raise StatementError("no-table")
+    return lines
+
+
+def _follows(balance: int, before: int, line: StatementLine) -> bool:
+    sign = 1 if line.direction == "credit" else -1
+    return balance == before + sign * line.amount_paise
+
+
+def _check_balances(lines: list[StatementLine]) -> None:
+    """With a balance on every line, each must follow from its neighbour, in either order."""
+    balances = [x.balance_paise for x in lines if x.balance_paise is not None]
+    if len(balances) != len(lines) or len(lines) < 2:
+        return
+    pairs = range(1, len(lines))
+    oldest_first = all(_follows(balances[i], balances[i - 1], lines[i]) for i in pairs)
+    newest_first = all(_follows(balances[i - 1], balances[i], lines[i - 1]) for i in pairs)
+    if not (oldest_first or newest_first):
+        raise StatementError("balance-mismatch")
+
+
+def parse_statement(document: Document, *, card: bool = False) -> list[StatementLine]:
+    """``card``: an amount without a Dr or Cr mark is a purchase."""
+    read = {"csv": _delimited, "xlsx": _sheets, "pdf": _pages}[document.kind]
+    lines = _lines(read(document.data), card)
+    if not lines:
+        raise StatementError("no-lines")
+    if len(lines) > MAX_ROWS:
+        raise StatementError("too-many-lines")
+    _check_balances(lines)
+    return lines

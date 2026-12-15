@@ -78,7 +78,8 @@ services:
 
   worker:
     <<: *app
-    command: procrastinate --app=arthashastra.agents.app.app worker --concurrency 4
+    # Imports every agent and logs JSON lines; runs 4 jobs at a time (docs/05).
+    command: python -m arthashastra.agents.worker
     healthcheck:
       test: ["CMD", "procrastinate", "--app=arthashastra.agents.app.app", "healthchecks"]
       interval: 30s

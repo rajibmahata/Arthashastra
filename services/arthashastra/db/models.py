@@ -37,7 +37,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from uuid_utils.compat import uuid7
 
@@ -163,7 +163,8 @@ class Device(Base):
 
 
 class AuditLog(Base):
-    """Append only (database trigger). No foreign key: entries outlive a deleted user."""
+    """Append only (database trigger; only rows older than 2 years can be deleted, migration
+    0006). No foreign key: entries outlive a deleted user."""
 
     __tablename__ = "audit_log"
     __table_args__ = (Index("ix_audit_log_user_id_created_at", "user_id", "created_at"),)
@@ -390,10 +391,10 @@ class RawEvent(Base):
         _target("raw_events"),
         UniqueConstraint("user_id", "body_hmac", name="uq_raw_events_user_id_body_hmac"),
         Index("ix_raw_events_user_id_status_received_at", "user_id", "status", "received_at"),
-        # housekeeping: bodies older than 30 days
+        # housekeeping: bodies stored more than 30 days ago (plan M3 D7)
         Index(
-            "ix_raw_events_received_at_with_body",
-            "received_at",
+            "ix_raw_events_created_at_with_body",
+            "created_at",
             postgresql_where=text("body_enc IS NOT NULL"),
         ),
     )
@@ -420,6 +421,7 @@ class Upload(Base):
         _check("parsed_count >= 0", "parsed_count"),
         Index("ix_uploads_user_id_created_at", "user_id", "created_at"),
         Index("ix_uploads_user_id_sha256", "user_id", "sha256"),
+        _same_user("uploads", "account_id", "accounts"),
     )
 
     id: Mapped[uuid.UUID] = _pk()
@@ -432,6 +434,10 @@ class Upload(Base):
         Integer, nullable=False, default=0, server_default="0"
     )
     error: Mapped[str | None] = _str(64, nullable=True)
+    # Statement uploads only: what reconciliation compares (migration 0008).
+    account_id: Mapped[uuid.UUID | None] = _ref()
+    period_from: Mapped[date | None] = mapped_column(Date)
+    period_to: Mapped[date | None] = mapped_column(Date)
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _updated()
 
@@ -661,6 +667,10 @@ class Transaction(Base):
     rule_id: Mapped[str | None] = _str(64, nullable=True)
     label_source: Mapped[str | None] = _str(16, nullable=True)
     status: Mapped[str] = _str(16)
+    # Words of parsers/sms/codes.py only, never message text (plan M4 D1).
+    codes: Mapped[list[str]] = mapped_column(
+        ARRAY(String(16)), nullable=False, default=list, server_default="{}"
+    )
     recurring_id: Mapped[uuid.UUID | None] = _ref()
     notes_enc: Mapped[bytes | None] = _bytes(nullable=True)
     created_at: Mapped[datetime] = _created()
@@ -905,6 +915,24 @@ class ChatMessage(Base):
     role: Mapped[str] = _str(16)
     content_enc: Mapped[bytes] = _bytes()
     tool_calls_enc: Mapped[bytes | None] = _bytes(nullable=True)
+    created_at: Mapped[datetime] = _created()
+
+
+class MlModel(Base):
+    """The learned classifier of one user, sealed with that user's data key (plan M6 D3)."""
+
+    __tablename__ = "ml_models"
+    __table_args__ = (
+        _check("version > 0 AND labels > 0 AND accuracy BETWEEN 0 AND 1", "values"),
+        UniqueConstraint("user_id", "version", name="uq_ml_models_user_id_version"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _owner()
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    blob_enc: Mapped[bytes] = _bytes()
+    labels: Mapped[int] = mapped_column(Integer, nullable=False)
+    accuracy: Mapped[Decimal] = mapped_column(Numeric(4, 3), nullable=False)
     created_at: Mapped[datetime] = _created()
 
 

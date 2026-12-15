@@ -1,63 +1,63 @@
-# 05 - Agent Runtime and Orchestration
+# 05 - Agents and Orchestration (local-first)
 
-Background agents are Python tasks run by Procrastinate workers on PostgreSQL. Each agent does one job, writes its result in the same DB transaction that enqueues the next job (transactional outbox: no lost or phantom events), and is idempotent.
+Agents now run in two places. Server agents are stateless functions inside API requests. Device agents run in `packages/core/agents` on the Android app (primary) and the PWA, over the local database.
 
-## Agent catalogue
+## Device agents (TypeScript, packages/core/agents)
 
-| # | Agent | Queue | Trigger | Input | Output | LLM |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | ingest | ingest | API insert of raw_event / upload | raw_event_id or upload_id | parse job(s) | No |
-| 2 | parse | parse | ingest | raw_event_id | transaction (status=parsed) or parse_failed | No |
-| 3 | dedup | pipeline | parse | transaction_id | merged or unique transaction | No |
-| 4 | classify | pipeline | dedup | transaction_id | labels, confidence, rule_id | Only layer 7, if enabled |
-| 5 | validate | pipeline | classify | account_id, transaction_id | balance gap flags, sanity alerts | No |
-| 6 | recurring | periodic | nightly 01:30 IST + after classify of a candidate | user_id | recurring_series updates, next_due | No |
-| 7 | portfolio | portfolio | CAS / Excel upload done; nightly SIP match | upload_id / user_id | holdings, investment_txns, SIP match | No |
-| 8 | notify | periodic | daily 08:00 IST + event-driven (low balance, unusual spend) | user_id | alerts sent via web push / SMTP | No |
-| 9 | insights | periodic | 1st of month 07:00 IST | user_id, month | monthly report row | Optional (narrative only) |
-| 10 | reconcile | pipeline | statement upload parsed | upload_id | matched / unmatched report | No |
-| 11 | retrain | periodic | weekly Sunday 02:00 IST, if >= 20 new user labels | user_id | new ML model file + eval score | No |
-| 12 | housekeeping | periodic | daily 03:00 IST | - | purge raw bodies, expire tokens, vacuum stats | No |
+| # | Agent | Trigger | Does | LLM |
+| --- | --- | --- | --- | --- |
+| 1 | capture | New SMS (Android listener), share from iPhone Shortcut, upload, form | Filters bank senders, drops OTP and personal SMS, batches to /process/* | No |
+| 2 | dedup | New processed transactions | Merges SMS / statement / manual copies by ref, amount, time window | No |
+| 3 | label | After dedup | Applies device ML inference when the server label confidence < 0.80; else keeps server label; low confidence -> needs_review | No |
+| 4 | validate | After label, per account in time order | Balance continuity, sanity checks, salary expected, EMI cross-check | No |
+| 5 | reconcile | Statement processed | Matches statement rows with local transactions, lists gaps | No |
+| 6 | recurring | After validate + daily | Detects series, next due dates, price changes, duplicates | No |
+| 7 | portfolio | CAS / Excel processed + daily | Holdings, net worth, SIP matching (same amount within 7 days) | No |
+| 8 | alerts | Android background task daily 08:00 IST and on events; PWA on open | Creates alerts and shows local notifications | No |
+| 9 | insights | 1st of month (or on open after it) | Monthly report numbers; optional LLM narrative via /llm/proxy with masked numbers | Optional |
+| 10 | retrain | Weekly, >= 20 new user labels | Sends labelled examples to /ml/train, stores new weights if eval does not drop | No |
+| 11 | sync | Any local change, app start, every 15 min when open | Encrypt and push outbox, pull and apply remote changes, snapshot monthly | No |
+| 12 | housekeeping | Daily | Prune local caches, compact DB, check backup status | No |
 
-Chat (F14) is not a background agent: it runs in the API request, calling read-only SQL tools.
+## Server agents (Python, stateless, inside requests)
 
-## Orchestration flow
+| Agent | Endpoint | Does |
+| --- | --- | --- |
+| parse | /process/sms, /process/statement | Bank templates, short codes, statement tables |
+| investments | /process/cas, /process/excel | casparser / cas2json, Excel mapping |
+| classify | /process/* and /process/classify | Rule engine layers 1-5 using the rules snapshot sent by the device; layer 7 LLM only if enabled |
+| train | /ml/train | Fits TF-IDF + LogisticRegression, returns weights JSON |
+
+## Orchestration on the device
 
 ```mermaid
 flowchart TD
-  IN[New SMS / upload / form] --> ING[ingest]
-  ING --> PAR[parse]
-  PAR -->|ok| DED[dedup]
-  PAR -->|fail| FAIL[parse_failed: keep encrypted body, alert template gap]
-  DED -->|duplicate| MERGE[link source to existing transaction]
-  DED -->|unique| CLS[classify: 8 layers]
-  CLS -->|confidence >= 0.80| VAL[validate]
-  CLS -->|confidence < 0.80| REV[needs_review queue]
-  REV -->|user confirms| RULE[create user rule, re-apply]
-  RULE --> VAL
-  VAL --> REC[recurring update]
-  VAL --> NOT[notify event checks]
-  UP[CAS / Excel upload] --> POR[portfolio]
-  POR --> NOT
-  ST[Statement upload] --> PAR
-  ST --> RCN[reconcile]
-  CRON[Periodic schedule] --> REC
-  CRON --> NOT
+  IN[SMS / upload / form] --> CAP[capture]
+  CAP --> API[POST /process/* - stateless]
+  API --> DED[dedup]
+  DED --> LAB[label]
+  LAB -->|confidence >= 0.80| VAL[validate]
+  LAB -->|unsure| REV[needs review]
+  REV -->|user confirms| RULE[new user rule] --> VAL
+  VAL --> REC[recurring]
+  VAL --> ALR[alerts]
+  REC --> ALR
+  VAL --> SYN[sync push - ciphertext]
+  CRON[daily background task] --> REC
+  CRON --> ALR
   CRON --> INS[insights]
-  CRON --> RET[retrain]
 ```
 
 ## Runtime rules
 
-1. **Idempotency:** each task takes ids, not payloads. Exception (ADR 001): statement, CAS and Excel uploads are parsed in-process in the API from in-memory bytes (the password never leaves that request); they write results and then enqueue id-only jobs (dedup, reconcile, portfolio). Natural keys: `raw_events(user_id, body_hmac)`, `transactions` dedup key `(account_id, amount_paise, direction, ref_no_hmac)` or `(account_id, amount_paise, direction, occurred_at +/- 3 min)`. Procrastinate `queueing_lock` per entity prevents double enqueue.
-2. **Ordering:** `validate` for one account runs serially (Procrastinate `lock = account:{id}`) so balance continuity is checked in order. Other agents run in parallel (worker concurrency 4).
-3. **Retries:** 3 retries with exponential backoff (10 s, 60 s, 300 s). After that the job is marked failed and an alert is created for the owner. No silent drops.
-4. **Transactions:** an agent writes its result and enqueues the next job in one DB transaction (`procrastinate` job defer inside the same connection).
-5. **Re-apply:** when a user rule is created or changed, enqueue `classify` for all matching transactions (batched 500), then `recurring` and `insights` refresh.
-6. **LLM guard:** classify layer 7 runs only if `LLM_ENABLED=true`, monthly token cap not reached, and the input is masked (no account numbers, UPI IDs, names, phone numbers; merchant text and amount only). Usage logged in `llm_usage`.
-7. **Observability:** structlog JSON logs with job id, agent, entity id, duration; `/health` reports queue depth and oldest pending job age; alert if oldest job > 10 minutes.
-8. **Time zone:** all schedules in Asia/Kolkata; timestamps stored in UTC.
+1. **Single writer per device:** device agents run through one serial job queue in `packages/core` (persisted in SQLite) so the database is never written concurrently; independent reads run in parallel.
+2. **Idempotency:** every input has a `source_hash`; processing the same SMS or statement twice creates no duplicates.
+3. **Background on Android:** `expo-background-task` (WorkManager) runs alerts, recurring and sync at least daily; local notifications via `expo-notifications` (no push server needed).
+4. **PWA limits:** no reliable background; agents run on open and on a timer while open.
+5. **Retries:** network calls retry 3 times with backoff; failures stay in the outbox and show a sync status badge.
+6. **Server statelessness:** processing handlers must not write to the DB or disk and must not log bodies (tested in CI).
+7. **LLM guard:** only via /llm/proxy, only when enabled, prompts masked on the device (no account numbers, UPI IDs, names, phone, PAN) and checked again on the server.
 
-## Adding a new agent
+## Adding an agent
 
-Use the skill `.claude/skills/agent-task/SKILL.md`.
+Device agent: skill `device-agent`. Server processing step: skill `agent-task` (stateless processing).

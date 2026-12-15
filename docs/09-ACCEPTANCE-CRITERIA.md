@@ -2,72 +2,89 @@
 
 Each criterion maps to an automated test id. Format: Given / When / Then.
 
-## F1 Account setup
-- AC1.1 Given a new user, when they add an HDFC account ending 1234 and UPI ID name@okhdfc, then last4 and UPI ID are stored encrypted with HMAC and shown masked (xx1234). [test_accounts_encrypted]
-- AC1.2 Full account numbers (more than 4 digits) are rejected with a validation error. [test_reject_full_account_number]
+## Keys, login and recovery (AC-K)
+- AC-K1 Signup creates DK on the device; the server receives only salt, params, auth_key and wrapped keys; no request ever contains the password or DK in clear. [test_signup_payload_has_no_secrets]
+- AC-K2 Login on a new device with the right password + TOTP unwraps DK and shows the same data as the first device. [e2e_new_device_login]
+- AC-K3 Changing the password re-wraps DK only; data stays readable on all devices; the old password no longer logs in. [test_password_change]
+- AC-K4 Forgot password: email code -> admin approve -> offline tool -> temporary password -> forced change -> data readable. Each step writes audit_log and the user gets emails. [e2e_admin_recovery]
+- AC-K5 In "Only I can recover" mode there is no admin blob; the 24-word code restores access; the admin endpoints cannot help. [test_code_recovery_mode]
+- AC-K6 Wrong passwords: 5 failures per minute are rate-limited; prelogin returns stable fake salts for unknown emails. [test_login_rate_limit_and_enumeration]
+- AC-K7 Biometric unlock on Android opens the app without the password after first login; removing the fingerprint enrolment forces password login. [maestro_biometric_unlock]
+
+## Sync (AC-S)
+- AC-S1 A change on the phone appears on the laptop after pull; the server row contains only ciphertext. [test_sync_roundtrip_ciphertext_only]
+- AC-S2 Same transaction edited on two offline devices: user label beats automatic label; otherwise the later HLC wins; no duplicate rows. [test_sync_conflicts]
+- AC-S3 Delete on one device removes it on the other (tombstone). [test_sync_delete]
+- AC-S4 New device restores from snapshot + later records and matches the source device row by row. [test_snapshot_restore]
+
+## Server never stores financial data (AC-P)
+- AC-P1 After calling every /process/* endpoint with fixtures, the database has no new rows, the temp directories are empty and logs do not contain any input text, amount or merchant. [test_process_endpoints_stateless]
+- AC-P2 Schema scan: no server table has columns for amounts, merchants, transactions, holdings or balances. [test_server_schema_no_financial_columns]
+
+## F1 Account setup (on device)
+- AC1.1 Own accounts and UPI IDs are stored in the device database and shown masked (xx1234); full account numbers are rejected. [test_accounts_masked_and_last4_only]
 
 ## F2 SMS capture
-- AC2.1 Given 200 SMS on the emulator (150 bank, 30 OTP, 20 personal), when import runs, then exactly 150 reach the API and 0 OTP or personal messages are sent. [maestro_sms_filter]
-- AC2.2 Re-sending the same batch creates 0 new raw_events. [test_ingest_idempotent]
-- AC2.3 A new bank SMS appears as a transaction in the PWA within 60 seconds. [e2e_sms_latency]
+- AC2.1 Given 200 SMS on the emulator (150 bank, 30 OTP, 20 personal), exactly 150 are sent to /process/sms and 0 OTP or personal messages. [maestro_sms_filter]
+- AC2.2 Re-processing the same SMS creates no duplicate transaction (source_hash). [test_capture_idempotent]
+- AC2.3 A new bank SMS appears in the Android app within 30 seconds and on the laptop after the next sync. [e2e_sms_latency]
 
 ## F3 Statement upload
-- AC3.1 A password-protected PDF statement with the correct password parses all lines; the password is not present in DB, logs or disk. [test_statement_password_not_persisted]
-- AC3.2 Wrong password returns a clear error and stores nothing. [test_statement_wrong_password]
-- AC3.3 CSV and XLSX statements parse with the same result as the PDF for the same period. [test_statement_formats_equivalent]
+- AC3.1 Password-protected PDF parses fully; the password and file are not in server DB, disk or logs. [test_statement_password_not_persisted]
+- AC3.2 Wrong password returns a clear error. [test_statement_wrong_password]
+- AC3.3 CSV and XLSX give the same result as the PDF for the same period. [test_statement_formats_equivalent]
 
 ## F4 Manual entry
-- AC4.1 A manual cash expense saves with label_source=user and appears on the dashboard. [test_manual_entry]
+- AC4.1 A manual cash expense saves locally with label_source=user, syncs, and appears on the dashboard. [test_manual_entry]
 
 ## F5 Parsing and short codes
-- AC5.1 All golden fixtures parse to expected JSON (amount, direction, mode, last4, counterparty, ref, balance, date). [test_golden_sms]
-- AC5.2 Every code in the short-code dictionary maps to a mode and plain meaning shown in the UI. [test_short_codes]
-- AC5.3 An unparseable bank SMS creates parse_failed with an alert, not a crash. [test_parse_failed_path]
+- AC5.1 All golden SMS fixtures parse to expected JSON. [test_golden_sms]
+- AC5.2 Every short code maps to a mode and a plain meaning shown in Transaction detail. [test_short_codes]
+- AC5.3 An unparseable bank SMS returns parse_failed; the device keeps it locally (encrypted) for retry after a template update. [test_parse_failed_path]
 
 ## F6 Dedup
-- AC6.1 The same payment arriving as UPI SMS, bank debit SMS and statement line results in one transaction with three sources. [test_dedup_three_sources]
-- AC6.2 Two genuine payments of the same amount to the same merchant 10 minutes apart with different refs stay two transactions. [test_dedup_no_false_merge]
+- AC6.1 UPI SMS + bank SMS + statement line for one payment = one transaction with three sources. [test_dedup_three_sources]
+- AC6.2 Two real same-amount payments 10 minutes apart with different refs stay two. [test_dedup_no_false_merge]
 
 ## F7 Classification
-- AC7.1 Accuracy on the labelled set >= 95%; own_move and emi >= 99%. [make accuracy]
-- AC7.2 A user correction with create_rule=true re-labels all matching past transactions and future ones. [test_user_rule_reapply]
-- AC7.3 Card bill payments and self-transfers never appear in spending totals. [test_no_double_counting]
-- AC7.4 With LLM_ENABLED=false, all features work and low-confidence items go to review. [test_llm_disabled]
-- AC7.5 With LLM_ENABLED=true, the payload sent contains no account numbers, UPI IDs, names, phone numbers or PAN. [test_llm_masking]
+- AC7.1 Accuracy >= 95% overall, >= 99% own_move and emi. [make accuracy]
+- AC7.2 A user correction with "remember" re-labels matching past and future transactions on all devices. [test_user_rule_reapply_synced]
+- AC7.3 Card bills and self-transfers never count as spending. [test_no_double_counting]
+- AC7.4 With LLM off, everything works; unsure items go to review. [test_llm_disabled]
+- AC7.5 With LLM on, prompts contain no account numbers, UPI IDs, names, phone numbers or PAN (checked on device and server). [test_llm_masking]
+- AC7.6 Device ML inference gives the same labels as the server model for the eval set. [test_ml_parity]
 
 ## F8 Validation
-- AC8.1 Removing one transaction from a sequence with balances raises a balance gap alert for that account and period. [test_balance_gap]
+- AC8.1 Removing one transaction from a balance sequence raises a balance-gap alert. [test_balance_gap]
 - AC8.2 Statement reconciliation lists unmatched lines on both sides. [test_reconcile_report]
 
 ## F9 Recurring
-- AC9.1 Three monthly debits to Netflix of the same amount create a subscription series with the correct next due date. [test_recurring_detect]
-- AC9.2 A price change from 649 to 799 keeps the series and raises a price-increase alert. [test_recurring_price_change]
+- AC9.1 Three monthly Netflix debits create a series with the correct next due. [test_recurring_detect]
+- AC9.2 Price change 649 -> 799 keeps the series and raises an alert. [test_recurring_price_change]
 
 ## F10 Investments
-- AC10.1 A sample CAMS CAS with password produces holdings matching expected JSON (units, value, ISIN). [test_cas_cams]
-- AC10.2 NSDL and CDSL CAS samples produce demat holdings. [test_cas_demat]
-- AC10.3 A SIP debit is marked confirmed after a CAS shows a matching purchase within 7 days. [test_sip_confirm]
-- AC10.4 Excel import with saved mapping adds FD, PPF, EPF rows and updates net worth. [test_excel_import]
+- AC10.1 CAMS CAS sample gives expected holdings. [test_cas_cams]
+- AC10.2 NSDL and CDSL samples give demat holdings. [test_cas_demat]
+- AC10.3 SIP confirmed after CAS shows a matching purchase within 7 days. [test_sip_confirm]
+- AC10.4 Excel import with saved mapping updates net worth. [test_excel_import]
 
-## F11 Notifications
-- AC11.1 An EMI due in 3 days sends one web push at 08:00 IST and not again the same day. [test_alert_once]
-- AC11.2 Upcoming dues greater than last known balance trigger a low-balance alert. [test_low_balance]
-- AC11.3 Alerts can be dismissed and snoozed. [e2e_alerts]
+## F11 Alerts
+- AC11.1 EMI due in 3 days: Android local notification at 08:00 IST once, even if the app was closed. [maestro_alert_background]
+- AC11.2 Upcoming dues above last known balance trigger a low-balance alert. [test_low_balance]
+- AC11.3 Alerts can be dismissed and snoozed; state syncs. [e2e_alerts]
 
 ## F12 Dashboard
-- AC12.1 Money-flow split for a month equals the sum of transactions per flow type (excluding own_move). [test_dashboard_totals]
-- AC12.2 Dashboard API p95 < 300 ms with 24 months of data (10k transactions). [perf_dashboard]
+- AC12.1 Money-flow split equals the sum of local transactions per flow type (excluding own_move). [test_dashboard_totals]
+- AC12.2 Dashboard renders in < 300 ms on the phone with 10,000 local transactions. [perf_dashboard_device]
 
-## F13 Monthly report / F14 Chat (phase 2)
-- AC13.1 Report numbers equal dashboard numbers for the month. [test_report_consistency]
-- AC14.1 "How much did I spend on food delivery since August?" returns the exact SQL total and lists the transactions. [test_chat_tool_total]
-- AC14.2 Chat never invents numbers: every number in the answer comes from a tool result (checked by test harness). [test_chat_grounded]
+## F13 / F14 (phase 2)
+- AC13.1 Report numbers equal dashboard numbers. [test_report_consistency]
+- AC14.1 Chat answers exact totals from local SQL tools and lists the transactions. [test_chat_tool_total]
+- AC14.2 Every number in a chat answer comes from a tool result. [test_chat_grounded]
 
-## F16 Export and delete
-- AC16.1 Export returns all transactions decrypted for the owner only. [test_export]
-- AC16.2 Delete removes all user rows and push subscriptions; audit keeps an anonymised record. [test_delete_me]
+## F16 Export, backup, delete
+- AC16.1 Export creates a CSV/XLSX on the device; an encrypted backup file (DK) can be imported on a fresh device. [test_export_and_backup]
+- AC16.2 DELETE /me removes the account, wrapped keys, devices and sync records; devices wipe local data after confirmation. [test_delete_me]
 
-## Security (cross-cutting)
-- ACS.1 No PII column stored in plain text (schema scan test). [test_pii_columns_encrypted]
-- ACS.2 Login without second factor cannot access data endpoints. [test_2fa_required]
-- ACS.3 make security reports 0 high/critical issues. [make security]
+## Admin
+- AC-R1 Admin panel shows recovery requests and users; it never shows financial data (none exists on the server). [e2e_admin_panel]

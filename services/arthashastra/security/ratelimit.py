@@ -7,9 +7,18 @@ the request comes from the Caddy container (``--forwarded-allow-ips``, D6).
 
 from __future__ import annotations
 
+from fastapi import Request
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 AUTH_LIMIT = "5/minute"
+INGEST_LIMIT = "30/minute"
+UPLOAD_LIMIT = "10/minute"
+
+
+def device_key(request: Request) -> str:
+    """Rate limit key of ingest routes. The device dependency has run before the limit check."""
+    return f"device:{request.state.device_id}"
+
 
 limiter = Limiter(key_func=get_remote_address, headers_enabled=False)

@@ -92,11 +92,17 @@ async def fresh_principal(p: CurrentPrincipal) -> auth_service.Principal:
 FreshPrincipal = Annotated[auth_service.Principal, Depends(fresh_principal)]
 
 
-async def device_principal(db: DB, keys: ServerKeys, creds: BearerCreds) -> Device:
-    """For ingest routes only (M3): accepts a device token, nothing else."""
+async def device_principal(
+    request: Request, db: DB, keys: ServerKeys, creds: BearerCreds
+) -> Device:
+    """For ingest routes only: accepts a device token, nothing else."""
     if creds is None:
         raise unauthorized()
     device = await auth_service.device_by_token(db, keys, creds.credentials)
     if device is None:
         raise unauthorized()
+    request.state.device_id = device.id  # key of the per device rate limit
     return device
+
+
+CurrentDevice = Annotated[Device, Depends(device_principal)]

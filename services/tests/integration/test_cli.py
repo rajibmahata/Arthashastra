@@ -8,11 +8,13 @@ import uuid
 from collections.abc import Iterator
 
 import httpx
+import psycopg
 import pyotp
 import pytest
 
 from arthashastra import cli
 from arthashastra.api.app import create_app
+from arthashastra.db.migrate import ensure_procrastinate_schema
 
 from .conftest import AppUser, Clock, make_settings
 
@@ -184,3 +186,24 @@ async def test_revoke_access(
 
     _feed(monkeypatch, ["ghost@example.com"], [])
     assert await asyncio.to_thread(cli.main, ["revoke-access"]) == 1
+
+
+@pytest.mark.parametrize(
+    ("command", "says"),
+    [("requeue", "Queued 0 events"), ("reparse", "Queued 0 failed events")],
+)
+def test_queue_commands(
+    migrated: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    command: str,
+    says: str,
+) -> None:
+    settings = make_settings(migrated)
+    monkeypatch.setattr(cli, "get_settings", lambda: settings)
+    asyncio.run(ensure_procrastinate_schema(settings))  # the api does this at start
+    # Leave nothing behind from other tests, so no job has to be written.
+    with psycopg.connect(settings.conninfo, autocommit=True) as conn:
+        conn.execute("UPDATE raw_events SET status = 'ignored', body_enc = NULL")
+    assert cli.main([command]) == 0
+    assert says in capsys.readouterr().out

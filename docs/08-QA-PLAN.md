@@ -7,7 +7,10 @@
 | Static | Lint, format, types | ruff, mypy --strict, eslint, tsc | make lint |
 | Unit | Parsers, normaliser, rule engine, crypto, masking, recurring math, alert rules | pytest, hypothesis | services/tests/unit |
 | Golden fixtures | Real anonymised SMS and statement samples per bank with expected JSON | pytest parametrised over fixtures/sms/<bank>/*.txt + .json | services/tests/unit/test_golden_sms.py |
-| Integration | Agents end to end on a real PostgreSQL: ingest -> parse -> dedup -> classify -> validate | pytest + testcontainers[postgres], procrastinate in-memory or real worker | services/tests/integration |
+| Integration | Server: auth, keys, recovery, sync on real PostgreSQL (testcontainers). Device: capture -> /process -> dedup -> label -> validate -> sync with two simulated devices | pytest + testcontainers[postgres]; vitest |
+| Crypto parity | Same inputs give same outputs in TypeScript and Python | fixtures/crypto-vectors.json |
+| Stateless and schema | /process/* persists nothing, logs nothing; no financial columns on the server | pytest (AC-P1, AC-P2) |
+| Recovery drill | Admin recovery end to end with a test key; monthly with the real key on staging | e2e + runbook | services/tests/integration |
 | Contract | API matches OpenAPI; fuzzed inputs never 500 | schemathesis | services/tests/contract |
 | Accuracy eval | Classification accuracy on labelled set | arthashastra.classify.eval | make accuracy |
 | E2E web | PWA flows: login, upload statement, review queue, dashboard, alerts | Playwright (Python or TS) | apps/client/e2e |

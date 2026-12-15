@@ -40,7 +40,7 @@ Adopt `design/stitch/kosh_design_system.md` exactly.
 | recurring_radar.html | app/(tabs)/recurring.tsx | Fix data | Fixed costs ₹38,250 equals EMIs + Subscriptions + Bills and excludes SIPs (₹15,000): label it "Fixed costs (excl. SIPs)" or show SIPs in a separate block; Calendar view not designed (S4) |
 | wealth_net_worth.html | app/(tabs)/wealth.tsx | Ready | Numbers are consistent (24.1L − 5.7L = 18.4L; holdings sum to 24.1L). Add as-of date per source, a Gold / Other row when present, and make rows tappable for holding detail (phase 2) |
 | ask_agent_chat.html | app/(tabs)/ask.tsx | Phase 2 (M12) | Add empty state with 3 suggested questions, streaming/thinking state, error state; until M12 the fifth tab shows Alerts (S3) |
-| sources_security.html | app/sources.tsx (opened from avatar) | Ready with fixes | Export formats must say CSV / XLSX (not JSON/CSV); add rows: Accounts and UPI IDs (S8), Notifications (S10), Categories and rules (S9), Security: 2FA, passkeys, sessions (S11), AI fallback on/off (LLM_ENABLED per user); APK button opens install sheet (S12) |
+| sources_security.html | app/sources.tsx (opened from avatar) | Ready with fixes | Export formats must say CSV / XLSX (not JSON/CSV); add rows: Devices and sync status, Backup file, Accounts and UPI IDs (S8), Notifications (S10), Categories and rules (S9), Security: 2FA, passkeys, sessions (S11), AI fallback on/off (LLM_ENABLED per user); APK button opens install sheet (S12) |
 
 ## 4. Global findings (apply to every screen)
 
@@ -105,11 +105,16 @@ Design these in Stitch with the same Arthashastra system (preferred), or Claude 
 | S7 | Validation status | Balance gaps, unreconciled lines, last CAS date | 1 |
 | S8 | Accounts and UPI IDs | Add, edit, mask display | 1 |
 | S9 | Categories and rules | Category list, rule list, rule preview before save | 1 |
-| S10 | Notification settings | Alert types, times, web push permission, email digest | 1 |
+| S10 | Notification settings | Alert types, times, Android notification permission | 1 |
 | S11 | Security settings | 2FA, passkeys, sessions, theme, AI fallback toggle | 1 |
 | S12 | Android companion install sheet | Download APK, install steps, permission explainer | 1 |
 | S13 | iPhone Shortcut guide | Step-by-step setup | 2 |
-| S14 | Delete account confirmation | Re-auth, final warning | 1 |
+| S14 | Delete account confirmation | Re-auth, final warning, wipe this device | 1 |
+| K1 | Recovery choice at signup | Admin can help recover vs Only I can recover (show 24-word code, confirm 3 words) | 1 |
+| K2 | Unlock screen | Password or biometric unlock of the local data on app open | 1 |
+| K3 | Forgot password flow | Email code, waiting for admin approval, temporary password, set new password | 1 |
+| K4 | Devices and sync | Devices list, revoke, last sync, pending changes, snapshot status | 1 |
+| K5 | Admin panel (/admin) | Recovery requests (approve, download blob, upload result, reject), users list, audit | 1 |
 | S15 | Monthly report | Report view and history | 2 |
 
 ## 7. Navigation

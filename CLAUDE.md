@@ -1,87 +1,86 @@
 # Arthashastra - Claude Code Project Guide
 
-Arthashastra (working name, RajibLabs) is an agentic personal finance app for India. It captures transactions from bank SMS, bank statements, CAS investment statements, an Excel tracker and manual entry, classifies every rupee, tracks recurring payments and investments, sends reminders and answers questions about the money of the user.
+Arthashastra (RajibLabs) is an agentic, **local-first** personal finance app for India. It captures transactions from bank SMS, bank statements, CAS investment statements, an Excel tracker and manual entry, classifies every rupee, tracks recurring payments and investments, sends reminders and answers questions about the money of the user.
 
-Phase 1 has one user (the owner). Phase 2 adds 3 to 5 testers. Phase 3 is a public beta.
+**Financial data lives only on the user devices.** The server processes data statelessly, stores only encrypted sync records it cannot read, and manages accounts and admin-approved recovery.
+
+Phase 1: one user (the owner, who is also the admin). Phase 2: 3 to 5 testers. Phase 3: public beta.
+Repo: https://github.com/rajibmahata/Arthashastra
 
 ## Read before any task
 
 | Doc | Purpose |
 | --- | --- |
+| docs/12-LOCAL-FIRST-KEYS-AND-SYNC.md | **Read first.** Keys, password, recovery, sync, what runs where |
 | docs/01-PRD.md | Features, scope, out of scope |
-| docs/02-ARCHITECTURE.md | Containers, modules, diagrams |
-| docs/03-DATA-MODEL.md | Tables, columns, encryption flags |
-| docs/04-API.md | REST endpoints and contracts |
-| docs/05-AGENT-RUNTIME.md | Background agents, jobs, orchestration |
-| docs/06-CLASSIFICATION-RULES.md | Categories, bank codes, identification and validation rules |
-| docs/07-SECURITY.md | Encryption, auth, hardening, privacy |
+| docs/02-ARCHITECTURE.md | Components, containers, code layout, flows |
+| docs/03-DATA-MODEL.md | Device database and server database |
+| docs/04-API.md | Endpoints: auth, keys, recovery, admin, sync, stateless processing |
+| docs/05-AGENT-RUNTIME.md | Device agents and stateless server agents |
+| docs/06-CLASSIFICATION-RULES.md | Categories, bank codes, rule layers, validation rules |
+| docs/07-SECURITY.md | Data classes, controls, recovery safeguards |
 | docs/08-QA-PLAN.md | Test layers, tools, quality gates |
-| docs/09-ACCEPTANCE-CRITERIA.md | Feature acceptance tests (the definition of done) |
+| docs/09-ACCEPTANCE-CRITERIA.md | Acceptance tests (definition of done) |
 | docs/10-BUILD-PLAN.md | Milestones in build order |
-| docs/11-UI-SPEC.md | Arthashastra design system, Stitch screen map, required fixes, components, gap screens, design QA |
+| docs/11-UI-SPEC.md | Design system, Stitch screen map, fixes, components, gap screens, design QA |
 | design/stitch/ | Stitch HTML screens, kosh_design_system.md, reference PNGs (visual source of truth) |
 
 ## Hard rules
 
-1. **Python libraries only, no third-party APIs.** Every capability (PDF parsing, CAS parsing, encryption, push, scheduling, ML) uses an open-source library running inside our containers. The single allowed external call is GPT-5 nano through the `openai` SDK, behind `LLM_ENABLED` (default `false`). The app must be fully functional with it off.
-2. **Never store PDF passwords, full account numbers or plain-text SMS.** Personal SMS never leave the phone. A bank SMS body is kept (encrypted) only while its parse fails, max 30 days. See docs/07-SECURITY.md.
-3. **Money is stored as integer paise** (`BIGINT`). Never use floats for money.
-4. **Every label has provenance:** `rule_id`, `confidence`, `source`. No silent classification.
-5. **Agents are idempotent.** Re-running any job must not create duplicates.
-6. **No investment product advice.** Insights cover budgeting and cash flow only.
-7. **Validate before change:** read the existing code and tests first, do not break what works, run the QA gate before marking anything done.
-8. **No apostrophes in user-facing copy** (house style).
+1. **Local-first:** the server never stores readable financial data. No server table may hold amounts, merchants, transactions, balances or holdings. /process/* endpoints persist nothing and never log bodies.
+2. **Keys:** the password never leaves the device; the Data Key (DK) only leaves as wrapped blobs; the admin recovery private key never exists on the server or in git.
+3. **Python libraries only, no third-party APIs.** The single allowed external call is GPT-5 nano via /llm/proxy, behind `LLM_ENABLED` (default `false`), with masked prompts.
+4. **Never store PDF passwords, full account numbers, OTP or personal SMS** anywhere.
+5. **Money is integer paise.** No floats for money.
+6. **Every label has provenance:** rule_id, confidence, label_source.
+7. **Idempotent everything:** source_hash for inputs, idempotency keys for sync pushes.
+8. **No investment product advice.** Budgeting and cash flow only.
+9. **Validate before change:** read existing code and tests, do not break what works, run `make qa` before done.
+10. **No apostrophes in user-facing copy** (house style).
 
 ## Stack
 
 | Layer | Choice |
 | --- | --- |
-| Client | Expo (React Native) + expo-router + NativeWind v4 (Arthashastra tokens). Web build = PWA (main app). Android build = SMS companion. Fonts and icons bundled (Expo Google Fonts packages, Material Symbols SVG), no CDNs |
-| API | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2 (async), Alembic |
-| Worker | Same Python package, Procrastinate (PostgreSQL job queue + periodic tasks) |
-| Database | PostgreSQL 16 with pgcrypto |
-| Parsing | pdfplumber, pikepdf, pandas, openpyxl, casparser, cas2json (fallback), rapidfuzz |
-| ML | scikit-learn (TF-IDF + LogisticRegression), joblib |
-| Security | cryptography (AES-256-GCM), argon2-cffi, pyotp, webauthn, slowapi |
-| Notifications | pywebpush (VAPID), smtplib (optional) |
-| Reverse proxy | Caddy (automatic Lets Encrypt TLS) |
-| Deploy | Docker Compose on the owner VPS |
+| Client | Expo (React Native) + expo-router + NativeWind v4. Android app = primary store (SMS, background alerts). Web build = PWA (laptop view, uploads, admin panel). Fonts and icons bundled, no CDNs |
+| Client core | `packages/core` TypeScript: libsodium crypto, device DB (expo-sqlite + SQLCipher on Android, sql.js in PWA), sync engine, device agents, ML inference, chat tools |
+| API | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic; stateless processing + account/keys/sync/admin |
+| Database (server) | PostgreSQL 16: accounts, wrapped keys, ciphertext sync records, recovery requests, audit |
+| Parsing | pdfplumber, pikepdf, pandas, openpyxl, casparser, cas2json, rapidfuzz |
+| ML | scikit-learn training on server (stateless), inference on device from JSON weights |
+| Crypto | libsodium (react-native-libsodium, libsodium-wrappers-sumo), PyNaCl, argon2-cffi, pyotp, webauthn |
+| Alerts | Android local notifications (expo-notifications + expo-background-task); PWA on open; optional SMTP email for account emails only |
+| Admin tool | `tools/recover` Python CLI, offline |
+| Deploy | Docker Compose: caddy, web, api, postgres, backup |
 
 ## Repo layout
 
 ```
-apps/client/            Expo app (web PWA + Android companion)
-services/arthashastra/      Python package
-  api/                  FastAPI routers, schemas, deps
-  agents/               Procrastinate tasks (one module per agent)
-  parsers/              sms/, statements/, cas/, excel/
-  classify/             rules engine, bank codes, ML, LLM adapter
-  recurring/  portfolio/  notify/  insights/  chat/
-  security/             crypto, auth, masking
-  db/                   models, session, migrations (alembic)
-services/tests/         unit/, integration/, contract/, fixtures/
-fixtures/sms/<bank>/    real anonymised SMS samples + expected JSON
-infra/                  docker-compose.yml, Caddyfile, backup scripts
-docs/                   specs listed above
-design/stitch/          Stitch screens and design system (do not edit; copy from)
+apps/client/              Expo app (Android + PWA + /admin)
+packages/core/            crypto, db, sync, agents, ml, chat (TypeScript)
+services/arthashastra/    Python API
+tools/recover/            offline admin recovery CLI
+services/tests/  packages/core/test/  apps/client/e2e/  apps/client/maestro/
+fixtures/                 anonymised SMS, statements, CAS, labelled set, crypto test vectors
+infra/                    docker-compose.yml, Caddyfile, backup scripts
+docs/  design/stitch/
 ```
 
 ## Commands
 
 ```
-make dev          # docker compose up api worker db web
-make test         # pytest -q (unit + integration with testcontainers)
-make lint         # ruff check, ruff format --check, mypy --strict services/arthashastra
-make security     # bandit -r, pip-audit, semgrep --config auto, gitleaks detect
-make e2e          # playwright test (PWA)
-make accuracy     # python -m arthashastra.classify.eval  (must report >= 95%)
-make qa           # all of the above; must pass before a task is done
+make dev        # docker compose up web api postgres + expo start
+make test       # pytest (API, tools) + vitest (packages/core)
+make lint       # ruff, mypy --strict, eslint, tsc
+make security   # bandit, pip-audit, semgrep, gitleaks, npm audit
+make e2e        # Playwright (PWA) + Maestro (Android) when present
+make accuracy   # classification eval (>= 95%)
+make qa         # all of the above; must pass before a task is done
 ```
 
-## Working method for Claude Code
+## Working method
 
-- The main session is the orchestrator. Delegate to subagents in `.claude/agents/` by area and load the matching skill from `.claude/skills/`.
-- Build in the milestone order in docs/10-BUILD-PLAN.md. One milestone per branch.
-- For each task: plan, then tests first for parsers and rules, then implementation, then `make qa`, then a code-reviewer pass, then update docs.
-- Record decisions in `docs/decisions/NNN-title.md` (short ADRs).
-- Log progress per milestone in `docs/progress.md` (date, what changed, tests added, open issues).
+- The main session orchestrates; delegate to subagents in `.claude/agents/` and load skills from `.claude/skills/`.
+- Build in the milestone order of docs/10-BUILD-PLAN.md, one branch per milestone.
+- For each task: plan, tests first, implement, `make qa`, code-reviewer, docs.
+- Decisions in `docs/decisions/NNN-title.md`; progress in `docs/progress.md`.

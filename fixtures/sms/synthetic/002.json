@@ -1,0 +1,17 @@
+{
+ "received_at": "2026-12-01T10:15:30+05:30",
+ "expected": {
+  "amount_paise": 50000,
+  "direction": "debit",
+  "mode": "upi",
+  "account_last4": "4321",
+  "account_kind": "bank",
+  "counterparty_raw": "RAKESH SHARMA",
+  "ref_no": "633598765432",
+  "balance_after_paise": null,
+  "occurred_at": "2026-12-01T10:15:30+05:30",
+  "codes": [
+   "UPI"
+  ]
+ }
+}
