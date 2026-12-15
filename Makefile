@@ -11,7 +11,7 @@ secrets:
 	python infra/scripts/gen_secrets.py
 
 dev: secrets
-	$(COMPOSE) up -d --build --wait api worker db web caddy backup
+	$(COMPOSE) up -d --build --wait api db web caddy backup
 
 down:
 	$(COMPOSE) down

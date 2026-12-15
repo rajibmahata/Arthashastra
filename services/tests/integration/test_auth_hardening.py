@@ -17,7 +17,7 @@ from arthashastra.config import Settings
 from arthashastra.security import auth_service, passwords
 from tests.soft_authenticator import SoftAuthenticator
 
-from .conftest import ORIGIN, RP_ID, AppUser, Clock, bearer, login
+from .conftest import ORIGIN, RP_ID, AppUser, Clock, auth_key, bearer, login
 
 pytestmark = pytest.mark.integration
 
@@ -103,7 +103,7 @@ async def test_passkey_enrol_and_device_add_need_fresh_sign_in(
 async def _fail_until_locked(client: httpx.AsyncClient, u: AppUser) -> None:
     for _ in range(auth_service.MAX_FAILED):
         r = await client.post(
-            "/api/v1/auth/login", json={"email": u.email, "password": "wrong password here"}
+            "/api/v1/auth/login", json={"email": u.email, "auth_key": auth_key("wrong")}
         )
         assert r.status_code == 401
 
@@ -140,31 +140,13 @@ async def test_lockout_escalates_and_full_sign_in_clears_it(
 
     # a password-only success does not clear the counter; a full sign-in does
     r = await client.post(
-        "/api/v1/auth/login", json={"email": user.email, "password": user.password}
+        "/api/v1/auth/login", json={"email": user.email, "auth_key": user.password}
     )
     assert r.status_code == 200
     assert _user_row(settings.conninfo, user.id)[1] == 41
     await login(client, user, clock)
     failed, count, until = _user_row(settings.conninfo, user.id)
     assert (failed, count, until) == (0, 0, None)
-
-
-async def test_reset_password_keeps_lockout_count(
-    client: httpx.AsyncClient, user: AppUser, settings: Settings
-) -> None:
-    await _fail_until_locked(client, user)
-    _unlock(settings.conninfo, user.id)
-    r = await client.post(
-        "/api/v1/auth/password/reset",
-        json={
-            "email": user.email,
-            "recovery_code": user.recovery_codes[0],
-            "new_password": "a fresh long passphrase",
-        },
-    )
-    assert r.status_code == 204
-    failed, count, _ = _user_row(settings.conninfo, user.id)
-    assert failed == 0 and count == 1
 
 
 # ------------------------------------------------------------------ argon2 and headers
@@ -182,8 +164,10 @@ async def test_argon2_runs_off_the_event_loop(
         return real_verify(h, p)
 
     monkeypatch.setattr(passwords, "verify_password", recording)
-    await client.post("/api/v1/auth/login", json={"email": user.email, "password": user.password})
-    await client.post("/api/v1/auth/login", json={"email": "ghost@example.com", "password": "x"})
+    await client.post("/api/v1/auth/login", json={"email": user.email, "auth_key": user.password})
+    await client.post(
+        "/api/v1/auth/login", json={"email": "ghost@example.com", "auth_key": auth_key("wrong")}
+    )
     assert len(threads) == 2 and loop_thread not in threads
     assert passwords.argon2_limiter().total_tokens == passwords.ARGON2_THREADS == 2
 
@@ -204,11 +188,11 @@ async def test_login_holds_no_db_connection_during_argon2(
 
     monkeypatch.setattr(passwords, "verify_password", recording)
     r = await client.post(
-        "/api/v1/auth/login", json={"email": user.email, "password": user.password}
+        "/api/v1/auth/login", json={"email": user.email, "auth_key": user.password}
     )
     assert r.status_code == 200
     r = await client.post(
-        "/api/v1/auth/login", json={"email": "ghost@example.com", "password": "x"}
+        "/api/v1/auth/login", json={"email": "ghost@example.com", "auth_key": auth_key("wrong")}
     )
     assert r.status_code == 401
     assert held == [0, 0]
@@ -216,7 +200,7 @@ async def test_login_holds_no_db_connection_during_argon2(
 
 async def test_login_response_is_not_cached(client: httpx.AsyncClient, user: AppUser) -> None:
     r = await client.post(
-        "/api/v1/auth/login", json={"email": user.email, "password": user.password}
+        "/api/v1/auth/login", json={"email": user.email, "auth_key": user.password}
     )
     assert r.status_code == 200
     assert r.headers["cache-control"] == "no-store"
@@ -231,7 +215,7 @@ async def test_concurrent_totp_code_used_once(
     pendings = []
     for _ in range(4):
         r = await client.post(
-            "/api/v1/auth/login", json={"email": user.email, "password": user.password}
+            "/api/v1/auth/login", json={"email": user.email, "auth_key": user.password}
         )
         pendings.append(r.json()["pending_token"])
     clock.tick()
@@ -249,7 +233,7 @@ async def test_concurrent_recovery_code_used_once(client: httpx.AsyncClient, use
     pendings = []
     for _ in range(4):
         r = await client.post(
-            "/api/v1/auth/login", json={"email": user.email, "password": user.password}
+            "/api/v1/auth/login", json={"email": user.email, "auth_key": user.password}
         )
         pendings.append(r.json()["pending_token"])
     code = user.recovery_codes[3]

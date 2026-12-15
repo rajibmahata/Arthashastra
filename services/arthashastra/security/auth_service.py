@@ -28,7 +28,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from uuid_utils.compat import uuid7
 
 from arthashastra.config import Settings
-from arthashastra.db.models import Device, RecoveryCode, Session, User, WebauthnCredential
+from arthashastra.db.models import (
+    Device,
+    RecoveryCode,
+    Session,
+    User,
+    WebauthnCredential,
+    WrappedKey,
+)
 from arthashastra.security import audit, passkeys, passwords, tokens, totp
 from arthashastra.security.crypto import Keys, decrypt, encrypt, generate_data_key
 from arthashastra.security.masking import mask_email
@@ -242,20 +249,73 @@ async def recovery_codes_left(db: AsyncSession, user_id: uuid.UUID) -> int:
 # ---------------------------------------------------------------- users (CLI)
 
 
-async def create_user(db: AsyncSession, keys: Keys, *, email: str, password: str) -> CreatedUser:
+class SignupClosed(Exception):
+    """A second account while signup is closed (phase 1 has one user)."""
+
+
+class BadKeyBlob(ValueError):
+    """A wrapped key that cannot be a blob this app wrote."""
+
+
+KEY_BLOB_MIN = 1 + 24 + 16  # version, nonce, tag
+KEY_BLOB_MAX = 512
+SEALED_MIN = 1 + 48 + 32  # version, ephemeral key, tag, 32 byte key
+
+
+def check_blob(blob: bytes, *, sealed: bool = False) -> bytes:
+    """Only the shape is checked: the server cannot open these (docs/12)."""
+    low = SEALED_MIN if sealed else KEY_BLOB_MIN
+    if not low <= len(blob) <= KEY_BLOB_MAX or blob[0] != 1:
+        raise BadKeyBlob("not a key blob")
+    return blob
+
+
+async def user_count(db: AsyncSession) -> int:
+    return int(await db.scalar(select(func.count()).select_from(User)) or 0)
+
+
+async def create_user(
+    ctx: Ctx,
+    *,
+    email: str,
+    auth_key: str,
+    kdf_salt: bytes,
+    kdf_params: dict[str, int],
+    dk_by_password: bytes,
+    dk_by_admin: bytes | None,
+    dk_by_code: bytes | None,
+    recovery_mode: str,
+) -> CreatedUser:
+    """Account of the local-first design. ``auth_key`` is derived on the device; the password
+    and the Data Key never arrive here, and the server cannot open the wrapped keys."""
+    db, keys = ctx.db, ctx.keys
     value = normalise_email(email)
-    passwords.check_policy(password)
+    first = await user_count(db) == 0
+    if not first and not ctx.settings.allow_signup:
+        raise SignupClosed
     if await find_user(db, keys, value) is not None:
         raise UserExists("A user with this email already exists")
-    password_hash = await passwords.hash_password_async(password)
+    admin_blob = check_blob(dk_by_admin, sealed=True) if dk_by_admin else None
+    code_blob = check_blob(dk_by_code) if dk_by_code else None
+    if (recovery_mode == "admin") != (admin_blob is not None) or (recovery_mode == "code") != (
+        code_blob is not None
+    ):
+        raise BadKeyBlob("recovery mode and key blobs do not match")
+    check_blob(dk_by_password)
+    password_hash = await passwords.hash_password_async(auth_key)
     uid = uuid7()
-    dk = generate_data_key()
+    dk = generate_data_key()  # server-side key for account fields only (email, TOTP, names)
     secret = totp.new_secret()
+    admin = first or value in ctx.settings.admin_email_list
     user = User(
         id=uid,
         email_enc=encrypt(dk, value, column="users.email_enc"),
         email_hmac=email_hmac(keys, value),
         password_hash=password_hash,
+        kdf_salt=kdf_salt,
+        kdf_params=kdf_params,
+        recovery_mode=recovery_mode,
+        role="admin" if admin else "user",
         totp_secret_enc=encrypt(dk, secret, column="users.totp_secret_enc"),
         wrapped_data_key=keys.wrap(dk, user_id=uid),
         key_version=keys.master_version,
@@ -264,13 +324,47 @@ async def create_user(db: AsyncSession, keys: Keys, *, email: str, password: str
     )
     db.add(user)
     await db.flush()
+    db.add(WrappedKey(user_id=uid, kind="password", blob=dk_by_password))
+    if admin_blob:
+        db.add(WrappedKey(user_id=uid, kind="admin", blob=admin_blob))
+    if code_blob:
+        db.add(WrappedKey(user_id=uid, kind="code", blob=code_blob))
     codes = totp.new_recovery_codes()
     db.add_all(RecoveryCode(user_id=uid, code_hash=_recovery_hash(keys, c)) for c in codes)
     await audit.record(
-        db, keys, action="user_created", user_id=uid, actor="cli", entity="users", entity_id=uid
+        db,
+        keys,
+        action="user_created",
+        user_id=uid,
+        ip=ctx.ip,
+        entity="users",
+        entity_id=uid,
+        detail={"recovery_mode": recovery_mode, "role": user.role},
     )
     await db.flush()
     return CreatedUser(uid, secret, totp.provisioning_uri(secret, value), codes)
+
+
+def prelogin_params(keys: Keys, user: User | None, email: str) -> tuple[bytes, dict[str, int]]:
+    """Salt and KDF parameters. An unknown email gets a stable fake salt, so the answer does not
+    tell whether the account exists."""
+    if user is not None and user.kdf_salt is not None and user.kdf_params is not None:
+        return user.kdf_salt, {k: int(v) for k, v in user.kdf_params.items()}
+    fake = keys.search_key(normalise_email(email), purpose="prelogin.salt")[:16]
+    return fake, dict(DEFAULT_KDF)
+
+
+DEFAULT_KDF = {"opslimit": 3, "memlimit": 64 * 1024 * 1024}
+
+
+async def wrapped_keys_for(db: AsyncSession, user_id: uuid.UUID, method: str) -> dict[str, bytes]:
+    """What a device needs to unlock after sign-in. A passkey sign-in gets the passkey blobs
+    only (they need the PRF output); a password sign-in gets the password blob."""
+    wanted = "passkey:" if method == "passkey" else "password"
+    rows = await db.execute(
+        select(WrappedKey.kind, WrappedKey.blob).where(WrappedKey.user_id == user_id)
+    )
+    return {k: b for k, b in rows if k.startswith(wanted)}
 
 
 async def _revoke_all_sessions(db: AsyncSession, user_id: uuid.UUID, reason: str) -> None:
@@ -278,20 +372,6 @@ async def _revoke_all_sessions(db: AsyncSession, user_id: uuid.UUID, reason: str
         update(Session)
         .where(Session.user_id == user_id, Session.revoked_at.is_(None))
         .values(revoked_at=utcnow(), revoked_reason=reason)
-    )
-
-
-async def set_password_cli(db: AsyncSession, keys: Keys, *, email: str, new_password: str) -> None:
-    passwords.check_policy(new_password)
-    new_hash = await passwords.hash_password_async(new_password)  # before taking the row lock
-    user = await find_user(db, keys, email, lock=True)
-    if user is None:
-        raise UserNotFound("No user with this email")
-    user.password_hash = new_hash
-    _clear_failures(user, full_sign_in=False)
-    await _revoke_all_sessions(db, user.id, "password_reset")
-    await audit.record(
-        db, keys, action="password_reset", user_id=user.id, actor="cli", detail={"via": "cli"}
     )
 
 
@@ -489,43 +569,6 @@ async def logout(ctx: Ctx, refresh_token: str | None) -> None:
             entity="sessions",
             entity_id=session.id,
         )
-
-
-async def reset_password(ctx: Ctx, email: str, recovery_code: str, new_password: str) -> None:
-    """Password reset with a recovery code (D2). Revokes every session of the user."""
-    passwords.check_policy(new_password)
-    # Hash first, on every path, so timing does not reveal whether the email exists.
-    new_hash = await passwords.hash_password_async(new_password)
-    user = await find_user(ctx.db, ctx.keys, email, lock=True)
-    if user is None:
-        await audit.record(
-            ctx.db,
-            ctx.keys,
-            action="password_reset_failed",
-            user_id=None,
-            ip=ctx.ip,
-            detail={"reason": "unknown_email"},
-        )
-        raise AuthFailed
-    if _is_locked(user):
-        await audit.record(
-            ctx.db, ctx.keys, action="login_refused_locked", user_id=user.id, ip=ctx.ip
-        )
-        raise AuthFailed
-    if not await _use_recovery_code(ctx, user, recovery_code):
-        await _register_failure(ctx, user, "recovery_code")
-        raise AuthFailed
-    user.password_hash = new_hash
-    _clear_failures(user, full_sign_in=False)
-    await _revoke_all_sessions(ctx.db, user.id, "password_reset")
-    await audit.record(
-        ctx.db,
-        ctx.keys,
-        action="password_reset",
-        user_id=user.id,
-        ip=ctx.ip,
-        detail={"via": "recovery_code"},
-    )
 
 
 # ---------------------------------------------------------------- access tokens

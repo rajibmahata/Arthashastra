@@ -1,4 +1,7 @@
-"""System seed data: categories, merchant directory and system rules (docs/06).
+"""System reference data: categories, merchant directory and system rules (docs/06).
+
+Files only. The server stores none of it (docs/12); it serves the files as versioned public
+reference data and the device keeps its own copy.
 
 Rules of the loader:
 - Rows have a permanent key and an id derived from it, so a re-run changes nothing.
@@ -9,32 +12,34 @@ Rules of the loader:
 
 from __future__ import annotations
 
-import hashlib
 import re
-import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import yaml
-from sqlalchemy import Connection, create_engine, func, or_, select, update
-from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.pool import NullPool
 
-from arthashastra.config import Settings
-from arthashastra.db.models import (
-    DIRECTIONS,
-    FLOW_TYPES,
-    MODES,
-    PARTY_KINDS,
-    PAYMENT_ID_KINDS,
-    RULE_LAYERS,
-    Category,
-    MerchantDirectory,
-    Rule,
+DIRECTIONS = ("debit", "credit")
+MODES = (
+    "upi", "imps", "neft", "rtgs", "nach", "ecs", "si", "pos", "ecom", "atm", "bill",
+    "cheque", "internal", "other",
+)  # fmt: skip
+FLOW_TYPES = ("income", "spending", "emi", "investment", "transfer_person", "own_move", "refund")
+PARTY_KINDS = (
+    "merchant",
+    "person",
+    "own",
+    "bank",
+    "nbfc",
+    "amc",
+    "rta",
+    "broker",
+    "insurer",
+    "govt",
 )
+PAYMENT_ID_KINDS = ("upi", "card", "wallet")
+RULE_LAYERS = ("user", "ownership", "structural", "recurrence", "directory", "ml", "llm", "review")
 
 __all__ = [
     "FIELDS",
@@ -43,9 +48,6 @@ __all__ = [
     "PARTY_KINDS",
     "SeedData",
     "SeedError",
-    "SeedResult",
-    "apply_seeds",
-    "fixed_id",
     "load_seed_files",
     "validate",
 ]
@@ -83,8 +85,6 @@ _IFSC_PREFIXES = frozenset(
     "AUBL BDBL SCBL HSBC CITI AIRP PYTM IPOS FINO MAHB CBIN IOBA UCBA PSIB DBSS SIBL KARB "
     "KVBL CIUB TMBL DCBL JAKA ESFB UJVN".split()
 )
-_LOCK_ID = 0x41525448_53454544  # advisory lock key for seeding
-_ID_EPOCH_MS = int(datetime(2026, 12, 10, tzinfo=UTC).timestamp() * 1000)
 
 
 class SeedError(ValueError):
@@ -130,25 +130,6 @@ class SeedData:
     merchants_version: int
     rules: tuple[RuleSeed, ...]
     rules_version: int
-
-
-@dataclass(frozen=True)
-class SeedResult:
-    """Rows inserted, updated or deactivated, and the number of entries in the files."""
-
-    changed: int
-    categories: int
-    merchants: int
-    rules: int
-
-
-def fixed_id(table: str, key: str) -> uuid.UUID:
-    """A permanent UUID v7 for a seed row: fixed timestamp, the rest from a hash of the key."""
-    digest = hashlib.sha256(f"{table}:{key}".encode()).digest()
-    value = (_ID_EPOCH_MS << 80) | int.from_bytes(digest[:10], "big")
-    value = (value & ~(0xF << 76)) | (0x7 << 76)  # version 7
-    value = (value & ~(0x3 << 62)) | (0x2 << 62)  # RFC 4122 variant
-    return uuid.UUID(int=value)
 
 
 # ---------------------------------------------------------------- files
@@ -316,123 +297,3 @@ def validate(data: SeedData) -> None:
             f"{r.key}: category {r.category} is not a {r.flow_type} category",
         )
         _check_condition(r.key, r.conditions, categories)
-
-
-# ---------------------------------------------------------------- database
-
-
-def _upsert(
-    conn: Connection,
-    model: type[Category | MerchantDirectory | Rule],
-    rows: Sequence[dict[str, Any]],
-) -> int:
-    """One statement: insert, or update only what differs. Returns the rows written."""
-    if not rows:
-        return 0
-    table = model.__table__
-    stmt = insert(model).values(list(rows))
-    mutable = [c for c in rows[0] if c not in ("id", "key")]
-    stmt = stmt.on_conflict_do_update(
-        index_elements=["key"],
-        set_={**{c: stmt.excluded[c] for c in mutable}, "updated_at": func.now()},
-        where=or_(*(table.c[c].is_distinct_from(stmt.excluded[c]) for c in mutable)),
-    )
-    # RETURNING gives a row only when something was written
-    return len(conn.execute(stmt.returning(table.c.id)).all())
-
-
-def _deactivate_missing(
-    conn: Connection,
-    model: type[Category | MerchantDirectory | Rule],
-    keys: Sequence[str],
-) -> int:
-    stmt = (
-        update(model)
-        .where(model.user_id.is_(None), model.active, model.key.not_in(keys))
-        .values(active=False, updated_at=func.now())
-        .returning(model.id)
-    )
-    return len(conn.execute(stmt).all())
-
-
-def _write(conn: Connection, data: SeedData) -> int:
-    changed = 0
-    category_ids = {c.key: fixed_id("categories", c.key) for c in data.categories}
-    for level in sorted({c.level for c in data.categories}):  # parents first
-        changed += _upsert(
-            conn,
-            Category,
-            [
-                {
-                    "id": category_ids[c.key],
-                    "key": c.key,
-                    "parent_id": category_ids[c.parent] if c.parent else None,
-                    "level": c.level,
-                    "name": c.name,
-                    "flow_type": c.flow_type,
-                    "is_system": True,
-                    "sort": c.sort,
-                    "active": True,
-                    "seed_version": data.categories_version,
-                }
-                for c in data.categories
-                if c.level == level
-            ],
-        )
-    changed += _deactivate_missing(conn, Category, list(category_ids))
-
-    changed += _upsert(
-        conn,
-        MerchantDirectory,
-        [
-            {
-                "id": fixed_id("merchant_directory", m.key),
-                "key": m.key,
-                "pattern": m.pattern,
-                "normalized_name": m.name,
-                "category_id": category_ids[m.category] if m.category else None,
-                "kind": m.kind,
-                "active": True,
-                "seed_version": data.merchants_version,
-            }
-            for m in data.merchants
-        ],
-    )
-    changed += _deactivate_missing(conn, MerchantDirectory, [m.key for m in data.merchants])
-
-    changed += _upsert(
-        conn,
-        Rule,
-        [
-            {
-                "id": fixed_id("rules", r.key),
-                "key": r.key,
-                "layer": r.layer,
-                "priority": r.priority,
-                "conditions": r.conditions,
-                "action": {
-                    "flow_type": r.flow_type,
-                    "category_id": str(category_ids[r.category]),
-                },
-                "created_by": "system",
-                "active": True,
-                "seed_version": data.rules_version,
-            }
-            for r in data.rules
-        ],
-    )
-    changed += _deactivate_missing(conn, Rule, [r.key for r in data.rules])
-    return changed
-
-
-def apply_seeds(settings: Settings, data: SeedData | None = None) -> SeedResult:
-    data = data or load_seed_files()
-    validate(data)
-    engine = create_engine(settings.sqlalchemy_url, poolclass=NullPool)
-    try:
-        with engine.begin() as conn:
-            conn.execute(select(func.pg_advisory_xact_lock(_LOCK_ID)))
-            changed = _write(conn, data)
-    finally:
-        engine.dispose()
-    return SeedResult(changed, len(data.categories), len(data.merchants), len(data.rules))

@@ -16,6 +16,13 @@ x-app: &app
     # Passkeys are bound to this domain and origin (plan M1 D7).
     RP_ID: ${RP_ID:-localhost}
     RP_ORIGIN: ${RP_ORIGIN:-https://localhost}
+    # Email for recovery codes and account notices only (no financial content).
+    SMTP_HOST: ${SMTP_HOST:-}
+    SMTP_PORT: ${SMTP_PORT:-587}
+    SMTP_USER: ${SMTP_USER:-}
+    SMTP_FROM: ${SMTP_FROM:-no-reply@localhost}
+    ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+    ALLOW_SIGNUP: ${ALLOW_SIGNUP:-false}
   secrets: [db_password, master_key, hmac_key, jwt_key]
   security_opt: ["no-new-privileges:true"]
   networks: [internal]
@@ -74,19 +81,6 @@ services:
       start_period: 15s
     depends_on:
       db: { condition: service_healthy }
-    mem_limit: 512m
-
-  worker:
-    <<: *app
-    # Imports every agent and logs JSON lines; runs 4 jobs at a time (docs/05).
-    command: python -m arthashastra.agents.worker
-    healthcheck:
-      test: ["CMD", "procrastinate", "--app=arthashastra.agents.app.app", "healthchecks"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-    depends_on:
-      api: { condition: service_healthy }
     mem_limit: 512m
 
   db:

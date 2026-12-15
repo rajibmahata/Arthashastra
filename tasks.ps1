@@ -4,7 +4,7 @@ $ErrorActionPreference = "Stop"
 $compose = @("compose", "-f", "infra/docker-compose.yml", "-f", "infra/docker-compose.dev.yml")
 switch ($Target) {
   "secrets" { python infra/scripts/gen_secrets.py }
-  "dev" { python infra/scripts/gen_secrets.py; docker @compose up -d --build --wait api worker db web caddy backup }
+  "dev" { python infra/scripts/gen_secrets.py; docker @compose up -d --build --wait api db web caddy backup }
   "down" { docker @compose down }
   "smoke" { sh infra/scripts/smoke.sh }
   "test" {

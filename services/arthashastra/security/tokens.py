@@ -14,7 +14,7 @@ ACCESS_TTL_S = 15 * 60
 PENDING_TTL_S = 5 * 60
 CHALLENGE_TTL_S = 5 * 60
 
-Kind = Literal["access", "pending", "wa_reg", "wa_auth"]
+Kind = Literal["access", "pending", "wa_reg", "wa_auth", "recovery_reset"]
 
 
 class TokenError(Exception):

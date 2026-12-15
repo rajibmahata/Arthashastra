@@ -40,6 +40,18 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = True
 
     llm_enabled: bool = False
+    llm_monthly_token_cap: int = 200_000
+
+    # Email for codes and account notices only (never financial content).
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_from: str = "no-reply@localhost"
+    # Comma separated emails that get the admin role at signup.
+    admin_emails: str = ""
+    # Phase 1 has one user: signup closes after the first account unless this is true.
+    allow_signup: bool = False
     # Only read when llm_enabled is true. The compose network blocks egress by default.
     openai_api_key: SecretStr | None = None
     allowed_origins: str = ""
@@ -66,6 +78,10 @@ class Settings(BaseSettings):
     def conninfo(self) -> str:
         """Plain libpq URL for psycopg and Procrastinate."""
         return self.sqlalchemy_url.replace("postgresql+psycopg://", "postgresql://", 1)
+
+    @property
+    def admin_email_list(self) -> list[str]:
+        return [e.strip().lower() for e in self.admin_emails.split(",") if e.strip()]
 
     @property
     def cors_origins(self) -> list[str]:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -10,11 +11,13 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from arthashastra.api import health
 from arthashastra.api.errors import install_error_handlers
-from arthashastra.api.routers import accounts, auth, devices, ingest, me, transactions, uploads
+from arthashastra.api.routers import admin, auth, devices, me, recovery
+from arthashastra.api.routers import keys as keys_router
 from arthashastra.config import Settings, get_settings
 from arthashastra.db.session import make_engine, make_session_factory
 from arthashastra.logging import configure_logging
 from arthashastra.security.crypto import Keys
+from arthashastra.security.housekeeping import housekeeping_loop
 from arthashastra.security.ratelimit import limiter
 
 # Environments where a missing key must stop the process instead of disabling sign-in.
@@ -31,9 +34,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         Keys.from_settings(settings)  # raises KeyConfigError naming the missing key
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        yield
-        await engine.dispose()
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        task = asyncio.create_task(housekeeping_loop(app.state.session_factory))
+        try:
+            yield
+        finally:
+            task.cancel()
+            await engine.dispose()
 
     # OpenAPI and docs stay on in dev for the contract tests, off in production.
     app = FastAPI(
@@ -64,13 +71,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router, prefix="/api/v1")
     app.include_router(me.router, prefix="/api/v1")
     app.include_router(devices.router, prefix="/api/v1")
-    app.include_router(accounts.accounts, prefix="/api/v1")
-    app.include_router(accounts.payment_ids, prefix="/api/v1")
-    app.include_router(ingest.router, prefix="/api/v1")
-    app.include_router(uploads.router, prefix="/api/v1")
-    app.include_router(transactions.transactions, prefix="/api/v1")
-    app.include_router(transactions.review, prefix="/api/v1")
-    app.include_router(transactions.rules, prefix="/api/v1")
+    app.include_router(keys_router.router, prefix="/api/v1")
+    app.include_router(recovery.router, prefix="/api/v1")
+    app.include_router(admin.router, prefix="/api/v1")
     return app
 
 

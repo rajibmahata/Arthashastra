@@ -12,8 +12,8 @@ import openpyxl
 import pikepdf
 import pytest
 
-from arthashastra.agents.statements import counterparty_of
 from arthashastra.parsers.files import Document, FileError, open_document
+from arthashastra.parsers.statements.counterparty import counterparty_of
 from arthashastra.parsers.statements.parse import StatementError, StatementLine, parse_statement
 
 from ..statements import as_csv, as_pdf
