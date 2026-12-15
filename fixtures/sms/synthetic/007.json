@@ -1,0 +1,18 @@
+{
+ "received_at": "2026-12-01T10:15:30+05:30",
+ "expected": {
+  "amount_paise": 8500000,
+  "direction": "credit",
+  "mode": "neft",
+  "account_last4": "1234",
+  "account_kind": "bank",
+  "counterparty_raw": "ACME SOFTWARE SALARY",
+  "ref_no": "HDFCN26120112345",
+  "balance_after_paise": 12500000,
+  "occurred_at": "2026-12-01T10:15:30+05:30",
+  "codes": [
+   "NEFT",
+   "SALARY"
+  ]
+ }
+}

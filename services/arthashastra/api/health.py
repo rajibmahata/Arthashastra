@@ -9,29 +9,23 @@ from fastapi import APIRouter, Request, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-STALE_AFTER_S = 600  # docs/05: alert if oldest pending job > 10 minutes
+from arthashastra.agents.queue import QueueStats, read_stats
 
 router = APIRouter()
 log = structlog.get_logger()
 
-_QUEUE_SQL = text(
-    """
-    SELECT count(*) AS depth,
-           coalesce(extract(epoch FROM now() - min(coalesce(scheduled_at, now()))), 0) AS age
-    FROM procrastinate_jobs
-    WHERE status = 'todo' AND (scheduled_at IS NULL OR scheduled_at <= now())
-    """
-)
-
 
 async def queue_stats(engine: AsyncEngine) -> dict[str, Any]:
+    """Counts only (plan M3 D8): the endpoint is public."""
     async with engine.connect() as conn:
         exists = (await conn.execute(text("SELECT to_regclass('procrastinate_jobs')"))).scalar()
-        if exists is None:
-            return {"depth": 0, "oldest_pending_age_s": 0, "stale": False}
-        row = (await conn.execute(_QUEUE_SQL)).one()
-    age = int(row.age)
-    return {"depth": int(row.depth), "oldest_pending_age_s": age, "stale": age > STALE_AFTER_S}
+        stats = QueueStats() if exists is None else await read_stats(conn)
+    return {
+        "depth": stats.depth,
+        "oldest_pending_age_s": stats.oldest_pending_age_s,
+        "stale": stats.stale,
+        "failed": stats.failed,
+    }
 
 
 @router.get("/health", tags=["system"])

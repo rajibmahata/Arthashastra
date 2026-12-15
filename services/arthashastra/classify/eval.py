@@ -1,0 +1,150 @@
+"""``make accuracy``: python -m arthashastra.classify.eval [directory].
+
+Reads ``*.jsonl`` from services/tests/fixtures/labelled (real anonymised transactions with gold
+labels), one object per line:
+
+    {"text": "SWIGGY", "codes": ["UPI"], "mode": "upi", "direction": "debit",
+     "amount_paise": 25000, "kind": "merchant", "flow_type": "spending",
+     "category": "spending.food_and_dining"}
+
+Layers 1 to 5 run on every line, the learned model (cross checked) on the rest. The report is
+the precision of the automatic labels (confidence 0.80 and up) per flow type, and the share of
+lines that got one. Gate (docs/06): overall 95%, own_move and emi 99%. With no data the result
+is PENDING, never a pass.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import Any
+
+from arthashastra.classify import ml
+from arthashastra.classify.engine import AUTO_THRESHOLD, TxnView, flow_of
+from arthashastra.classify.normalise import normalise
+from arthashastra.classify.seeds import engine_from_seeds
+
+DEFAULT_DIR = Path(__file__).parents[2] / "tests" / "fixtures" / "labelled"
+GATES = {"overall": 0.95, "own_move": 0.99, "emi": 0.99}
+FOLDS = 5
+
+
+def _view(row: dict[str, Any]) -> TxnView:
+    n = normalise(str(row["text"]))
+    codes = " ".join(row.get("codes", ()))
+    return TxnView(
+        direction=row["direction"],
+        amount_paise=int(row["amount_paise"]),
+        mode=row.get("mode", "other"),
+        text=f"{n.match_text} {codes}".strip().upper(),
+        counterparty=n.match_text,
+        counterparty_kind=row.get("kind"),
+        own_payment_id_kind=row.get("own_payment_id_kind"),
+        counterparty_is_own_bank=bool(row.get("own_bank", False)),
+    )
+
+
+def load(directory: Path) -> list[dict[str, Any]]:
+    rows = []
+    for path in sorted(directory.glob("*.jsonl")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                rows.append(json.loads(line))
+    return rows
+
+
+def _learned(rows: list[dict[str, Any]], rest: list[int]) -> dict[int, tuple[str, float]]:
+    """Predictions of the model for the lines the rules left, trained on the other folds."""
+    out: dict[int, tuple[str, float]] = {}
+    for fold in range(FOLDS):
+        held = [i for i in rest if i % FOLDS == fold]
+        training = [
+            ml.Sample(
+                normalise(str(r["text"])).name,
+                tuple(r.get("codes", ())),
+                r.get("mode", "other"),
+                r["direction"],
+                int(r["amount_paise"]),
+                r["category"],
+            )
+            for i, r in enumerate(rows)
+            if i % FOLDS != fold
+        ]
+        model = ml.train(training)
+        for i in held if model else ():
+            r = rows[i]
+            guess = model.predict(  # type: ignore[union-attr]
+                normalise(str(r["text"])).name,
+                tuple(r.get("codes", ())),
+                r.get("mode", "other"),
+                r["direction"],
+                int(r["amount_paise"]),
+            )
+            if guess:
+                out[i] = guess
+    return out
+
+
+def evaluate(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    engine = engine_from_seeds()
+    guesses: dict[int, tuple[str, float]] = {}
+    rest = []
+    for i, row in enumerate(rows):
+        label = engine.classify(_view(row))
+        if label:
+            guesses[i] = (label.category_key, label.confidence)
+        else:
+            rest.append(i)
+    guesses.update(_learned(rows, rest))
+
+    right: Counter[str] = Counter()
+    auto: Counter[str] = Counter()
+    for i, (category, confidence) in guesses.items():
+        if confidence < AUTO_THRESHOLD:
+            continue
+        flow = flow_of(category)
+        auto[flow] += 1
+        right[flow] += category == rows[i]["category"]
+    by_flow = {f: right[f] / auto[f] for f in auto}
+    total_auto = sum(auto.values())
+    precision = sum(right.values()) / total_auto if total_auto else 0.0
+    gold: defaultdict[str, int] = defaultdict(int)
+    for row in rows:
+        gold[row["flow_type"]] += 1
+    failures = []
+    for name, limit in GATES.items():
+        value = precision if name == "overall" else by_flow.get(name)
+        if value is not None and value < limit:
+            failures.append(f"{name} {value:.1%} is below {limit:.0%}")
+    if not total_auto:
+        failures.append("no automatic labels")
+    return {
+        "lines": len(rows),
+        "coverage": total_auto / len(rows),
+        "precision": precision,
+        "by_flow": by_flow,
+        "gold_by_flow": dict(gold),
+        "failures": failures,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    rows = load(Path(args[0]) if args else DEFAULT_DIR)
+    if not rows:
+        print("PENDING (not passed): no labelled set yet. Add *.jsonl to tests/fixtures/labelled")
+        return 0
+    result = evaluate(rows)
+    print(f"lines {result['lines']}, automatic {result['coverage']:.1%}")
+    print(f"precision of automatic labels {result['precision']:.1%}")
+    for flow, value in sorted(result["by_flow"].items()):
+        print(f"  {flow}: {value:.1%} of {result['gold_by_flow'].get(flow, 0)} lines")
+    for failure in result["failures"]:
+        print(f"FAIL: {failure}")
+    return 1 if result["failures"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -20,7 +20,7 @@ Read CLAUDE.md and every file in docs/. List any contradictions or missing infor
 | --- | --- |
 | CLAUDE.md | Project rules, stack, layout, commands, working method |
 | docs/01 to 11 | PRD, architecture, data model, API, agent runtime, classification rules, security, QA plan, acceptance criteria, build plan, UI spec |
-| .claude/agents/ | 13 subagents (the AI workforce) |
-| .claude/skills/ | 9 project skills (incl. stitch-to-expo) |
+| .claude/agents/ | 14 subagents (the AI workforce) |
+| .claude/skills/ | 11 project skills (incl. stitch-to-expo, device-agent, local-first-change) |
 | design/stitch/ | Stitch screens (HTML), Arthashastra design system, reference renders |
 | docs/progress.md | Progress log (Claude Code appends) |

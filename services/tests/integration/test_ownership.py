@@ -163,6 +163,16 @@ def referencing_rows(
             conn, user_id, counterparty_id=refs["counterparties"]
         ),
         ("loans", "account_id"): lambda: loan(conn, user_id, account_id=refs["accounts"]),
+        ("uploads", "account_id"): lambda: insert(
+            conn,
+            "uploads",
+            user_id=user_id,
+            account_id=refs["accounts"],
+            kind="statement",
+            filename_enc=b"x",
+            sha256=b"x",
+            status="done",
+        ),
         ("investment_txns", "matched_transaction_id"): lambda: investment(
             conn, user_id, shared, matched_transaction_id=refs["transactions"]
         ),
@@ -397,6 +407,7 @@ def populate(conn: Conn, user_id: uuid.UUID) -> None:
             "output_tokens": 1,
             "cost_micro_usd": 1,
         },
+        "ml_models": {"version": 1, "blob_enc": b"x", "labels": 20, "accuracy": 0.9},
         "settings": {"key": "alerts.time", "value": "{}"},
         "devices": {"name_enc": b"x", "token_hash": uuid7().bytes},
         "recovery_codes": {"code_hash": uuid7().bytes},

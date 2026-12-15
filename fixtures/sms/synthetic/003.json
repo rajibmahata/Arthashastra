@@ -1,0 +1,17 @@
+{
+ "received_at": "2026-12-01T10:15:30+05:30",
+ "expected": {
+  "amount_paise": 149900,
+  "direction": "debit",
+  "mode": "pos",
+  "account_last4": "7788",
+  "account_kind": "card",
+  "counterparty_raw": "RELIANCE FRESH",
+  "ref_no": null,
+  "balance_after_paise": null,
+  "occurred_at": "2026-11-30T10:15:30+05:30",
+  "codes": [
+   "POS"
+  ]
+ }
+}

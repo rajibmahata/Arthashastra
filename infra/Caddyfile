@@ -28,6 +28,12 @@
 		max_size 64KB
 	}
 
+	# SMS batches: at most 500 messages in 1 MB (the api checks the same limit).
+	@ingest path /api/v1/ingest/*
+	request_body @ingest {
+		max_size 1MB
+	}
+
 	handle /api/* {
 		reverse_proxy api:8000
 	}

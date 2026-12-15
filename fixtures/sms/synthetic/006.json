@@ -1,0 +1,17 @@
+{
+ "received_at": "2026-12-01T10:15:30+05:30",
+ "expected": {
+  "amount_paise": 200000,
+  "direction": "debit",
+  "mode": "atm",
+  "account_last4": "4321",
+  "account_kind": "bank",
+  "counterparty_raw": null,
+  "ref_no": "4567890123",
+  "balance_after_paise": 800050,
+  "occurred_at": "2026-12-01T10:15:30+05:30",
+  "codes": [
+   "ATM"
+  ]
+ }
+}

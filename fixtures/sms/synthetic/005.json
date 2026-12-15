@@ -1,0 +1,18 @@
+{
+ "received_at": "2026-12-01T10:15:30+05:30",
+ "expected": {
+  "amount_paise": 1523400,
+  "direction": "debit",
+  "mode": "nach",
+  "account_last4": "1234",
+  "account_kind": "bank",
+  "counterparty_raw": "NACH DR BAJAJ FINANCE LTD EMI",
+  "ref_no": null,
+  "balance_after_paise": 4000000,
+  "occurred_at": "2026-12-01T10:15:30+05:30",
+  "codes": [
+   "NACH DR",
+   "EMI"
+  ]
+ }
+}

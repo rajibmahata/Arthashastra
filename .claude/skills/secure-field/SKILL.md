@@ -1,13 +1,15 @@
 ---
 name: secure-field
-description: Store, search or display a sensitive field (PII or identifier) in Arthashastra using field encryption, HMAC search keys and masking.
+description: Handle keys, encryption and sensitive data in Arthashastra - password derivation, Data Key wrapping, sync record encryption, admin recovery sealing, masking before LLM, and keeping secrets out of logs.
 ---
-# Handle a sensitive field
+# Handle keys and sensitive data
 
-1. Classify the field with docs/07-SECURITY.md. If it is PII or an identifier, it needs `<name>_enc BYTEA` and, if searched or grouped, `<name>_hmac BYTEA`.
-2. Encrypt with `security.crypto.encrypt(data_key, plaintext: str, *, column="table.column") -> bytes` (AES-256-GCM, random 12-byte nonce prefixed, associated data = `table.column`). Decrypt with `decrypt(data_key, blob, *, column=...)`. Get the per-user data key with `security.auth_service.data_key(keys, user)` (unwraps `users.wrapped_data_key` with MASTER_KEY).
-3. Search key: `keys.search_key(value, purpose="table.column")` (HMAC-SHA256 over `security.crypto.normalise(value)`; the purpose separates domains). For high-entropy tokens use `keys.token_hash(token, purpose=...)` (not normalised). Never compare plaintext in SQL.
-4. Display masked by default: `security.masking.mask_account("xx1234")`, `mask_upi`, `mask_name`.
-5. Never log the field; the structlog redaction list is `REDACTED_KEYS` in `services/arthashastra/logging.py` - add the field name there. The same list filters `audit_log.detail`.
-6. Before any LLM call, run `security.masking.mask_for_llm(text)` and add a property-based test (hypothesis) proving the field cannot appear in the output.
-7. Add the column to `COLUMNS` in `services/tests/integration/test_pii_columns.py` (ACS.1); an unlisted text, bytea or JSON column fails the test.
+1. Read docs/12-LOCAL-FIRST-KEYS-AND-SYNC.md section 3 and docs/07-SECURITY.md.
+2. Use only the crypto modules: `packages/core/crypto` (TypeScript) and `services/arthashastra/security/crypto.py` / `tools/recover` (Python). Never call libsodium directly elsewhere.
+3. Password -> `deriveKeys(password, salt, params)` -> `{authKey, wrapKey}`. Only authKey is sent. Never log or persist either.
+4. DK -> `wrapWithPassword`, `sealToAdmin`, `wrapWithCode`, `wrapWithPasskeyPrf`. Server stores the blobs as bytes.
+5. Sync records -> `encryptRecord(dk, record, ad)`; AD = user_id + device_id.
+6. Any change to a crypto function must update `fixtures/crypto-vectors.json` and pass the vector tests in both languages.
+7. Financial data must never be added to server requests other than /process/* (transient) and /llm/proxy (masked).
+8. Before any LLM call: `maskForLlm()` on device; server re-checks with `security.masking.assert_masked()`. Add a property-based test if you add a field.
+9. Add new secret field names to the log redaction lists (structlog on server, logger on client).

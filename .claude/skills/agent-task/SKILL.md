@@ -1,25 +1,14 @@
 ---
 name: agent-task
-description: Create or modify a Arthashastra background agent (Procrastinate task) with idempotency, locking, retries and the transactional outbox pattern.
+description: Create or modify a stateless server processing step in Arthashastra (an endpoint under /process/*, /ml/train or /llm/proxy) that must keep nothing after the response.
 ---
-# Create or modify a background agent
+# Add or change a stateless server processing step
 
-1. Add a row to the agent catalogue in docs/05-AGENT-RUNTIME.md: name, queue, trigger, input ids, output, LLM yes/no.
-2. Create `services/arthashastra/agents/<name>.py`:
-   ```python
-   @app.task(queue="<queue>", retry=RetryStrategy(max_attempts=3, exponential_wait=10), queueing_lock="<name>:{entity_id}")
-   async def <name>(entity_id: str) -> None:
-       async with session_scope() as s:          # one DB transaction
-           entity = await load_for_update(s, entity_id)
-           if already_done(entity):               # idempotency check
-               return
-           result = do_work(entity)               # pure function, unit tested separately
-           await save(s, result)
-           await next_task.defer_async(entity_id=entity_id)  # same transaction
-   ```
-3. Keep `do_work` pure and unit-tested; the task wrapper only loads, saves and enqueues.
-4. Serial work per account (balance checks) uses `lock=f"account:{account_id}"`.
-5. Periodic agents use `@app.periodic(cron="...")` in Asia/Kolkata and fan out one job per user.
-6. On final failure create an `alerts` row (kind=job_failed) and log with structlog (job id, agent, entity id). Never swallow exceptions.
-7. Integration test with testcontainers PostgreSQL: run the job twice and assert no duplicates; simulate a failure and assert retry then alert.
-8. If the agent may call the LLM: check LLM_ENABLED and token cap, pass through `security.masking.mask()`, record `llm_usage`.
+1. Confirm the endpoint and contract in docs/04-API.md and the agent row in docs/05-AGENT-RUNTIME.md (server agents table).
+2. Implement the work as a pure function in `services/arthashastra/<area>/` that takes in-memory inputs and returns a result object. No DB session, no file paths.
+3. Files: read upload bytes into `BytesIO`; never `tempfile`, never write to disk. Passwords live in a local variable only and must not appear in exceptions.
+4. The router calls the pure function and returns the result. The `NoPersistence` dependency (fails the request if a DB session is opened) and `NoBodyLogging` middleware must apply to the route.
+5. Rules snapshot: accept the user rules from the request body; do not look anything up per user on the server.
+6. LLM use only via `llm.proxy` with `LLM_ENABLED`, token cap and server-side masking check.
+7. Tests: unit tests for the pure function with fixtures; API test; add the route to the stateless test (AC-P1) that asserts no new rows, no files in temp dirs and no input text in captured logs.
+8. Update docs/04-API.md if the contract changed.

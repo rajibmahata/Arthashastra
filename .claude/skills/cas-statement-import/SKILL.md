@@ -17,8 +17,8 @@ description: Parse password-protected bank statements, CAS investment statements
 ## CAS
 - Primary: `casparser.read_cas_pdf(BytesIO(data), password)` for CAMS, KFintech, NSDL, CDSL.
 - Fallback: `cas2json.parse_cams_pdf / parse_nsdl_pdf / parse_cdsl_pdf`.
-- Map to instruments (ISIN, AMFI code), holdings (units, value, as_of) and investment_txns. PAN only for grouping, stored encrypted.
-- After import, enqueue portfolio agent for SIP matching (same amount within 7 days).
+- Map to instruments (ISIN, AMFI code), holdings (units, value, as_of) and investment_txns. Return results to the device; nothing is stored on the server. PAN, if present, is returned to the device only.
+- The device portfolio agent then does SIP matching (same amount within 7 days).
 
 ## Excel tracker
 - First upload: detect columns, return a mapping proposal; save the confirmed mapping in settings.
