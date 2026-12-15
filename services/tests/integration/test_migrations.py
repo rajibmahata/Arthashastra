@@ -100,7 +100,7 @@ def test_alembic_roundtrip(pg_url: str) -> None:
     upgrade_alembic(s)  # and up again, idempotent
     assert _query(s.conninfo, ext) == 1
     assert _count(s.conninfo, M1_TABLES + M2_TABLES) == len(M1_TABLES + M2_TABLES)
-    assert _query(s.conninfo, "SELECT version_num FROM alembic_version") == "0008"
+    assert _query(s.conninfo, "SELECT version_num FROM alembic_version") == "0009"
     assert _query(s.conninfo, _LOCKOUT_COL) == 1
 
 

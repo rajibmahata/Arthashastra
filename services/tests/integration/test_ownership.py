@@ -407,6 +407,7 @@ def populate(conn: Conn, user_id: uuid.UUID) -> None:
             "output_tokens": 1,
             "cost_micro_usd": 1,
         },
+        "ml_models": {"version": 1, "blob_enc": b"x", "labels": 20, "accuracy": 0.9},
         "settings": {"key": "alerts.time", "value": "{}"},
         "devices": {"name_enc": b"x", "token_hash": uuid7().bytes},
         "recovery_codes": {"code_hash": uuid7().bytes},

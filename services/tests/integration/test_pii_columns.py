@@ -117,6 +117,7 @@ COLUMNS: dict[str, tuple[str, str]] = {
     "alerts.status": ("safe", "enum"),
     "chat_messages.role": ("safe", "enum"),
     "llm_usage.purpose": ("safe", "enum"),
+    "ml_models.blob_enc": ("encrypted", "model of one user, AES-GCM"),
     "settings.key": ("safe", "setting name"),
     "settings.value": ("safe", "ids, amounts and dates only (D3)"),
 }

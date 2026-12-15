@@ -13,6 +13,7 @@ app = procrastinate.App(
         "arthashastra.agents.parse",
         "arthashastra.agents.dedup",
         "arthashastra.agents.reconcile",
+        "arthashastra.agents.classify",
         "arthashastra.agents.housekeeping",
         "arthashastra.agents.queue_monitor",
     ],

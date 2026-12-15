@@ -69,10 +69,10 @@ Pending tokens, passkey challenge tokens and device tokens are rejected by every
 | GET/POST/PATCH | /accounts, /payment-ids | Own accounts and UPI IDs (M2, below) |
 | GET | /transactions?month=&flow=&category=&status=&q= | Paged list |
 | PATCH | /transactions/{id} | Change category, flow, notes; `create_rule: true` creates a user rule and re-applies |
-| POST | /transactions/{id}/split | Split cash or mixed payments |
+| POST | /transactions/{id}/split | Split cash or mixed payments (not built in M6: needs a table for the parts, owner decision) |
 | GET | /review-queue | Items with status needs_review, sorted by amount |
 | GET/POST/PATCH | /categories | Level 2 and 3 user categories |
-| GET/POST/PATCH/DELETE | /rules | User rules; `POST /rules/{id}/preview` shows matches before saving |
+| GET/POST/PATCH/DELETE | /rules | User rules; `POST /rules/preview` (body: conditions, category) shows matches before saving, `POST /rules/{id}/preview` for a saved rule |
 | GET | /recurring | Series with next due |
 | PATCH | /recurring/{id} | Confirm, rename, deactivate |
 | GET | /dashboard?month= | Money-flow split, left to spend, savings rate, due 7 days, top changes |
@@ -109,3 +109,12 @@ Pending tokens, passkey challenge tokens and device tokens are rejected by every
 ## Rate limits (slowapi)
 
 Login, TOTP verify, passkey sign-in and password reset 5/min per IP; ingest 30/min per device; uploads 10/hour; chat 30/hour. Counters live in each api process and the api runs 2 (`--workers 2`), so the effective limits are up to twice these figures: 10/min per IP on sign-in routes and 60/min per device on ingest. For sign-in the durable control is the escalating lockout on the user row.
+
+## Transactions, review queue and rules (M6)
+
+- `GET /transactions`: query `month` (YYYY-MM, India time), `flow`, `category` (key), `status`, `q` (the exact name of a payee, matched through its search key because names are encrypted), `cursor`, `limit` (1 to 200). Newest first. A UPI ID in `counterparty` is masked.
+- `GET /review-queue`: status `needs_review`, largest amount first, same paging.
+- `POST /transactions` (201): manual entry. Body: `occurred_at` (with time zone), `amount_paise` (integer above 0), `direction`, `mode`, `counterparty` (a name, no run of 5 digits), `category` (a level 2 key), `account_id`, `notes` (up to 500, stored encrypted). The label comes from the user: `rule_id user.manual`, confidence 1, status `confirmed`.
+- `PATCH /transactions/{id}`: `category`, `notes`, `confirm`, `excluded`, `create_rule`. A category set here is final: rules and the model never change it. `create_rule: true` (needs a category and a payee) makes a user rule on the payee and direction, applies it to every earlier transaction that is not confirmed or set by hand (500 at a time) and answers `relabelled`.
+- `/rules`: the user rules only. Conditions allow groups (`all`, `any`, `not`) and the tests `eq`, `in`, `contains_any` (fields `counterparty_hmac` or `text`), `amount_between`, `direction`, `mode_in`, `day_of_month_between`. No regex in user rules. At most 200 rules. Every change is written to the audit log.
+- 404 for another user's row. 422 problem+json never repeats a value.

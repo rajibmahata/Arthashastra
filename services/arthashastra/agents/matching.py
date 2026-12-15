@@ -317,22 +317,26 @@ async def _counterparts(db: AsyncSession, one: Transaction, *, lines: bool) -> l
     return found
 
 
-async def merge_statement(db: AsyncSession, transaction_id: uuid.UUID) -> None:
+async def merge_statement(db: AsyncSession, transaction_id: uuid.UUID) -> uuid.UUID:
+    """The id that now stands for this payment."""
     one = await _locked(db, transaction_id)
     if one is None or one.account_id is None:
-        return
+        return transaction_id
     sources = await _sources(db, one.id)
     if "statement" in sources and sources != {"statement"}:
-        return  # already joined
+        return transaction_id  # already joined
     is_line = sources == {"statement"}
     others = await _counterparts(db, one, lines=not is_line)
     if len(others) != 1:
-        return
+        return transaction_id
     if [t.id for t in await _counterparts(db, others[0], lines=is_line)] != [one.id]:
-        return
+        return transaction_id
     line, report = (one, others[0]) if is_line else (others[0], one)
-    if line.status == "parsed":
+    # a line the owner confirmed, excluded or labelled by hand is not dropped
+    if line.status in ("parsed", "auto", "needs_review") and line.rule_id != "user.manual":
         await _absorb(db, report, line)  # the report has the real time
+        return report.id
+    return transaction_id
 
 
 async def statement_only(db: AsyncSession, upload: Upload) -> list[uuid.UUID]:
@@ -351,3 +355,6 @@ async def statement_only(db: AsyncSession, upload: Upload) -> list[uuid.UUID]:
         .order_by(Transaction.occurred_at, Transaction.id)
     )
     return [i for i in rows.all() if await _sources(db, i) == {"statement"}]
+
+
+ensure_counterparty = _counterparty  # the manual entry endpoint uses the same rules

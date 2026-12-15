@@ -52,6 +52,7 @@ Goal: a stolen server, database dump or backup reveals nothing useful. No system
 - Unknown email, wrong password and locked account give the same response after the same argon2 work.
 - Passkey enrol and device add need a sign-in from the last 5 minutes (a refresh does not count). Lost device: `cli revoke-access` deletes the passkeys and revokes all devices and sessions.
 - Accepted for M1: knowing an email is enough to lock password sign-in (denial of service). See ADR 004.
+- The learned classifier is a pickle written only by this server and sealed with AES-256-GCM (column `ml_models.blob_enc`): it is opened only after the seal is verified, so a replaced file is refused. The LLM adapter sends only masked merchant text, mode, direction and the number of digits of the amount; a payee that is a person is never sent; the reply must be one key of the fixed list; usage is logged in `llm_usage`. User rules cannot use regular expressions, so a rule cannot make the engine hang.
 - Masking before any LLM call: `security.masking.mask_for_llm(text, known_names)` replaces emails, UPI IDs, PAN (also with a space, hyphen, dot or underscore between its parts), account and card numbers (9 or more digits, also split by spaces, hyphens, dots or underscores), phone numbers, bank-masked references (`XX1234`, `card ending 4321`) and the given names. Amounts and dates stay. Property tests prove the values never survive.
 
 ## Privacy and DPDP readiness (phase 3)

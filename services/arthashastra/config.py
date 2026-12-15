@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = True
 
     llm_enabled: bool = False
+    # Only read when llm_enabled is true. The compose network blocks egress by default.
+    openai_api_key: SecretStr | None = None
     allowed_origins: str = ""
 
     @field_validator("allowed_origins")

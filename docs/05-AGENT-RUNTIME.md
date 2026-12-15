@@ -10,7 +10,7 @@ Background agents are Python tasks run by Procrastinate workers on PostgreSQL. E
 | 2 | parse | parse | ingest | raw_event_id | transaction (status=parsed) or parse_failed | No |
 | 3 | dedup | pipeline | parse | transaction_id | merged or unique transaction | No |
 | 4 | classify | pipeline | dedup | transaction_id | labels, confidence, rule_id | Only layer 7, if enabled |
-| 5 | validate | pipeline | classify | account_id, transaction_id | balance gap flags, sanity alerts | No |
+| 5 | validate | pipeline | classify | transaction_id (checks its account) | balance gap flags, sanity alerts | No |
 | 6 | recurring | periodic | nightly 01:30 IST + after classify of a candidate | user_id | recurring_series updates, next_due | No |
 | 7 | portfolio | portfolio | CAS / Excel upload done; nightly SIP match | upload_id / user_id | holdings, investment_txns, SIP match | No |
 | 8 | notify | periodic | daily 08:00 IST + event-driven (low balance, unusual spend) | user_id | alerts sent via web push / SMTP | No |
@@ -72,3 +72,11 @@ flowchart TD
 ## Adding a new agent
 
 Use the skill `.claude/skills/agent-task/SKILL.md`.
+
+## M6 notes
+
+- classify is queued after dedup (for the surviving transaction) and after reconcile (for statement lines). It never changes a transaction with `rule_id user.manual` or status confirmed or excluded.
+- Order inside classify: layers 1 to 5 (`classify/engine.py`), the learned model (confidence at least 0.50, never an own move), then the LLM only when `LLM_ENABLED=true` and `OPENAI_API_KEY` is set. Every change is written to the audit log (actor `agent:classify`, rule id, source).
+- validate raises `balance_gap` (V1, per account, once per account and day) and `unusual_spend` (V7, more than 3 times the 90 day median of the category, at least 5 earlier). It only raises alerts.
+- retrain_model: Sunday 02:00 IST; a user gets a new model when at least 20 more confirmed or hand-set labels exist than the last model was trained on.
+- The compose network blocks outbound traffic, so enabling the LLM is a deployment decision of the owner.

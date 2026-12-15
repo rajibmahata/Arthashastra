@@ -38,7 +38,7 @@ e2e:
 	@if [ -d apps/client/e2e ]; then cd apps/client && npx playwright test; else echo "PENDING: no web app yet, Playwright suites start in M9 (no scenarios in scope for M0)"; fi
 
 accuracy:
-	@echo "PENDING (not passed): no labelled set yet. python -m arthashastra.classify.eval arrives in M6"
+	cd services && uv run python -m arthashastra.classify.eval
 
 perf:
 	@echo "PENDING (not passed): perf suites arrive with ingest and dashboard code (M4, M9c, M11)"

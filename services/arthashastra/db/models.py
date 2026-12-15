@@ -918,6 +918,24 @@ class ChatMessage(Base):
     created_at: Mapped[datetime] = _created()
 
 
+class MlModel(Base):
+    """The learned classifier of one user, sealed with that user's data key (plan M6 D3)."""
+
+    __tablename__ = "ml_models"
+    __table_args__ = (
+        _check("version > 0 AND labels > 0 AND accuracy BETWEEN 0 AND 1", "values"),
+        UniqueConstraint("user_id", "version", name="uq_ml_models_user_id_version"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = _owner()
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    blob_enc: Mapped[bytes] = _bytes()
+    labels: Mapped[int] = mapped_column(Integer, nullable=False)
+    accuracy: Mapped[Decimal] = mapped_column(Numeric(4, 3), nullable=False)
+    created_at: Mapped[datetime] = _created()
+
+
 class LlmUsage(Base):
     __tablename__ = "llm_usage"
     __table_args__ = (

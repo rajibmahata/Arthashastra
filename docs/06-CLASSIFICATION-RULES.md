@@ -70,6 +70,15 @@ Rules are rows in `rules` with `layer`, `priority`, `conditions` (JSON) and `act
 
 Condition operators: `eq`, `in`, `contains_any`, `regex`, `amount_between`, `direction`, `mode_in`, `counterparty_kind_in`, `day_of_month_between`, `same_amount_as_series`.
 
+### Engine as built (M6, `classify/`)
+
+- `normalise.py`: upper case, `/` as space, channel prefixes (UPI, IMPS, P2M and so on), numbers of 6 or more digits and dates removed, trailing company words (PVT, LTD, INDIA) and a city list stripped for `name`. Directory matching uses the text before suffix and city stripping.
+- `engine.py`: pure functions over a `TxnView`. Layers 1 to 4 by priority inside a layer; layer 5 matches the longest pattern as a whole word, then a typo check (ratio 90 or more on patterns of 6 or more characters, never banks or NBFCs). Directory labels apply to debits only (confidence 0.90); layers 1 to 3 give 1.0, layer 4 gives 0.95.
+- Layer 6 (`ml.py`) learns from the labels the owner set or confirmed; it never decides an own move, and below confidence 0.50 it says nothing. With no model everything below layer 5 waits in the review queue.
+- Layer 7 (`llm.py`): confidence is capped at 0.85; the reply must be a key of the fixed list.
+- History rules (salary, self-transfer pairing, refund match, card bill by statement due date) need the recurring agent and the employer name: M7. Until then those transactions follow the structural rules or wait for review.
+- `seeds.py` builds an engine from the seed files, so `make accuracy` needs no database.
+
 ### Condition format (M2)
 
 `conditions` is `{"all": [node, ...]}`. A node is a group (`{"all": [...]}`, `{"any": [...]}` or `{"not": node}`, which negates one node) or a test `{"op", "value", "field"?}`. `action` is `{"flow_type", "category_id"}`. Within a layer the lower `priority` number is tried first; no two seeded rules of a layer share one.

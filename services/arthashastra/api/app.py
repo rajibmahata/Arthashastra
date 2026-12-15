@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from arthashastra.api import health
 from arthashastra.api.errors import install_error_handlers
-from arthashastra.api.routers import accounts, auth, devices, ingest, me, uploads
+from arthashastra.api.routers import accounts, auth, devices, ingest, me, transactions, uploads
 from arthashastra.config import Settings, get_settings
 from arthashastra.db.session import make_engine, make_session_factory
 from arthashastra.logging import configure_logging
@@ -68,6 +68,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(accounts.payment_ids, prefix="/api/v1")
     app.include_router(ingest.router, prefix="/api/v1")
     app.include_router(uploads.router, prefix="/api/v1")
+    app.include_router(transactions.transactions, prefix="/api/v1")
+    app.include_router(transactions.review, prefix="/api/v1")
+    app.include_router(transactions.rules, prefix="/api/v1")
     return app
 
 

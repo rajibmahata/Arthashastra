@@ -65,6 +65,8 @@ async def _assert_rejected(
             "account_id",
             "payment_id",
             "upload_id",
+            "transaction_id",
+            "rule_id",
         ):
             url = url.replace(raw, str(uuid.uuid4()))
         r = await client.request(method, url, headers=headers, json={})
@@ -91,6 +93,14 @@ async def test_2fa_required(
         ("POST", "/uploads/statement"),
         ("GET", "/uploads/upload_id"),
         ("GET", "/validation/status"),
+        ("GET", "/transactions"),
+        ("POST", "/transactions"),
+        ("PATCH", "/transactions/transaction_id"),
+        ("GET", "/review-queue"),
+        ("GET", "/rules"),
+        ("POST", "/rules"),
+        ("POST", "/rules/preview"),
+        ("POST", "/rules/rule_id/preview"),
     ):
         assert (method, PREFIX + path) in routes, (method, path)
 
