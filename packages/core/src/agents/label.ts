@@ -11,6 +11,7 @@ import type { SqlDb, SqlValue } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 import { amountBucket, features, predictText, type Weights } from "../ml/index";
 import { SYSTEM_CATEGORIES } from "./categories";
+import { recurringKindOf } from "./recurring";
 import type { ClassifyItem, ProcessApi, TrainExample, UserRuleSnapshot } from "./process-api";
 
 export const AUTO_THRESHOLD = 0.8;
@@ -98,6 +99,7 @@ function item(env: LabelEnv, t: Row): ClassifyItem {
     counterparty_hmac: cp.normalized ? env.hash(cp.normalized) : "",
     own_payment_id_kind: ownKind(env.db, cp.normalized),
     day_of_month: Number.isNaN(at.getTime()) ? 1 : at.getUTCDate(),
+    recurring_kind: typeof t["counterparty_id"] === "string" ? recurringKindOf(env.db, t["counterparty_id"]) : null,
   };
 }
 
