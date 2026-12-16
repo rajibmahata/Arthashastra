@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { dueWords, formatDay, formatINR, maskLast4 } from "../lib/format";
 import { Icon, type IconName } from "./Icon";
@@ -23,17 +24,22 @@ export interface TxnView {
   needsReview?: boolean;
 }
 
+/** A button only when it does something. Its name is its visible text, so it always matches what is on screen. */
+function Tappable({ onPress, className, children }: { onPress: (() => void) | undefined; className: string; children: ReactNode }) {
+  if (!onPress) return <View className={className}>{children}</View>;
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} className={className}>
+      {children}
+    </Pressable>
+  );
+}
+
 export function TxnRow({ txn, onPress, quickChips, onChip }: { txn: TxnView; onPress?: () => void; quickChips?: string[]; onChip?: (chip: string) => void }) {
   const credit = txn.direction === "credit";
   const amount = formatINR(credit ? txn.amountPaise : -txn.amountPaise, { signed: true });
   return (
     <View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${txn.payee}, ${txn.categoryLabel}, ${amount}, ${formatDay(txn.day)}${txn.needsReview ? ", needs review" : ""}`}
-        onPress={onPress}
-        className="min-h-[56px] flex-row items-center gap-3 py-2"
-      >
+      <Tappable onPress={onPress} className="min-h-[56px] flex-row items-center gap-3 py-2">
         <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-container-high">
           <Icon name={txn.icon ?? "receipt_long"} size={20} />
         </View>
@@ -54,7 +60,7 @@ export function TxnRow({ txn, onPress, quickChips, onChip }: { txn: TxnView; onP
             </Text>
           ) : null}
         </View>
-      </Pressable>
+      </Tappable>
       {quickChips && quickChips.length > 0 ? (
         <View className="flex-row flex-wrap gap-2 pb-2 pl-[52px]">
           {quickChips.map((c) => (
@@ -108,17 +114,17 @@ export function CommitmentRow({ group, count, amountPaise, icon }: { group: stri
 
 export function HoldingRow({ name, source, asOf, valuePaise, onPress }: { name: string; source: string; asOf: string; valuePaise: number; onPress?: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${source}, as of ${formatDay(asOf, true)}, ${formatINR(valuePaise)}`} onPress={onPress} className="min-h-[56px] flex-row items-center gap-3 py-2">
+    <Tappable onPress={onPress} className="min-h-[56px] flex-row items-center gap-3 py-2">
       <View className="flex-1">
         <Text variant="title-md" numberOfLines={1}>
           {name}
         </Text>
         <Text variant="body-sm" className="text-on-surface-variant">
-          {source} · as of {formatDay(asOf, true)}
+          {asOf ? `${source} · as of ${formatDay(asOf, true)}` : source}
         </Text>
       </View>
       <Money text={formatINR(valuePaise, { compact: true })} />
-    </Pressable>
+    </Tappable>
   );
 }
 

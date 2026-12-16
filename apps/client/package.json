@@ -11,7 +11,8 @@
     "icons": "node scripts/gen-icons.mjs",
     "export:web": "expo export --platform web --output-dir dist-web",
     "design-qa": "node scripts/design-qa.mjs",
-    "export:e2e": "expo export --platform web --output-dir dist-e2e"
+    "export:e2e": "expo export --platform web --output-dir dist-e2e",
+    "export:demo": "expo export --platform web --output-dir dist-demo"
   },
   "dependencies": {
     "@arthashastra/core": "*",

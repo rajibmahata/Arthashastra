@@ -1,0 +1,123 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ensureCategories } from "@arthashastra/core/src/agents/label";
+import { migrate } from "@arthashastra/core/src/db/migrate";
+import { openSqlJs } from "@arthashastra/core/src/db/sqljs";
+import type { SqlDb } from "@arthashastra/core/src/db/types";
+import { SyncEngine } from "@arthashastra/core/src/sync/engine";
+import { seedDemo } from "@arthashastra/core/src/views/demo";
+import { useAuth } from "./auth-context";
+import { DEMO, DEMO_NOW } from "./config";
+import { connectSync, type SyncLink } from "./sync-link";
+import wasmUrl from "sql.js/dist/sql-wasm-browser.wasm";
+
+type Phase = "opening" | "ready" | "error";
+
+interface Device {
+  phase: Phase;
+  db: SqlDb | null;
+  engine: SyncEngine | null;
+  /** Bumps after every local write or sync, so screens read again. */
+  version: number;
+  /** "synced", "offline" (the server could not be reached), "local" (demo, nothing to sync with). */
+  sync: "syncing" | "synced" | "offline" | "local";
+  now(): number;
+  refresh(): void;
+  syncNow(): Promise<void>;
+}
+
+const Ctx = createContext<Device | null>(null);
+
+/**
+ * The device database of the signed-in person. It lives in memory while the app is unlocked and
+ * is rebuilt from the encrypted sync records on the next unlock, so locking leaves no readable
+ * data behind. The provider itself is always mounted; it holds a database only while a session exists.
+ */
+export function DeviceProvider({ children }: { children: ReactNode }) {
+  const { session } = useAuth();
+  const [phase, setPhase] = useState<Phase>("opening");
+  const [version, setVersion] = useState(0);
+  const [syncState, setSync] = useState<Device["sync"]>(DEMO ? "local" : "syncing");
+  const parts = useRef<{ db: SqlDb; engine: SyncEngine; link: SyncLink | null } | null>(null);
+  const token = useRef(session?.accessToken ?? "");
+  token.current = session?.accessToken ?? "";
+  const now = useCallback(() => (DEMO ? DEMO_NOW : Date.now()), []);
+  const refresh = useCallback(() => setVersion((v) => v + 1), []);
+
+  useEffect(() => {
+    if (!session) {
+      // Locked or signed out: nothing readable stays in memory.
+      parts.current = null;
+      setPhase("opening");
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const db = await openSqlJs(() => wasmUrl as string);
+        migrate(db);
+        const link = DEMO ? null : await connectSync(session.vault.email, () => token.current).catch(() => null);
+        const engine = new SyncEngine({
+          db,
+          dk: session.dk,
+          userId: link?.userId ?? "local",
+          deviceId: link?.deviceId ?? "local",
+          api: link?.api ?? { push: reject, pull: reject, putSnapshot: reject, getSnapshot: reject },
+          now,
+        });
+        await ensureCategories({ db, engine });
+        if (DEMO) await seedDemo({ db, engine }, { now: DEMO_NOW });
+        if (cancelled) return;
+        parts.current = { db, engine, link };
+        setPhase("ready");
+        setVersion((v) => v + 1);
+        if (!link) setSync(DEMO ? "local" : "offline");
+        else
+          engine
+            .sync()
+            .then(() => !cancelled && setSync("synced"))
+            .catch(() => !cancelled && setSync("offline"))
+            .finally(() => !cancelled && setVersion((v) => v + 1));
+      } catch {
+        if (!cancelled) setPhase("error");
+      }
+    })();
+    return () => {
+      cancelled = true;
+      parts.current = null;
+    };
+  }, [session, now]);
+
+  const syncNow = useCallback(async () => {
+    const p = parts.current;
+    if (!p) return;
+    setSync("syncing");
+    try {
+      await p.engine.sync();
+      setSync(p.link ? "synced" : "offline");
+    } catch {
+      setSync("offline");
+    }
+    setVersion((v) => v + 1);
+  }, []);
+
+  const value = useMemo<Device>(
+    () => ({ phase, db: parts.current?.db ?? null, engine: parts.current?.engine ?? null, version, sync: syncState, now, refresh, syncNow }),
+    [phase, version, syncState, now, refresh, syncNow],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+const reject = (): Promise<never> => Promise.reject(new Error("Sync is not connected"));
+
+export function useDevice(): Device {
+  const d = useContext(Ctx);
+  if (!d) throw new Error("useDevice outside DeviceProvider");
+  return d;
+}
+
+/** Runs a read model over the device database; reads again after every change. */
+export function useView<T>(read: (db: SqlDb, now: number) => T, deps: readonly unknown[] = []): { data: T | null; phase: Phase } {
+  const d = useDevice();
+  const data = useMemo(() => (d.db ? read(d.db, d.now()) : null), [d.db, d.version, ...deps]);
+  return { data, phase: d.phase };
+}

@@ -10,7 +10,8 @@ export default function Setup2fa() {
   const [code, setCode] = useState("");
   const { busy, error, run } = useSubmit();
   const done = auth.signedUp;
-  if (!done) return <Redirect href="/sign-in" />;
+  // Once the code is accepted the person is signed in and the gate sends them on: no second redirect.
+  if (!done) return auth.status === "signed-in" ? null : <Redirect href="/sign-in" />;
   const go = async () => {
     await run(() => auth.confirmSetup(code));
   };

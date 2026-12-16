@@ -10,7 +10,7 @@ export default function TwoFactor() {
   const router = useRouter();
   const [code, setCode] = useState("");
   const { busy, error, run } = useSubmit();
-  if (!auth.pending) return <Redirect href="/sign-in" />;
+  if (!auth.pending) return auth.status === "signed-in" ? null : <Redirect href="/sign-in" />;
   const go = async () => {
     await run(() => auth.verifyCode(code));
   };

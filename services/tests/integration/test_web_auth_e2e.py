@@ -1,8 +1,11 @@
-"""Browser end-to-end for the auth screens: the real API serves the exported web build on one origin
-(like Caddy does) and Playwright drives Chrome through signup, authenticator setup, lock and unlock,
-sign in, password change and forgot password.
+"""Browser end-to-end for the auth screens and the tabs: the real API serves the web build on
+one origin (like Caddy does) and Playwright drives Chrome through signup, authenticator setup, lock
+and unlock, sign in, password change, forgot password, and a tour of every tab.
 
-Needs the web build: `npm run export:e2e` in apps/client (skipped when dist-e2e is missing)."""
+Two builds, both made in apps/client (tests skip when a build is missing):
+- `npm run export:e2e`: the real app. A new account shows empty tabs and syncs with the server.
+- `npm run export:demo`: the same app with EXPO_PUBLIC_DEMO=1, which fills the device database with
+  an invented dataset, so every tab is checked with data, in light and dark."""
 
 from __future__ import annotations
 
@@ -28,7 +31,8 @@ from arthashastra.security import auth_service
 
 pytestmark = pytest.mark.integration
 CLIENT = Path(__file__).resolve().parents[3] / "apps" / "client"
-DIST = CLIENT / "dist-e2e"
+DIST = Path(os.environ.get("E2E_DIST") or CLIENT / "dist-e2e")
+DEMO_DIST = CLIENT / "dist-demo"
 
 
 class SpaFiles(StaticFiles):
@@ -49,10 +53,8 @@ def _free_port() -> int:
         return int(s.getsockname()[1])
 
 
-@pytest.mark.skipif(not (DIST / "index.html").exists(), reason="run `npm run export:e2e` first")
-@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
-async def test_auth_screens_in_a_real_browser(
-    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+async def _drive(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, dist: Path, name: str, demo: bool
 ) -> None:
     clock_file = tmp_path / "clock.txt"
     mail_file = tmp_path / "mail.txt"
@@ -66,7 +68,7 @@ async def test_auth_screens_in_a_real_browser(
         return True
 
     monkeypatch.setattr(mailer, "send_email", fake_send)
-    app.mount("/", SpaFiles(directory=DIST), name="web")
+    app.mount("/", SpaFiles(directory=dist), name="web")
 
     port = _free_port()
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
@@ -79,7 +81,7 @@ async def test_auth_screens_in_a_real_browser(
         assert server.started
         node = shutil.which("node")
         assert node
-        shots = CLIENT / "design-qa" / "auth"
+        shots = CLIENT / "design-qa" / name
         proc = await asyncio.to_thread(
             subprocess.run,
             [node, "e2e/auth.mjs"],
@@ -90,6 +92,7 @@ async def test_auth_screens_in_a_real_browser(
                 "E2E_CLOCK": str(clock_file),
                 "E2E_MAIL": str(mail_file),
                 "E2E_SHOTS": str(shots),
+                "E2E_DEMO": "1" if demo else "0",
             },
             capture_output=True,
             text=True,
@@ -102,3 +105,21 @@ async def test_auth_screens_in_a_real_browser(
     finally:
         server.should_exit = True
         await task
+
+
+@pytest.mark.skipif(not (DIST / "index.html").exists(), reason="run `npm run export:e2e` first")
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+async def test_auth_screens_in_a_real_browser(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    await _drive(app, monkeypatch, tmp_path, DIST, "auth", demo=False)
+
+
+@pytest.mark.skipif(
+    not (DEMO_DIST / "index.html").exists(), reason="run `npm run export:demo` first"
+)
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+async def test_tabs_with_demo_data_in_a_real_browser(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    await _drive(app, monkeypatch, tmp_path, DEMO_DIST, "tabs", demo=True)

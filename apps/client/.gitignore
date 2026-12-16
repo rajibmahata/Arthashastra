@@ -1,4 +1,5 @@
 dist-web/
-dist-e2e/
+dist-e2e
+dist-demo/
 design-qa/
 .expo/

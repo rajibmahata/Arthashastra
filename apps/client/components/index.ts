@@ -8,3 +8,4 @@ export * from "./Surfaces";
 export * from "./Text";
 export * from "./QrCode";
 export * from "./Screen";
+export * from "./TabScreen";

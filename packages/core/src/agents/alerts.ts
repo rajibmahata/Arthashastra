@@ -122,7 +122,8 @@ export interface Notifier {
 
 const rupees = (paise: number): string => `Rs ${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
-function textFor(db: SqlDb, kind: string, p: Record<string, unknown>): { title: string; body: string } {
+/** The plain-words title and body of an alert. */
+export function textFor(db: SqlDb, kind: string, p: Record<string, unknown>): { title: string; body: string } {
   const name = (seriesId: unknown): string =>
     db.all<{ name: string }>(
       "SELECT c.name FROM recurring_series s JOIN counterparties c ON c.id = s.counterparty_id WHERE s.id = ?",

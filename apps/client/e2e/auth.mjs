@@ -47,6 +47,10 @@ page.on("request", (r) => {
   if (r.url().includes("/api/") && r.postData()) sent.push(r.postData());
 });
 const problems = [];
+const notes = [];
+page.on("console", (m) => notes.push(`${m.type()}: ${m.text().slice(0, 200)}`));
+page.on("response", (r) => r.url().includes("/api/") && notes.push(`${r.status()} ${r.request().method()} ${r.url().replace(base, "")}`));
+page.on("framenavigated", (f) => f === page.mainFrame() && notes.push(`navigated: ${f.url()}`));
 page.on("pageerror", (e) => problems.push(`pageerror: ${e}`));
 
 const axeFindings = [];
@@ -60,6 +64,29 @@ const heading = (t) => page.getByRole("heading", { name: t }).waitFor({ timeout:
 const fill = (label, value) => page.getByLabel(label, { exact: true }).fill(value);
 const press = (name) => page.getByRole("button", { name, exact: true }).click();
 const link = (name) => page.getByRole("link", { name }).click();
+const home = () => heading("Home");
+const sources = async () => {
+  await page.getByRole("button", { name: /sources and security/ }).click();
+  await heading("Sources and security");
+};
+const demo = process.env.E2E_DEMO === "1";
+const tab = async (name, title) => {
+  await page.getByRole("tab", { name, exact: true }).click();
+  await heading(title);
+};
+const TABS = [["Home", "Home"], ["Activity", "Activity"], ["Recurring", "Recurring radar"], ["Wealth", "Wealth"], ["Alerts", "Alerts"]];
+const text = (t) => page.getByText(t).first().waitFor({ timeout: 30000 });
+const slug = (n) => n.toLowerCase().replace(/\W+/g, "-");
+
+/** Every tab opens and passes axe, showing either the invented dataset (demo build) or its empty state. */
+async function tabsTour(scheme) {
+  await page.emulateMedia({ colorScheme: scheme });
+  for (const [name, title] of TABS) {
+    await tab(name, title);
+    if (demo) await page.waitForTimeout(150);
+    await check(`tab-${slug(name)}-${scheme}`);
+  }
+}
 const steps = [];
 const step = async (name, fn) => {
   try {
@@ -109,7 +136,7 @@ async function signUpAndSetup(mail, mode) {
   const secret = (await page.getByLabel("Authenticator key").innerText()).trim();
   await fill("Code from the app", code(secret));
   await press("Finish");
-  await heading("You are signed in");
+  await home();
   return { secret, words };
 }
 
@@ -122,16 +149,57 @@ try {
 
   let a;
   await step("signup, recovery code, authenticator, signed in (AC-K1)", async () => {
-    a = await signUpAndSetup(email, "code");
+    a = await signUpAndSetup(email, demo ? "admin" : "code");
     await check("home");
   });
   await step("no request carried the password or the recovery words (AC-K1)", async () => {
+    if (demo) return;
     const all = sent.join("\n");
     if (all.includes(PW)) throw new Error("password was sent");
     if (all.includes(a.words.slice(0, 6).join(" "))) throw new Error("recovery words were sent");
   });
 
+
+  await step("a new account shows empty tabs and is in sync", async () => {
+    if (demo) return;
+    await text("No money moves yet");
+    if (await page.getByText("Not synced").count()) throw new Error("sync failed on a fresh account");
+    await tabsTour("light");
+    // Tabs that are not showing must not be in the page for a screen reader either.
+    for (const other of ["Home", "Activity", "Recurring radar", "Wealth"]) {
+      if (await page.getByRole("heading", { name: other }).count()) throw new Error(`the ${other} tab is still in the page behind Alerts`);
+    }
+    await tab("Home", "Home");
+    await page.emulateMedia({ colorScheme: "light" });
+  });
+  await step("demo data fills every tab and the numbers agree", async () => {
+    if (!demo) return;
+    await text("Monthly income");
+    await text("1,20,000");
+    await text("2 payments need a label");
+    await tabsTour("light");
+    await tab("Activity", "Activity");
+    await page.getByRole("radio", { name: "Needs a label", exact: true }).click();
+    await text("Unknown payee");
+    await page.getByRole("radio", { name: "All", exact: true }).click();
+    await page.getByLabel("Search", { exact: true }).fill("aarav");
+    await text("Aarav Stores");
+    await page.getByLabel("Search", { exact: true }).fill("zzzz-none");
+    await text("Nothing matches");
+    await tab("Recurring", "Recurring radar");
+    await text("Fixed costs a month");
+    await text("Radar alerts");
+    await tab("Wealth", "Wealth");
+    await text("Net worth");
+    await tab("Alerts", "Alerts");
+    await page.getByRole("button", { name: "Dismiss", exact: true }).first().click();
+    await tabsTour("dark");
+    await page.emulateMedia({ colorScheme: "light" });
+  });
+  if (demo) throw new Error("demo run ends here");
+
   await step("lock, wrong password refused, right password unlocks", async () => {
+    await sources();
     await press("Lock now");
     await heading("Unlock Arthashastra");
     await check("unlock");
@@ -140,10 +208,11 @@ try {
     await page.getByText("does not open your data").waitFor();
     await fill("Password", PW);
     await press("Unlock");
-    await heading("You are signed in");
+    await home();
   });
 
   await step("sign out then sign in with password and code (AC-K2)", async () => {
+    await sources();
     await press("Sign out");
     await heading("Welcome back");
     await fill("Email", email);
@@ -156,10 +225,11 @@ try {
     await check("two-factor");
     await fill("Code", code(a.secret));
     await press("Verify");
-    await heading("You are signed in");
+    await home();
   });
 
   await step("change password keeps access (AC-K3)", async () => {
+    await sources();
     await press("Change password");
     await heading("Change password");
     await check("change-password");
@@ -167,7 +237,8 @@ try {
     await fill("New password", PW2);
     await fill("Repeat new password", PW2);
     await press("Save password");
-    await heading("You are signed in");
+    await home();
+    await sources();
     await press("Sign out");
     await heading("Welcome back");
     await fill("Email", email);
@@ -179,7 +250,8 @@ try {
     await heading("Enter your code");
     await fill("Code", code(a.secret));
     await press("Verify");
-    await heading("You are signed in");
+    await home();
+    await sources();
     await press("Sign out");
     await heading("Welcome back");
   });
@@ -209,13 +281,15 @@ try {
     await heading("Enter your code");
     await fill("Code", code(a.secret));
     await press("Verify");
-    await heading("You are signed in");
+    await home();
+    await sources();
     await press("Sign out");
     await heading("Welcome back");
   });
 
   await step("signup in admin mode, then forgot password shows the waiting screen (AC-K4 start)", async () => {
     await signUpAndSetup(emailB, "admin");
+    await sources();
     await press("Sign out");
     await heading("Welcome back");
     await link("Forgot password");
@@ -234,14 +308,15 @@ try {
     await heading("Welcome back");
     await check("sign-in-dark");
   });
-} catch {
-  // reported below
+} catch (e) {
+  if (!String(e).includes("demo run ends here")) steps.push(`FAIL ${String(e).split("\n")[0]}`);
 }
 
 await browser.close();
 console.log(steps.join("\n"));
 console.log("external requests:", JSON.stringify([...external]));
 console.log("page errors:", JSON.stringify(problems));
+if (process.env.E2E_NOTES) console.log("notes:\n" + notes.join("\n"));
 console.log("axe serious or critical:", JSON.stringify(axeFindings, null, 1));
-const failed = steps.some((s) => s.startsWith("FAIL")) || external.size || problems.length || axeFindings.length || steps.length < 9;
+const failed = steps.some((s) => s.startsWith("FAIL")) || external.size || problems.length || axeFindings.length || (!demo && steps.length < 9);
 process.exit(failed ? 1 : 0);

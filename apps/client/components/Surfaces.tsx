@@ -59,7 +59,7 @@ export function StatTile({ label, valuePaise, tone = "neutral", compact = true }
   );
 }
 
-export type SegmentTone = "primary" | "tertiary" | "secondary" | "warning" | "outline" | "success";
+export type SegmentTone = "primary" | "tertiary" | "secondary" | "warning" | "outline" | "neutral" | "success";
 /** Whole class names, so the Tailwind scan sees them. */
 const SEGMENT_BG: Record<SegmentTone, string> = {
   primary: "bg-primary",
@@ -67,6 +67,7 @@ const SEGMENT_BG: Record<SegmentTone, string> = {
   secondary: "bg-secondary",
   warning: "bg-warning",
   outline: "bg-outline",
+  neutral: "bg-outline-variant",
   success: "bg-success",
 };
 

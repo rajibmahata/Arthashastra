@@ -1,0 +1,337 @@
+// Read models for the tab screens: pure queries over the device database. Nothing here writes.
+// Money is integer paise. Months are IST calendar months (docs/05 agent 11).
+import type { Row, SqlDb } from "../db/types";
+import { addDays, dayDiff } from "../agents/days";
+import { istDay } from "../agents/ledger";
+import { lastBalance, openAlerts, textFor } from "../agents/alerts";
+import { netWorth, type NetWorth } from "../agents/portfolio";
+
+export const MODULE = "views" as const;
+
+/** First instant of an IST month and of the next one, as ISO strings that compare as text. */
+export function monthRange(ym: string): { from: string; to: string } {
+  const [y, m] = ym.split("-").map(Number) as [number, number];
+  const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+  const at = (s: string): string => new Date(Date.parse(`${s}-01T00:00:00+05:30`)).toISOString();
+  return { from: at(ym), to: at(next) };
+}
+
+export const monthOf = (iso: string): string => istDay(iso).slice(0, 7);
+
+export function shiftMonth(ym: string, by: number): string {
+  const [y, m] = ym.split("-").map(Number) as [number, number];
+  const idx = y * 12 + (m - 1) + by;
+  return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`;
+}
+
+const num = (v: unknown): number => (typeof v === "number" ? v : 0);
+const str = (v: unknown): string => (typeof v === "string" ? v : "");
+
+// ------------------------------------------------------------------ home
+
+export type FlowGroup = "fixed" | "investments" | "daily" | "lifestyle" | "transfers" | "other";
+
+/** Which part of the month a spending category belongs to. */
+const FIXED = ["spending.rent_and_housing", "spending.bills_and_utilities", "spending.subscriptions", "spending.insurance"];
+const DAILY = ["spending.food_and_dining", "spending.groceries", "spending.transport_and_fuel", "spending.health", "spending.education", "spending.personal_care", "spending.cash"];
+const LIFESTYLE = ["spending.shopping", "spending.entertainment", "spending.travel", "spending.gifts_and_donations"];
+const catKey = (id: string | null): string => (id ?? "").replace(/^cat:/, "");
+
+export function groupOf(flow: string | null, categoryId: string | null): FlowGroup {
+  if (flow === "emi") return "fixed";
+  if (flow === "investment") return "investments";
+  if (flow === "transfer_person") return "transfers";
+  if (flow === "spending") {
+    const k = catKey(categoryId);
+    if (FIXED.includes(k)) return "fixed";
+    if (DAILY.includes(k)) return "daily";
+    if (LIFESTYLE.includes(k)) return "lifestyle";
+  }
+  return "other";
+}
+
+export interface DueItem {
+  id: string;
+  name: string;
+  kind: string;
+  amountPaise: number;
+  dueOn: string;
+  daysUntil: number;
+  accountLast4: string | null;
+}
+
+export interface HomeView {
+  month: string;
+  incomePaise: number;
+  spentPaise: number;
+  leftPaise: number;
+  groups: Record<FlowGroup, number>;
+  needsReview: number;
+  dues: DueItem[];
+  insights: string[];
+  empty: boolean;
+}
+
+/** What the agent card says, in plain words. Derived only from the numbers on this device. */
+function insightsFor(db: SqlDb, now: number, review: number, dues: DueItem[]): string[] {
+  const out: string[] = [];
+  if (review > 0) out.push(`${review} ${review === 1 ? "payment needs" : "payments need"} a label`);
+  for (const a of openAlerts(db, now)) {
+    if (a["kind"] === "price_change") out.push(alertText(db, a).body);
+  }
+  const soon = dues.filter((d) => d.daysUntil >= 0 && d.daysUntil <= 3).length;
+  if (soon > 0) out.push(`${soon} ${soon === 1 ? "payment is" : "payments are"} due in the next 3 days`);
+  return out;
+}
+
+export function upcomingDues(db: SqlDb, today: string, withinDays = 30): DueItem[] {
+  const rows = db.all<Row>(
+    `SELECT s.id, s.kind, s.amount_typical_paise AS amount, s.next_due_on AS due, c.name AS name, c.alias AS alias,
+            (SELECT a.last4 FROM transactions t JOIN accounts a ON a.id = t.account_id
+              WHERE t.recurring_id = s.id AND t.deleted = 0 ORDER BY t.occurred_at DESC LIMIT 1) AS last4
+       FROM recurring_series s LEFT JOIN counterparties c ON c.id = s.counterparty_id
+      WHERE s.deleted = 0 AND s.active = 1 AND s.kind != 'income' AND s.next_due_on IS NOT NULL AND s.next_due_on <= ?
+      ORDER BY s.next_due_on, s.id`,
+    [addDays(today, withinDays)],
+  );
+  return rows.map((r) => ({
+    id: str(r["id"]),
+    name: str(r["alias"]) || str(r["name"]) || "Recurring payment",
+    kind: str(r["kind"]),
+    amountPaise: num(r["amount"]),
+    dueOn: str(r["due"]),
+    daysUntil: dayDiff(str(r["due"]), today),
+    accountLast4: typeof r["last4"] === "string" ? r["last4"] : null,
+  }));
+}
+
+export function homeView(db: SqlDb, month: string, now: number): HomeView {
+  const { from, to } = monthRange(month);
+  const rows = db.all<Row>(
+    `SELECT direction, flow_type, category_id, sum(amount_paise) AS n FROM transactions
+      WHERE deleted = 0 AND status != 'excluded' AND occurred_at >= ? AND occurred_at < ?
+      GROUP BY direction, flow_type, category_id`,
+    [from, to],
+  );
+  const groups: Record<FlowGroup, number> = { fixed: 0, investments: 0, daily: 0, lifestyle: 0, transfers: 0, other: 0 };
+  let incomePaise = 0;
+  for (const r of rows) {
+    const flow = typeof r["flow_type"] === "string" ? r["flow_type"] : null;
+    const n = num(r["n"]);
+    if (r["direction"] === "credit") {
+      if (flow === "income") incomePaise += n;
+      continue; // refunds and own moves are neither income nor spending
+    }
+    if (flow === "own_move" || flow === "refund") continue;
+    groups[groupOf(flow, typeof r["category_id"] === "string" ? r["category_id"] : null)] += n;
+  }
+  const spentPaise = Object.values(groups).reduce((a, b) => a + b, 0);
+  const review = db.all<{ n: number }>("SELECT count(*) AS n FROM transactions WHERE deleted = 0 AND status = 'needs_review'")[0]?.n ?? 0;
+  const today = istDay(new Date(now).toISOString());
+  const dues = upcomingDues(db, today, 14);
+  const total = db.all<{ n: number }>("SELECT count(*) AS n FROM transactions WHERE deleted = 0")[0]?.n ?? 0;
+  return {
+    month,
+    incomePaise,
+    spentPaise,
+    leftPaise: incomePaise - spentPaise,
+    groups,
+    needsReview: review,
+    dues: dues.slice(0, 5),
+    insights: insightsFor(db, now, review, dues),
+    empty: total === 0,
+  };
+}
+
+// ------------------------------------------------------------------ activity
+
+export type ActivityFilter = "all" | "spending" | "income" | "investments" | "own" | "review";
+
+export interface ActivityItem {
+  id: string;
+  payee: string;
+  categoryLabel: string;
+  day: string;
+  amountPaise: number;
+  direction: "debit" | "credit";
+  accountLast4: string | null;
+  flow: string | null;
+  needsReview: boolean;
+}
+
+const FILTER_SQL: Record<ActivityFilter, string> = {
+  all: "1 = 1",
+  spending: "t.direction = 'debit' AND (t.flow_type IN ('spending','emi','transfer_person') OR t.flow_type IS NULL)",
+  income: "t.flow_type = 'income'",
+  investments: "t.flow_type = 'investment'",
+  own: "t.flow_type = 'own_move'",
+  review: "t.status = 'needs_review'",
+};
+
+/** Newest first. The search matches the payee, the notes and the amount in rupees. */
+export function activityList(db: SqlDb, opts: { filter?: ActivityFilter; query?: string; month?: string; limit?: number } = {}): ActivityItem[] {
+  const where = [`t.deleted = 0`, `t.status != 'excluded'`, FILTER_SQL[opts.filter ?? "all"]];
+  const params: (string | number)[] = [];
+  if (opts.month) {
+    const { from, to } = monthRange(opts.month);
+    where.push("t.occurred_at >= ? AND t.occurred_at < ?");
+    params.push(from, to);
+  }
+  const q = (opts.query ?? "").trim();
+  if (q) {
+    const like = `%${q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
+    const rupees = Number(q.replace(/[,\s₹]/g, ""));
+    const amount = Number.isFinite(rupees) && rupees > 0 ? Math.round(rupees * 100) : -1;
+    where.push("(c.name LIKE ? ESCAPE '\\' OR c.alias LIKE ? ESCAPE '\\' OR t.notes LIKE ? ESCAPE '\\' OR t.amount_paise = ?)");
+    params.push(like, like, like, amount);
+  }
+  const rows = db.all<Row>(
+    `SELECT t.id, t.occurred_at, t.amount_paise, t.direction, t.flow_type, t.status, t.category_id,
+            c.name AS cname, c.alias AS calias, a.last4 AS last4, cat.name AS catname
+       FROM transactions t
+       LEFT JOIN counterparties c ON c.id = t.counterparty_id
+       LEFT JOIN accounts a ON a.id = t.account_id
+       LEFT JOIN categories cat ON cat.id = t.category_id
+      WHERE ${where.join(" AND ")} ORDER BY t.occurred_at DESC, t.id DESC LIMIT ?`,
+    [...params, opts.limit ?? 200],
+  );
+  return rows.map((r) => ({
+    id: str(r["id"]),
+    payee: str(r["calias"]) || str(r["cname"]) || "Unknown payee",
+    categoryLabel: r["status"] === "needs_review" ? "Needs a label" : str(r["catname"]) || "Not labelled yet",
+    day: istDay(str(r["occurred_at"])),
+    amountPaise: num(r["amount_paise"]),
+    direction: r["direction"] === "credit" ? "credit" : "debit",
+    accountLast4: typeof r["last4"] === "string" ? r["last4"] : null,
+    flow: typeof r["flow_type"] === "string" ? r["flow_type"] : null,
+    needsReview: r["status"] === "needs_review",
+  }));
+}
+
+// ------------------------------------------------------------------ recurring
+
+export interface CommitmentGroup {
+  id: "emis" | "subscriptions" | "bills" | "sips" | "income";
+  count: number;
+  /** Monthly equivalent of every series in the group. */
+  monthlyPaise: number;
+}
+
+export interface RecurringView {
+  groups: CommitmentGroup[];
+  /** EMIs + subscriptions + bills. SIPs are shown apart (docs/11 section 3). */
+  fixedCostsPaise: number;
+  upcoming: DueItem[];
+  radar: { id: string; text: string }[];
+  empty: boolean;
+}
+
+const PER_MONTH: Record<string, (p: number) => number> = {
+  weekly: (p) => Math.round((p * 52) / 12),
+  monthly: (p) => p,
+  quarterly: (p) => Math.round(p / 3),
+  yearly: (p) => Math.round(p / 12),
+};
+
+export function recurringView(db: SqlDb, now: number): RecurringView {
+  const today = istDay(new Date(now).toISOString());
+  const series = db.all<Row>(
+    `SELECT s.id, s.kind, s.interval, s.amount_typical_paise AS amount,
+            (SELECT t.flow_type FROM transactions t WHERE t.recurring_id = s.id AND t.deleted = 0 ORDER BY t.occurred_at DESC LIMIT 1) AS flow
+       FROM recurring_series s WHERE s.deleted = 0 AND s.active = 1`,
+  );
+  const acc: Record<CommitmentGroup["id"], CommitmentGroup> = {
+    emis: { id: "emis", count: 0, monthlyPaise: 0 },
+    subscriptions: { id: "subscriptions", count: 0, monthlyPaise: 0 },
+    bills: { id: "bills", count: 0, monthlyPaise: 0 },
+    sips: { id: "sips", count: 0, monthlyPaise: 0 },
+    income: { id: "income", count: 0, monthlyPaise: 0 },
+  };
+  for (const s of series) {
+    const kind = str(s["kind"]);
+    const id: CommitmentGroup["id"] =
+      kind === "income" ? "income" : s["flow"] === "investment" ? "sips" : kind === "emi" ? "emis" : kind === "subscription" ? "subscriptions" : "bills";
+    const toMonth = PER_MONTH[str(s["interval"])] ?? ((p: number) => p);
+    acc[id].count += 1;
+    acc[id].monthlyPaise += toMonth(num(s["amount"]));
+  }
+  const radar = openAlerts(db, now)
+    .filter((a) => ["price_change", "low_balance", "emi_mismatch", "unusual_spend"].includes(str(a["kind"])))
+    .map((a) => ({ id: str(a["id"]), text: alertText(db, a).body }));
+  return {
+    groups: Object.values(acc),
+    fixedCostsPaise: acc.emis.monthlyPaise + acc.subscriptions.monthlyPaise + acc.bills.monthlyPaise,
+    upcoming: upcomingDues(db, today, 62),
+    radar,
+    empty: series.length === 0,
+  };
+}
+
+// ------------------------------------------------------------------ wealth
+
+export interface HoldingItem {
+  id: string;
+  name: string;
+  kind: string;
+  source: string;
+  asOf: string;
+  valuePaise: number;
+}
+
+export interface WealthView extends NetWorth {
+  loansPaise: number;
+  netPaise: number;
+  items: HoldingItem[];
+  /** Latest balance of each bank or wallet account. */
+  accounts: { id: string; name: string; last4: string | null; balancePaise: number }[];
+  empty: boolean;
+}
+
+const SOURCE_LABEL: Record<string, string> = { cas: "CAS statement", excel: "Excel tracker", manual: "Added by you" };
+
+export function wealthView(db: SqlDb): WealthView {
+  const nw = netWorth(db);
+  const holdings = db.all<Row>(
+    `SELECT h.id, h.value_paise, h.as_of, h.source, i.name, i.kind FROM holdings h
+       JOIN instruments i ON i.id = h.instrument_id WHERE h.deleted = 0 AND h.value_paise IS NOT NULL ORDER BY h.value_paise DESC`,
+  );
+  const others = db.all<Row>("SELECT id, kind, name, value_paise, maturity_on FROM other_assets WHERE deleted = 0 AND value_paise IS NOT NULL ORDER BY value_paise DESC");
+  const items: HoldingItem[] = [
+    ...holdings.map((r) => ({ id: str(r["id"]), name: str(r["name"]), kind: str(r["kind"]), source: SOURCE_LABEL[str(r["source"])] ?? "Imported", asOf: str(r["as_of"]), valuePaise: num(r["value_paise"]) })),
+    ...others.map((r) => ({ id: str(r["id"]), name: str(r["name"]), kind: str(r["kind"]), source: "Excel tracker", asOf: "", valuePaise: num(r["value_paise"]) })),
+  ].sort((a, b) => b.valuePaise - a.valuePaise);
+  const loansPaise = db.all<{ n: number | null }>("SELECT sum(principal_paise) AS n FROM loans WHERE deleted = 0")[0]?.n ?? 0;
+  const accounts = db
+    .all<Row>("SELECT id, display_name, institution, last4 FROM accounts WHERE deleted = 0 AND kind IN ('bank','wallet') ORDER BY institution, id")
+    .flatMap((a) => {
+      const bal = lastBalance(db, str(a["id"]));
+      return bal === null ? [] : [{ id: str(a["id"]), name: str(a["display_name"]) || str(a["institution"]), last4: typeof a["last4"] === "string" ? a["last4"] : null, balancePaise: bal }];
+    });
+  return { ...nw, loansPaise, netPaise: nw.totalPaise - loansPaise, items, accounts, empty: items.length === 0 && accounts.length === 0 };
+}
+
+// ------------------------------------------------------------------ alerts
+
+/** The same words as the notification, with the rupee sign the screens use. */
+function alertText(db: SqlDb, a: Row): { title: string; body: string } {
+  const t = textFor(db, str(a["kind"]), JSON.parse(str(a["payload"]) || "{}") as Record<string, unknown>);
+  return { title: t.title, body: t.body.replace(/\bRs /g, "₹") };
+}
+
+export interface AlertItem {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  dueAt: string | null;
+}
+
+export function alertList(db: SqlDb, now: number): AlertItem[] {
+  return openAlerts(db, now).map((a) => ({
+    id: str(a["id"]),
+    kind: str(a["kind"]),
+    ...alertText(db, a),
+    dueAt: typeof a["due_at"] === "string" ? a["due_at"] : null,
+  }));
+}
+export { seedDemo } from "./demo";

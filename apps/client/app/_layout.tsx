@@ -6,27 +6,41 @@ import InstrumentSans_500Medium from "@expo-google-fonts/instrument-sans/500Medi
 import InstrumentSans_600SemiBold from "@expo-google-fonts/instrument-sans/600SemiBold/InstrumentSans_600SemiBold.ttf";
 import FragmentMono_400Regular from "@expo-google-fonts/fragment-mono/400Regular/FragmentMono_400Regular.ttf";
 import { useFonts } from "expo-font";
-import { Redirect, Slot, useSegments } from "expo-router";
+import { Slot, useRootNavigationState, useRouter, useSegments } from "expo-router";
+import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ThemeProvider } from "../design/theme";
 import { AuthProvider, useAuth } from "../lib/auth-context";
+import { DeviceProvider } from "../lib/device";
 
 const GALLERY = process.env["EXPO_PUBLIC_GALLERY"] === "1"; // demo components, off in real builds
 
-/** Sends each person to the right place for their state: signed out, locked, forced password change, or in. */
+/** Where a person belongs for their state, or null when the current screen is right. */
+function placeFor(status: string, mustChange: boolean, first: string | undefined, second: string | undefined): string | null {
+  const inAuth = first === "(auth)";
+  if (GALLERY && first === "gallery") return null;
+  if (status === "signed-out") return inAuth && second !== "unlock" ? null : "/sign-in";
+  if (status === "locked") return inAuth && (second === "unlock" || second === "reset-password") ? null : "/unlock";
+  if (mustChange) return first === "change-password" ? null : "/change-password";
+  return inAuth ? "/(tabs)" : null;
+}
+
+/**
+ * Sends each person to the right place for their state: signed out, locked, forced password
+ * change, or in. The navigator stays mounted while it redirects: swapping it for a Redirect
+ * element made it restart from its last screen.
+ */
 function Gate() {
   const { status, session } = useAuth();
   const [first, second] = useSegments() as string[];
-  const inAuth = first === "(auth)";
+  const router = useRouter();
+  const ready = !!useRootNavigationState()?.key;
+  const target = status === "loading" ? null : placeFor(status, !!session?.mustChangePassword, first, second);
+  useEffect(() => {
+    if (ready && target) router.replace(target as never);
+  }, [ready, target, router]);
   if (status === "loading") return null;
-  if (GALLERY && first === "gallery") return <Slot />;
-  if (status === "signed-out") {
-    const open = inAuth && second !== "unlock";
-    return open ? <Slot /> : <Redirect href="/sign-in" />;
-  }
-  if (status === "locked") return inAuth && (second === "unlock" || second === "reset-password") ? <Slot /> : <Redirect href="/unlock" />;
-  if (session?.mustChangePassword) return first === "change-password" ? <Slot /> : <Redirect href="/change-password" />;
-  return inAuth ? <Redirect href="/" /> : <Slot />;
+  return <Slot />;
 }
 
 export default function RootLayout() {
@@ -37,7 +51,10 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider>
         <AuthProvider>
-          <Gate />
+          {/* Always mounted, so the navigator never remounts; it holds a database only while a session is open. */}
+          <DeviceProvider>
+            <Gate />
+          </DeviceProvider>
         </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>
