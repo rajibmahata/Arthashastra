@@ -6,30 +6,29 @@ from alembic.migration import MigrationContext
 from sqlalchemy import create_engine
 
 from arthashastra.config import Settings
-from arthashastra.db.migrate import (
-    alembic_config,
-    ensure_procrastinate_schema,
-    upgrade_alembic,
-)
+from arthashastra.db.migrate import alembic_config, upgrade_alembic
 from arthashastra.db.models import Base
 
 pytestmark = pytest.mark.integration
 
-
-def _query(conninfo: str, sql: str) -> object:
-    with psycopg.connect(conninfo) as c:
-        return c.execute(sql).fetchone()[0]  # type: ignore[index]
-
-
-M1_TABLES = (
+KEPT = (
     "users",
     "webauthn_credentials",
     "sessions",
     "recovery_codes",
     "devices",
     "audit_log",
+    "llm_usage",
 )
-M2_TABLES = (
+NEW = (
+    "wrapped_keys",
+    "sync_records",
+    "sync_pushes",
+    "sync_snapshots",
+    "recovery_requests",
+    "email_codes",
+)
+GONE = (
     "accounts",
     "payment_ids",
     "raw_events",
@@ -49,12 +48,17 @@ M2_TABLES = (
     "alerts",
     "push_subscriptions",
     "chat_messages",
-    "llm_usage",
+    "ml_models",
     "settings",
 )
 
 
-def _count(conninfo: str, names: tuple[str, ...]) -> object:
+def _query(conninfo: str, sql: str) -> object:
+    with psycopg.connect(conninfo) as c:
+        return c.execute(sql).fetchone()[0]  # type: ignore[index]
+
+
+def _count(conninfo: str, names: tuple[str, ...]) -> int:
     with psycopg.connect(conninfo) as c:
         row = c.execute(
             "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' "
@@ -62,46 +66,34 @@ def _count(conninfo: str, names: tuple[str, ...]) -> object:
             (list(names),),
         ).fetchone()
     assert row is not None
-    return row[0]
+    return int(row[0])
 
 
-_LOCKOUT_COL = (
-    "SELECT count(*) FROM information_schema.columns "
-    "WHERE table_name = 'users' AND column_name = 'lockout_count'"
-)
-_TRIGGERS = "SELECT count(*) FROM pg_trigger WHERE tgname LIKE 'audit_log_no_%'"
-_OWNER_FN = "SELECT to_regproc('require_same_owner') IS NULL"
-
-
-def test_alembic_roundtrip(pg_url: str) -> None:
+def test_head_is_local_first(pg_url: str) -> None:
     s = Settings(database_url=pg_url)
-    ext = "SELECT count(*) FROM pg_extension WHERE extname='pgcrypto'"
     upgrade_alembic(s)
-    assert _query(s.conninfo, ext) == 1
-    assert _count(s.conninfo, M1_TABLES) == len(M1_TABLES)
-    assert _count(s.conninfo, M2_TABLES) == len(M2_TABLES)
-    assert _query(s.conninfo, _TRIGGERS) == 2
-    assert _query(s.conninfo, _LOCKOUT_COL) == 1
-    command.downgrade(alembic_config(s), "0004")
-    assert _count(s.conninfo, M2_TABLES) == len(M2_TABLES)
-    command.downgrade(alembic_config(s), "0003")
-    assert _count(s.conninfo, M2_TABLES) == 0
-    assert _count(s.conninfo, M1_TABLES) == len(M1_TABLES)
-    assert _query(s.conninfo, _OWNER_FN) is True
-    command.downgrade(alembic_config(s), "0002")
-    assert _query(s.conninfo, _LOCKOUT_COL) == 0
-    assert _count(s.conninfo, M1_TABLES) == len(M1_TABLES)
-    command.downgrade(alembic_config(s), "0001")
-    assert _count(s.conninfo, M1_TABLES) == 0
-    assert _query(s.conninfo, "SELECT to_regproc('audit_log_append_only') IS NULL") is True
-    assert _query(s.conninfo, ext) == 1
-    command.downgrade(alembic_config(s), "base")
-    assert _query(s.conninfo, ext) == 0
-    upgrade_alembic(s)  # and up again, idempotent
-    assert _query(s.conninfo, ext) == 1
-    assert _count(s.conninfo, M1_TABLES + M2_TABLES) == len(M1_TABLES + M2_TABLES)
-    assert _query(s.conninfo, "SELECT version_num FROM alembic_version") == "0009"
-    assert _query(s.conninfo, _LOCKOUT_COL) == 1
+    upgrade_alembic(s)  # running it again is a no-op
+    assert _query(s.conninfo, "SELECT version_num FROM alembic_version") == "0010"
+    assert _count(s.conninfo, KEPT + NEW) == len(KEPT + NEW)
+    assert _count(s.conninfo, GONE) == 0
+    assert (
+        _query(s.conninfo, "SELECT count(*) FROM pg_trigger WHERE tgname LIKE 'audit_log_no_%'")
+        == 2
+    )
+
+
+def test_upgrade_from_0009_with_old_rows(pg_url: str) -> None:
+    """A database of the old design is converted: financial tables are dropped, accounts stay."""
+    s = Settings(database_url=pg_url)
+    cfg = alembic_config(s)
+    with psycopg.connect(s.conninfo, autocommit=True) as c:
+        c.execute("DROP SCHEMA public CASCADE")
+        c.execute("CREATE SCHEMA public")
+    command.upgrade(cfg, "0009")
+    assert _count(s.conninfo, GONE) == len(GONE)
+    command.upgrade(cfg, "head")
+    assert _count(s.conninfo, GONE) == 0
+    assert _count(s.conninfo, NEW) == len(NEW)
 
 
 _SCHEMA_SQL = {
@@ -115,54 +107,12 @@ _SCHEMA_SQL = {
 
 
 def _schema(conninfo: str) -> dict[str, set[tuple[object, ...]]]:
-    skip = ("procrastinate", "alembic_version")
+    skip = ("alembic_version",)
     with psycopg.connect(conninfo) as c:
         return {
             name: {r for r in c.execute(sql).fetchall() if not str(r[0]).startswith(skip)}
             for name, sql in _SCHEMA_SQL.items()
         }
-
-
-_TRIGGER_SQL = (
-    "SELECT tgrelid::regclass::text, tgname, pg_get_triggerdef(oid) FROM pg_trigger "
-    "WHERE NOT tgisinternal AND tgrelid::regclass::text NOT LIKE 'procrastinate%'"
-)
-
-
-def _full_schema(conninfo: str) -> dict[str, set[tuple[object, ...]]]:
-    with psycopg.connect(conninfo) as c:
-        triggers = set(c.execute(_TRIGGER_SQL).fetchall())
-    return _schema(conninfo) | {"triggers": triggers}
-
-
-def test_downgrade_of_0005_restores_0004(pg_url: str) -> None:
-    s = Settings(database_url=pg_url)
-    cfg = alembic_config(s)
-    command.downgrade(cfg, "base")
-    command.upgrade(cfg, "0004")
-    before = _full_schema(s.conninfo)
-    command.upgrade(cfg, "0005")
-    assert _full_schema(s.conninfo) != before
-    command.downgrade(cfg, "0004")
-    assert _full_schema(s.conninfo) == before
-    upgrade_alembic(s)
-
-
-_AUDIT_FN = "SELECT pg_get_functiondef(oid) FROM pg_proc WHERE proname = 'audit_log_append_only'"
-
-
-def test_downgrade_of_0006_restores_0005(pg_url: str) -> None:
-    s = Settings(database_url=pg_url)
-    cfg = alembic_config(s)
-    command.downgrade(cfg, "base")
-    command.upgrade(cfg, "0005")
-    before = _full_schema(s.conninfo), _query(s.conninfo, _AUDIT_FN)
-    command.upgrade(cfg, "0006")
-    after = _full_schema(s.conninfo), _query(s.conninfo, _AUDIT_FN)
-    assert after[0]["indexes"] != before[0]["indexes"] and after[1] != before[1]
-    command.downgrade(cfg, "0005")
-    assert (_full_schema(s.conninfo), _query(s.conninfo, _AUDIT_FN)) == before
-    upgrade_alembic(s)
 
 
 def test_models_match_the_migrated_schema(pg_url: str) -> None:
@@ -174,9 +124,6 @@ def test_models_match_the_migrated_schema(pg_url: str) -> None:
             conn,
             opts={
                 "compare_type": True,
-                "include_name": lambda name, kind, _: (
-                    not (kind == "table" and str(name).startswith("procrastinate"))
-                ),
             },
         )
         assert compare_metadata(context, Base.metadata) == []
@@ -202,10 +149,3 @@ def test_models_match_the_migrated_schema(pg_url: str) -> None:
             conn.exec_driver_sql("DROP DATABASE models_scratch WITH (FORCE)")
         admin.dispose()
         engine.dispose()
-
-
-async def test_procrastinate_schema(pg_url: str) -> None:
-    s = Settings(database_url=pg_url)
-    await ensure_procrastinate_schema(s)  # applies once, or no-op on a reused database
-    assert _query(s.conninfo, "SELECT to_regclass('procrastinate_jobs') IS NOT NULL") is True
-    assert await ensure_procrastinate_schema(s) is False  # a further run is always a no-op

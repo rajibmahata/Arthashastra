@@ -16,4 +16,3 @@ async def test_health_ok(pg_url: str) -> None:
     assert r.status_code == 200
     body = r.json()
     assert body["status"] == "ok" and body["db"] == "up"
-    assert body["queue"] == {"depth": 0, "oldest_pending_age_s": 0, "stale": False, "failed": 0}

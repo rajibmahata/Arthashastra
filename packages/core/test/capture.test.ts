@@ -1,0 +1,238 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { captureSms, purgeFailedSms, recordParsed, retryFailedSms, type CaptureEnv } from "../src/agents/index";
+import type { ParsedTxn, ProcessApi, SmsIn, SmsResult } from "../src/agents/process-api";
+import { FakeServer, USER, device, newKey } from "./helpers";
+
+const START = Date.parse("2026-12-01T10:00:00+05:30");
+const iso = (seconds: number): string => new Date(START + seconds * 1000).toISOString();
+
+function parsed(over: Partial<ParsedTxn> = {}): ParsedTxn {
+  return {
+    amount_paise: 25000,
+    direction: "debit",
+    mode: "upi",
+    account_last4: "1234",
+    account_kind: "bank",
+    counterparty_raw: "SWIGGY",
+    ref_no: "633512345678",
+    balance_after_paise: null,
+    occurred_at: iso(0),
+    codes: ["UPI"],
+    ...over,
+  };
+}
+
+/** A stand-in for the server: the test decides what each message body parses to. */
+class FakeProcess implements ProcessApi {
+  calls: SmsIn[][] = [];
+  answers = new Map<string, Omit<SmsResult, "index">>();
+  async sms(messages: SmsIn[]): Promise<SmsResult[]> {
+    this.calls.push(messages);
+    return messages.map((m, index) => ({
+      index,
+      ...(this.answers.get(m.body) ?? { status: "failed" as const, reason: "no_direction", transaction: null }),
+    }));
+  }
+  parse(body: string, txn: ParsedTxn): void {
+    this.answers.set(body, { status: "parsed", reason: null, transaction: txn });
+  }
+  get sent(): SmsIn[] {
+    return this.calls.flat();
+  }
+}
+
+let env: CaptureEnv;
+let api: FakeProcess;
+let server: FakeServer;
+let dk: Uint8Array;
+
+const msg = (body: string, seconds = 0, sender = "VM-HDFCBK") => ({ sender, body, receivedAt: iso(seconds) });
+const txns = (): Record<string, unknown>[] => env.db.all("SELECT * FROM transactions WHERE deleted = 0 ORDER BY occurred_at");
+const sourceCount = (id: unknown): number =>
+  env.db.all("SELECT 1 FROM transaction_sources WHERE deleted = 0 AND transaction_id = ?", [id as string]).length;
+
+beforeEach(async () => {
+  server = new FakeServer();
+  dk = await newKey();
+  const d = await device(server, dk, "dev-a", () => START);
+  api = new FakeProcess();
+  env = { db: d.db, engine: d.engine, api };
+  await d.engine.upsert("accounts", { kind: "bank", institution: "HDFC Bank", last4: "1234" });
+});
+
+describe("phone filter (AC2.1)", () => {
+  it("sends 150 bank messages and none of the 30 OTP or 20 personal ones", async () => {
+    const batch = [
+      ...Array.from({ length: 150 }, (_, i) => msg(`Rs ${i + 1}.00 debited from A/c XX1234 on 01-12-26`, i)),
+      ...Array.from({ length: 30 }, (_, i) => msg(`Your OTP is 48${String(i).padStart(4, "0")}. Do not share it`, i)),
+      ...Array.from({ length: 20 }, (_, i) => msg(`Dinner at 8? ${i}`, i, "+919812345678")),
+    ];
+    const report = await captureSms(env, batch);
+    expect(report.dropped).toBe(50);
+    expect(api.sent).toHaveLength(150);
+    expect(api.calls.map((c) => c.length)).toEqual([150]);
+    expect(api.sent.every((m) => m.body.includes("debited"))).toBe(true);
+  });
+
+  it("sends at most 500 messages per call", async () => {
+    const batch = Array.from({ length: 1100 }, (_, i) => msg(`Rs ${i}.00 debited from A/c XX1234`, i));
+    await captureSms(env, batch);
+    expect(api.calls.map((c) => c.length)).toEqual([500, 500, 100]);
+  });
+});
+
+describe("capture is idempotent (AC2.2)", () => {
+  it("the same messages twice add nothing and are not sent again", async () => {
+    api.parse("A debited", parsed());
+    const first = await captureSms(env, [msg("A debited")]);
+    const again = await captureSms(env, [msg("A debited"), msg("A debited")]);
+    expect(first.created).toBe(1);
+    expect(again).toMatchObject({ known: 2, created: 0 });
+    expect(api.calls).toHaveLength(1);
+    expect(txns()).toHaveLength(1);
+  });
+
+  it("a repeated message in one batch is processed once", async () => {
+    api.parse("A debited", parsed());
+    const r = await captureSms(env, [msg("A debited"), msg("A debited")]);
+    expect(r).toMatchObject({ known: 1, created: 1 });
+  });
+});
+
+describe("parse_failed path (AC5.3)", () => {
+  it("keeps the failed message on this device, then parses it after an update", async () => {
+    const body = "Odd new wording: Rs 90.00 gone from XX1234";
+    const first = await captureSms(env, [msg(body)]);
+    expect(first.failed).toBe(1);
+    expect(txns()).toHaveLength(0);
+    expect(env.db.all("SELECT body, status FROM sms_log")).toEqual([{ body, status: "failed" }]);
+    // still failing: the attempt count grows, nothing else changes
+    await retryFailedSms(env);
+    expect(env.db.all("SELECT attempts FROM sms_log")).toEqual([{ attempts: 2 }]);
+    // the template update arrives
+    api.parse(body, parsed({ amount_paise: 9000, ref_no: null }));
+    const retried = await retryFailedSms(env);
+    expect(retried.created).toBe(1);
+    expect(env.db.all("SELECT * FROM sms_log")).toHaveLength(0);
+    expect(txns()).toHaveLength(1);
+  });
+
+  it("purges failed text after the retention period", async () => {
+    await captureSms(env, [msg("Odd wording one"), msg("Odd wording two", 5)]);
+    expect(purgeFailedSms(env.db, START + 10 * 86_400_000)).toBe(0);
+    expect(purgeFailedSms(env.db, START + 100 * 86_400_000)).toBe(2);
+    expect(env.db.all("SELECT * FROM sms_log")).toHaveLength(0);
+  });
+
+  it("an ignored message leaves no text behind", async () => {
+    api.answers.set("Avl bal Rs 10", { status: "ignored", reason: "balance_only", transaction: null });
+    await captureSms(env, [msg("Avl bal Rs 10")]);
+    expect(env.db.all("SELECT body, sender, status FROM sms_log")).toEqual([{ body: null, sender: null, status: "ignored" }]);
+    expect((await captureSms(env, [msg("Avl bal Rs 10")])).known).toBe(1);
+  });
+});
+
+describe("dedup", () => {
+  it("AC6.1: UPI SMS, bank debit SMS and statement line are one transaction with three sources", async () => {
+    api.parse("upi", parsed());
+    api.parse("bank", parsed({ ref_no: null, balance_after_paise: 90000, occurred_at: iso(60), mode: "other", codes: [] }));
+    await captureSms(env, [msg("upi"), msg("bank", 60)]);
+    const line = parsed({ occurred_at: iso(90), balance_after_paise: 90000 });
+    await recordParsed(env, line, { source: "statement", sourceHash: "stmt-line-1", header: null });
+    const all = txns();
+    expect(all).toHaveLength(1);
+    expect(sourceCount(all[0]!["id"])).toBe(3);
+    expect(all[0]).toMatchObject({ ref_no: "633512345678", balance_after_paise: 90000, mode: "upi" });
+  });
+
+  it.each([true, false])("merges a reference-less report in either order (ref first: %s)", async (refFirst) => {
+    api.parse("with ref", parsed());
+    api.parse("no ref", parsed({ ref_no: null, occurred_at: iso(90) }));
+    const order = refFirst ? [msg("with ref"), msg("no ref", 90)] : [msg("no ref", 90), msg("with ref")];
+    await captureSms(env, order);
+    const all = txns();
+    expect(all).toHaveLength(1);
+    expect(all[0]!["ref_no"]).toBe("633512345678");
+    expect(sourceCount(all[0]!["id"])).toBe(2);
+  });
+
+  it("AC6.2: same amount ten minutes apart with different references stay two", async () => {
+    api.parse("one", parsed({ ref_no: "633500000001" }));
+    api.parse("two", parsed({ ref_no: "633500000002", occurred_at: iso(600) }));
+    await captureSms(env, [msg("one"), msg("two", 600)]);
+    expect(txns()).toHaveLength(2);
+  });
+
+  it("does not merge across payees, balances, or beyond three minutes", async () => {
+    api.parse("a", parsed({ balance_after_paise: 35000 }));
+    api.parse("b", parsed({ ref_no: null, occurred_at: iso(30), balance_after_paise: 10000 })); // other balance
+    api.parse("c", parsed({ ref_no: null, occurred_at: iso(600) })); // too far
+    api.parse("d", parsed({ ref_no: null, occurred_at: iso(30), counterparty_raw: "ZOMATO" })); // other payee
+    await captureSms(env, [msg("a"), msg("b", 30), msg("c", 600), msg("d", 30)]);
+    expect(txns()).toHaveLength(4);
+  });
+
+  it("two card swipes without references stay two", async () => {
+    await env.engine.upsert("accounts", { kind: "card", institution: "HDFC Bank", last4: "5678" });
+    const swipe = (shop: string, s: number): ParsedTxn =>
+      parsed({ ref_no: null, account_kind: "card", account_last4: "5678", counterparty_raw: shop, occurred_at: iso(s), mode: "card", amount_paise: 10000 });
+    api.parse("s1", swipe("CAFE COFFEE DAY", 0));
+    api.parse("s2", swipe("CAFE COFFEE DAY", 60));
+    await captureSms(env, [msg("s1"), msg("s2", 60)]);
+    expect(txns()).toHaveLength(2);
+  });
+
+  it("never merges when the account is unknown", async () => {
+    api.parse("x", parsed({ account_last4: "9999" }));
+    api.parse("y", parsed({ account_last4: "9999", ref_no: null, occurred_at: iso(30) }));
+    await captureSms(env, [msg("x"), msg("y", 30)]);
+    expect(txns()).toHaveLength(2);
+  });
+
+  it("does not delete a transaction the user already labelled", async () => {
+    api.parse("with ref", parsed());
+    await captureSms(env, [msg("with ref")]);
+    await env.engine.upsert("transactions", { id: txns()[0]!["id"] as string, status: "confirmed", category_id: "cat-food", label_source: "user" });
+    api.parse("no ref", parsed({ ref_no: null, occurred_at: iso(60) }));
+    await captureSms(env, [msg("no ref", 60)]);
+    // the unlabelled newcomer is the one that goes
+    const all = txns();
+    expect(all).toHaveLength(1);
+    expect(all[0]).toMatchObject({ category_id: "cat-food", status: "confirmed" });
+  });
+});
+
+describe("accounts and payees", () => {
+  it("links the registered account by last 4 and institution; unknown last 4 gives no account", async () => {
+    api.parse("known", parsed());
+    api.parse("other", parsed({ account_last4: "7777", ref_no: "999999999999" }));
+    await captureSms(env, [msg("known"), msg("other", 5)]);
+    const [known, other] = txns();
+    expect(known!["account_id"]).not.toBeNull();
+    expect(other!["account_id"]).toBeNull();
+  });
+
+  it("one counterparty row per payee, whatever the spacing and case", async () => {
+    api.parse("p", parsed({ counterparty_raw: "Swiggy  Ltd", ref_no: "111111111111" }));
+    api.parse("q", parsed({ counterparty_raw: "SWIGGY LTD", ref_no: "222222222222", occurred_at: iso(900) }));
+    await captureSms(env, [msg("p"), msg("q", 900)]);
+    expect(env.db.all("SELECT 1 FROM counterparties WHERE deleted = 0")).toHaveLength(1);
+  });
+});
+
+describe("sync and privacy", () => {
+  it("the server never sees SMS text; failed messages are not synced", async () => {
+    const body = "Odd wording: Rs 90.00 gone from XX1234 to PRIVATE SHOPNAME";
+    api.parse("good one", parsed({ counterparty_raw: "PRIVATE SHOPNAME" }));
+    await captureSms(env, [msg("good one"), msg(body, 5)]);
+    await env.engine.sync();
+    const text = (await server.stored()).map((b) => Buffer.from(b).toString("latin1")).join("");
+    expect(text).not.toContain("PRIVATE SHOPNAME");
+    expect(text).not.toContain("gone from");
+    const other = await device(server, dk, "dev-b", () => START);
+    await other.engine.sync();
+    expect(other.db.all("SELECT * FROM transactions WHERE deleted = 0")).toHaveLength(1);
+    expect(other.db.all("SELECT * FROM sms_log")).toHaveLength(0);
+    expect(USER).toBeTruthy();
+  });
+});

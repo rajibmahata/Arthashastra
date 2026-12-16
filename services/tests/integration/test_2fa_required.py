@@ -27,10 +27,15 @@ PUBLIC = {
     ("POST", "/auth/webauthn/authenticate/verify"),
     ("POST", "/auth/refresh"),
     ("POST", "/auth/logout"),
-    ("POST", "/auth/password/reset"),
+    ("POST", "/auth/prelogin"),
+    ("POST", "/auth/signup"),
+    ("POST", "/recovery/request"),
+    ("POST", "/recovery/verify"),
+    ("GET", "/recovery/status"),
+    ("POST", "/recovery/reset"),
 }
 # Ingest routes take a device token and nothing else (plan M3).
-DEVICE_ROUTES = {("POST", PREFIX + "/ingest/sms")}
+DEVICE_ROUTES: set[tuple[str, str]] = set()
 # Framework routes (not APIRoute). Disabled when ENVIRONMENT=prod.
 DOC_ROUTES = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
 
@@ -62,11 +67,7 @@ async def _assert_rejected(
             "session_id",
             "device_id",
             "credential_id",
-            "account_id",
-            "payment_id",
-            "upload_id",
-            "transaction_id",
-            "rule_id",
+            "request_id",
         ):
             url = url.replace(raw, str(uuid.uuid4()))
         r = await client.request(method, url, headers=headers, json={})
@@ -84,23 +85,14 @@ async def test_2fa_required(
     for expected in ("/api/v1/me", "/api/v1/sessions", "/api/v1/devices"):
         assert any(p == expected for _, p in routes), expected
     for method, path in (
-        ("GET", "/accounts"),
-        ("POST", "/accounts"),
-        ("PATCH", "/accounts/account_id"),
-        ("GET", "/payment-ids"),
-        ("POST", "/payment-ids"),
-        ("PATCH", "/payment-ids/payment_id"),
-        ("POST", "/uploads/statement"),
-        ("GET", "/uploads/upload_id"),
-        ("GET", "/validation/status"),
-        ("GET", "/transactions"),
-        ("POST", "/transactions"),
-        ("PATCH", "/transactions/transaction_id"),
-        ("GET", "/review-queue"),
-        ("GET", "/rules"),
-        ("POST", "/rules"),
-        ("POST", "/rules/preview"),
-        ("POST", "/rules/rule_id/preview"),
+        ("POST", "/keys/password"),
+        ("PUT", "/keys/kind"),
+        ("DELETE", "/me"),
+        ("GET", "/admin/recovery"),
+        ("POST", "/admin/recovery/request_id/approve"),
+        ("GET", "/admin/recovery/request_id/blob"),
+        ("POST", "/admin/recovery/request_id/complete"),
+        ("GET", "/admin/users"),
     ):
         assert (method, PREFIX + path) in routes, (method, path)
 
@@ -109,7 +101,7 @@ async def test_2fa_required(
 
     # 2. pending token (password step only)
     r = await client.post(
-        "/api/v1/auth/login", json={"email": user.email, "password": user.password}
+        "/api/v1/auth/login", json={"email": user.email, "auth_key": user.password}
     )
     pending = r.json()["pending_token"]
     await _assert_rejected(client, every, bearer(pending))
@@ -146,7 +138,7 @@ async def test_pending_token_only_works_on_second_step(
     client: httpx.AsyncClient, user: AppUser, clock: Clock
 ) -> None:
     r = await client.post(
-        "/api/v1/auth/login", json={"email": user.email, "password": user.password}
+        "/api/v1/auth/login", json={"email": user.email, "auth_key": user.password}
     )
     pending = r.json()["pending_token"]
     # not usable as a refresh token or passkey challenge

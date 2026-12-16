@@ -1,0 +1,410 @@
+{
+ "senders": [
+  {
+   "sender": "VM-HDFCBK",
+   "header": "VM-HDFCBK"
+  },
+  {
+   "sender": "AD-HDFCBK-S",
+   "header": "AD-HDFCBK-S"
+  },
+  {
+   "sender": "hdfcbk",
+   "header": "HDFCBK"
+  },
+  {
+   "sender": "JD-SBIINB",
+   "header": "JD-SBIINB"
+  },
+  {
+   "sender": "VK-ICICIB-T",
+   "header": "VK-ICICIB-T"
+  },
+  {
+   "sender": "AX-AXISBK",
+   "header": "AX-AXISBK"
+  },
+  {
+   "sender": "BP-KOTAKB-G",
+   "header": "BP-KOTAKB-G"
+  },
+  {
+   "sender": "HDFCBK",
+   "header": "HDFCBK"
+  },
+  {
+   "sender": "jd-hdfcbk-t",
+   "header": "JD-HDFCBK-T"
+  },
+  {
+   "sender": "+919876543210",
+   "header": null
+  },
+  {
+   "sender": "9876543210",
+   "header": null
+  },
+  {
+   "sender": "56161",
+   "header": null
+  },
+  {
+   "sender": "VM-AMAZON",
+   "header": null
+  },
+  {
+   "sender": "Mom",
+   "header": null
+  },
+  {
+   "sender": "HDFCBK-9876543210",
+   "header": null
+  },
+  {
+   "sender": "VM-HDFCBK 9876543210",
+   "header": null
+  },
+  {
+   "sender": "XHDFCBK",
+   "header": null
+  },
+  {
+   "sender": "HDFCBKX",
+   "header": null
+  },
+  {
+   "sender": "VM-HDFCBK-X",
+   "header": null
+  },
+  {
+   "sender": "VM-HDFCBK-P",
+   "header": null
+  },
+  {
+   "sender": "hdfcbk-p",
+   "header": null
+  },
+  {
+   "sender": "",
+   "header": null
+  },
+  {
+   "sender": "VM-HDFCBK\n",
+   "header": null
+  },
+  {
+   "sender": "AD-SBIUPI-S",
+   "header": "AD-SBIUPI-S"
+  },
+  {
+   "sender": "AX-ICICIB",
+   "header": "AX-ICICIB"
+  },
+  {
+   "sender": "VM-AXISBK",
+   "header": "VM-AXISBK"
+  },
+  {
+   "sender": "JD-SBIINB-T",
+   "header": "JD-SBIINB-T"
+  },
+  {
+   "sender": "VM-ICICIB",
+   "header": "VM-ICICIB"
+  },
+  {
+   "sender": "VM-KOTAKB",
+   "header": "VM-KOTAKB"
+  },
+  {
+   "sender": "VM-SBIINB",
+   "header": "VM-SBIINB"
+  }
+ ],
+ "bodies": [
+  {
+   "body": "Rs.500.00 debited from A/c XX1234 on 11-12-26 to VPA shop@ybl (UPI Ref 412345678901). Never share your OTP, PIN or password with anyone.",
+   "otp": false
+  },
+  {
+   "body": "INR 2,000.00 spent on card XX4321 at BIGBASKET. Do not share OTP/CVV with anyone. Not you? Call 18002586161.",
+   "otp": false
+  },
+  {
+   "body": "Your A/c XX9876 is credited with Rs 85000 on 01/12/2026. Bank never asks for OTP.",
+   "otp": false
+  },
+  {
+   "body": "Rs 100 withdrawn at ATM. Avl bal Rs 2026.00. Please do not disclose OTP to anyone.",
+   "otp": false
+  },
+  {
+   "body": "Dear customer, OTP/PIN: never share with anyone. Txn on 11-12-2026 was successful.",
+   "otp": false
+  },
+  {
+   "body": "UPI txn of Rs 40 successful. Share OTP with no one.",
+   "otp": false
+  },
+  {
+   "body": "A/c XX1234 debited by Rs 1234 ref 998877665544",
+   "otp": false
+  },
+  {
+   "body": "Rs 90 debited. Never share your OTP or PIN with anyone, call 18001234 if not you",
+   "otp": false
+  },
+  {
+   "body": "INR 1500 debited from A/c XX1234. Keep your OTP and PIN secret.",
+   "otp": false
+  },
+  {
+   "body": "Rs 2500 spent on card ending 4321. Keep OTP confidential",
+   "otp": false
+  },
+  {
+   "body": "Rs 2500 debited via OTP verified txn on card 4321 at AMAZON on 11 Dec 2026",
+   "otp": false
+  },
+  {
+   "body": "Spent Rs 2,000 on card 4321 at AMAZON. Bank will never call you for OTP. Bal Rs 5000",
+   "otp": false
+  },
+  {
+   "body": "Txn Rs 999 at NETFLIX on Card 4321 (OTP not required, e-mandate). Avl Lmt Rs 45000",
+   "otp": false
+  },
+  {
+   "body": "INR 500 spent on ICICI Card XX1234 on 11-Dec-26 at SWIGGY. OTP/PIN never to be shared. Call 1800 1080",
+   "otp": false
+  },
+  {
+   "body": "Txn of Rs 50 on A/c no. 1234 done. OTP not needed. Ref No 12345678",
+   "otp": false
+  },
+  {
+   "body": "Standing instruction set. OTP not needed. Card ending 4321, limit: 45000",
+   "otp": false
+  },
+  {
+   "body": "Mandate active from 2026. No OTP needed. Helpline: 18001234",
+   "otp": false
+  },
+  {
+   "body": "Your PIN was changed on 11 Dec 2026. If not you, call 1800 1080",
+   "otp": false
+  },
+  {
+   "body": "OTP verification is now needed above Rs 5000. SMS BLOCK 4321 to 5676712",
+   "otp": false
+  },
+  {
+   "body": "Never share OTP/PIN with anyone, Txn ID: 12345678",
+   "otp": false
+  },
+  {
+   "body": "Rs 499 charged on card XX1234 at NETFLIX at 1845 hrs. OTP not needed for e-mandate.",
+   "otp": false
+  },
+  {
+   "body": "Rs 500 transferred from A/c XX1234 to ABC on 11 Dec at 1430 hrs via OTP. Not you? Call 1800 258 6161",
+   "otp": false
+  },
+  {
+   "body": "INR 230 deducted from your FASTag wallet at toll plaza 4521. OTP is never asked by bank.",
+   "otp": false
+  },
+  {
+   "body": "Txn of Rs 899 using OTP at MYNTRA on HDFC Bank Card x1234 successful. Call 1800 258 6161 if not you",
+   "otp": false
+  },
+  {
+   "body": "Your card XX1234 was used for Rs 4500 with OTP at AMAZON. Not you? Call 1800 425 3800",
+   "otp": false
+  },
+  {
+   "body": "UPI txn of Rs 40 successful to merchant 4829. OTP/PIN is never asked by bank",
+   "otp": false
+  },
+  {
+   "body": "Txn of Rs. 85000 authenticated with OTP on 11-Dec-2026. Not you? Call 1800 258 6161",
+   "otp": false
+  },
+  {
+   "body": "OTP is never asked by bank. For help 1800 425 3800",
+   "otp": false
+  },
+  {
+   "body": "Mandate set up at 1845 hrs. No OTP needed.",
+   "otp": false
+  },
+  {
+   "body": "123456 is your OTP for txn of Rs 500.00 at AMAZON. Do not share it with anyone.",
+   "otp": true
+  },
+  {
+   "body": "Your OTP is 482913. Valid for 10 minutes.",
+   "otp": true
+  },
+  {
+   "body": "OTP: 4829",
+   "otp": true
+  },
+  {
+   "body": "OTP-482913 for net banking login",
+   "otp": true
+  },
+  {
+   "body": "482913 is the One Time Password for your transaction. Never share OTP.",
+   "otp": true
+  },
+  {
+   "body": "OTP for your transaction of INR 2,500.00 on card XX1234 is 774411. -HDFC Bank",
+   "otp": true
+  },
+  {
+   "body": "Use 482913 to complete your login. Do not share this OTP with anyone.",
+   "otp": true
+  },
+  {
+   "body": "Do not share OTP 482913 with anyone.",
+   "otp": true
+  },
+  {
+   "body": "Your verification code is 90817263",
+   "otp": true
+  },
+  {
+   "body": "Never share this code with anyone. 551122 is your secure code.",
+   "otp": true
+  },
+  {
+   "body": "DO NOT SHARE: 482913 is your OTP to add beneficiary",
+   "otp": true
+  },
+  {
+   "body": "Never share OTP with anyone. Use 482913 to login to NetBanking.",
+   "otp": true
+  },
+  {
+   "body": "Do not share it with anyone, 482913 is your OTP for login",
+   "otp": true
+  },
+  {
+   "body": "Do NOT share OTP, 482913 is your OTP for Rs 500",
+   "otp": true
+  },
+  {
+   "body": "Dear Customer, never share your OTP with anyone; OTP for txn Rs 500 is 482913",
+   "otp": true
+  },
+  {
+   "body": "Your login code for YONO is 482913. Never share it.",
+   "otp": true
+  },
+  {
+   "body": "Your MPIN reset code is 482913. Do not share it with anyone.",
+   "otp": true
+  },
+  {
+   "body": "482913 is your code to reset MPIN. Never share it.",
+   "otp": true
+  },
+  {
+   "body": "482913 is your OTP. Rs 500 will be debited from A/c XX1234.",
+   "otp": true
+  },
+  {
+   "body": "OTP for Rs 500.00 to be debited from your account is 482913",
+   "otp": true
+  },
+  {
+   "body": "Rs 500 debited only after you enter OTP: 482913",
+   "otp": true
+  },
+  {
+   "body": "Your OTP to add card is 482913",
+   "otp": true
+  },
+  {
+   "body": "482913 - login code for NetBanking",
+   "otp": true
+  },
+  {
+   "body": "Enter the PIN below to activate your card\n482913",
+   "otp": true
+  },
+  {
+   "body": "Rs 500 will be debited. Code for this payment 482913",
+   "otp": true
+  },
+  {
+   "body": "Rs.250.00 debited from A/c XX1234 on 01-12-26 to VPA swiggy@ybl (UPI Ref No 633512345678). Avl Bal Rs.12,345.67. Not you? Call 18002586161",
+   "otp": false
+  },
+  {
+   "body": "Dear UPI user A/C X4321 debited by 500.0 on date 01Dec26 trf to RAKESH SHARMA Refno 633598765432. If not u? call 1800111109. -SBI",
+   "otp": false
+  },
+  {
+   "body": "INR 1,499.00 spent on ICICI Bank Card XX7788 on 30-Nov-26 at RELIANCE FRESH via POS. Avl Lmt: INR 98,501.00.",
+   "otp": false
+  },
+  {
+   "body": "Spent INR 799\nAxis Bank Card no. XX9012\n01-12-26 09:41:07 IST\nECOM purchase at AMAZON.\nAvl Limit: INR 45,000",
+   "otp": false
+  },
+  {
+   "body": "Rs 15,234.00 debited from a/c **1234 on 01-12-26 towards NACH DR BAJAJ FINANCE LTD EMI. Avbl bal Rs 40,000.00",
+   "otp": false
+  },
+  {
+   "body": "Rs.2000 withdrawn at SBI ATM from A/c XX4321 on 01/12/26. Txn No 4567890123. Avl Bal Rs 8,000.50",
+   "otp": false
+  },
+  {
+   "body": "INR 85,000.00 credited to A/c XX1234 on 01-12-26 by NEFT from ACME SOFTWARE SALARY. UTR HDFCN26120112345. Available balance INR 1,25,000.00",
+   "otp": false
+  },
+  {
+   "body": "Rs 499 reversed to your A/c XX5566 on 01-12-26 for UPI txn. Ref no 633500001111",
+   "otp": false
+  },
+  {
+   "body": "INR 120.00 debited\nA/c no. XX3456\n01-12-26, 08:05:00\nUPI/P2M/633577778888/ZOMATO\nNot you? SMS BLOCKUPI Cust ID to 919951860002",
+   "otp": false
+  },
+  {
+   "body": "Sent Rs.3,000.00 from Kotak Bank AC X2468 to 9812345678@paytm on 01-12-26.UPI Ref 633511112222. Not you, visit kotak.com/fraud",
+   "otp": false
+  },
+  {
+   "body": "A/c XX4321 credited with Rs 312.00 on 01-12-26. INT.PD. Bal Rs 9,000.00",
+   "otp": false
+  },
+  {
+   "body": "Rs 17.70 debited from A/c XX1234 on 01-12-26 for SMS CHGS incl GST",
+   "otp": false
+  },
+  {
+   "body": "Avl Bal in A/c XX1234 as on 01-12-26 is Rs.12,000.00",
+   "otp": false
+  },
+  {
+   "body": "UPI mandate successfully created for NETFLIX for Rs 649.00 monthly. A/c XX5566",
+   "otp": false
+  },
+  {
+   "body": "Rs 649.00 will be debited from A/c XX1234 on 05-12-26 towards NETFLIX",
+   "otp": false
+  },
+  {
+   "body": "Txn of Rs 900 on Card XX7788 was declined due to insufficient limit",
+   "otp": false
+  },
+  {
+   "body": "Your credit card XX7788 statement: total due Rs 12,000, due date 18-12-26",
+   "otp": false
+  }
+ ]
+}

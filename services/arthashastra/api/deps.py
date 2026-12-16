@@ -54,7 +54,9 @@ def ctx(request: Request, db: DB, keys: ServerKeys) -> auth_service.Ctx:
 Context = Annotated[auth_service.Ctx, Depends(ctx)]
 
 
-async def current_principal(db: DB, keys: ServerKeys, creds: BearerCreds) -> auth_service.Principal:
+async def current_principal(
+    request: Request, db: DB, keys: ServerKeys, creds: BearerCreds
+) -> auth_service.Principal:
     """Requires a full sign-in (password and second factor, or a passkey).
 
     Pending tokens, device tokens and tokens of revoked or expired sessions are refused.
@@ -64,7 +66,19 @@ async def current_principal(db: DB, keys: ServerKeys, creds: BearerCreds) -> aut
     principal = await auth_service.principal_from_access(db, keys, creds.credentials)
     if principal is None:
         raise unauthorized()
+    if principal.user.must_change_password and not request.url.path.endswith(CHANGE_ALLOWED):
+        raise ProblemError(
+            403,
+            PASSWORD_CHANGE_REQUIRED,
+            "Choose a new password",
+            "Choose a new password before you continue.",
+        )
     return principal
+
+
+PASSWORD_CHANGE_REQUIRED = "urn:arthashastra:problem:password-change-required"  # noqa: S105
+# After a recovery the temporary password may do nothing but change itself or sign out.
+CHANGE_ALLOWED = ("/keys/password", "/me", "/auth/logout")
 
 
 CurrentPrincipal = Annotated[auth_service.Principal, Depends(current_principal)]
@@ -106,3 +120,13 @@ async def device_principal(
 
 
 CurrentDevice = Annotated[Device, Depends(device_principal)]
+
+
+async def admin_principal(p: CurrentPrincipal) -> auth_service.Principal:
+    """Role admin. Every sign-in already includes the second factor."""
+    if p.user.role != "admin" or p.user.status != "active":
+        raise HTTPException(404, "Not found")  # the panel does not exist for others
+    return p
+
+
+AdminPrincipal = Annotated[auth_service.Principal, Depends(admin_principal)]

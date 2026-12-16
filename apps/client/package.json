@@ -1,0 +1,12 @@
+{
+  "name": "@arthashastra/client",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint --config ../../eslint.config.mjs --max-warnings 0 src",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": { "@arthashastra/core": "*" }
+}

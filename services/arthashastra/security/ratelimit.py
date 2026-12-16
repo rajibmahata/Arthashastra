@@ -13,7 +13,9 @@ from slowapi.util import get_remote_address
 
 AUTH_LIMIT = "5/minute"
 INGEST_LIMIT = "30/minute"
-UPLOAD_LIMIT = "10/minute"
+PROCESS_LIMIT = "60/minute"
+SYNC_LIMIT = "120/minute"
+RECOVERY_LIMIT = "3/hour"
 
 
 def device_key(request: Request) -> str:

@@ -17,7 +17,7 @@ from arthashastra.config import Settings
 from arthashastra.db.models import Device
 from arthashastra.security import auth_service, passwords
 
-from .conftest import AppUser, Clock, UserFactory, bearer, login, make_settings
+from .conftest import AppUser, Clock, UserFactory, auth_key, bearer, login, make_settings
 
 pytestmark = pytest.mark.integration
 
@@ -35,7 +35,7 @@ def _audit(conninfo: str, user_id: uuid.UUID) -> list[tuple[str, dict[str, Any],
 
 
 async def _pending(client: httpx.AsyncClient, u: AppUser) -> str:
-    r = await client.post("/api/v1/auth/login", json={"email": u.email, "password": u.password})
+    r = await client.post("/api/v1/auth/login", json={"email": u.email, "auth_key": u.password})
     assert r.status_code == 200, r.text
     body = r.json()
     assert set(body) == {"pending_token", "expires_in", "methods"}
@@ -88,12 +88,12 @@ async def test_unknown_email_and_wrong_password_look_the_same(
 
     monkeypatch.setattr(passwords, "verify_password", counting)
     wrong = await client.post(
-        "/api/v1/auth/login", json={"email": user.email, "password": "not the password at all"}
+        "/api/v1/auth/login", json={"email": user.email, "auth_key": auth_key("wrong")}
     )
     n_wrong = len(calls)
     unknown = await client.post(
         "/api/v1/auth/login",
-        json={"email": "nobody-here@example.com", "password": "not the password at all"},
+        json={"email": "nobody-here@example.com", "auth_key": auth_key("wrong")},
     )
     assert wrong.status_code == unknown.status_code == 401
     assert wrong.json() == unknown.json()
@@ -168,12 +168,12 @@ async def test_lockout_after_failed_attempts(
 ) -> None:
     for _ in range(auth_service.MAX_FAILED):
         r = await client.post(
-            "/api/v1/auth/login", json={"email": user.email, "password": "wrong password here"}
+            "/api/v1/auth/login", json={"email": user.email, "auth_key": auth_key("wrong")}
         )
         assert r.status_code == 401
     # locked: even the right password fails, with the same response
     locked = await client.post(
-        "/api/v1/auth/login", json={"email": user.email, "password": user.password}
+        "/api/v1/auth/login", json={"email": user.email, "auth_key": user.password}
     )
     assert locked.status_code == 401
     assert locked.json() == r.json()
@@ -255,62 +255,6 @@ async def test_logout(client: httpx.AsyncClient, user: AppUser, clock: Clock) ->
     assert r.status_code == 401
     # logout without a cookie is harmless
     assert (await client.post("/api/v1/auth/logout")).status_code == 204
-
-
-async def test_password_reset_with_recovery_code(
-    client: httpx.AsyncClient,
-    user: AppUser,
-    clock: Clock,
-    settings: Settings,
-) -> None:
-    access = await login(client, user, clock)
-    stale_pending = await _pending(client, user)
-    new_pw = "a brand new long passphrase"
-    bad = await client.post(
-        "/api/v1/auth/password/reset",
-        json={"email": user.email, "recovery_code": "aaaaa-aaaaa", "new_password": new_pw},
-    )
-    unknown = await client.post(
-        "/api/v1/auth/password/reset",
-        json={"email": "ghost@example.com", "recovery_code": "aaaaa-aaaaa", "new_password": new_pw},
-    )
-    assert bad.status_code == unknown.status_code == 401 and bad.json() == unknown.json()
-    short = await client.post(
-        "/api/v1/auth/password/reset",
-        json={
-            "email": user.email,
-            "recovery_code": user.recovery_codes[2],
-            "new_password": "short",
-        },
-    )
-    assert short.status_code == 422 and "short" not in short.text.replace("too short", "")
-    ok = await client.post(
-        "/api/v1/auth/password/reset",
-        json={"email": user.email, "recovery_code": user.recovery_codes[2], "new_password": new_pw},
-    )
-    assert ok.status_code == 204
-    # all sessions revoked, old password and pre-reset pending tokens refused
-    assert (await client.get("/api/v1/me", headers=bearer(access))).status_code == 401
-    clock.tick()
-    r = await client.post(
-        "/api/v1/auth/totp/verify",
-        json={"pending_token": stale_pending, "code": user.totp(clock.now)},
-    )
-    assert r.status_code == 401
-    old = await client.post(
-        "/api/v1/auth/login", json={"email": user.email, "password": user.password}
-    )
-    assert old.status_code == 401
-    user.password = new_pw
-    clock.tick()
-    await login(client, user, clock)
-    # the recovery code is spent
-    again = await client.post(
-        "/api/v1/auth/password/reset",
-        json={"email": user.email, "recovery_code": user.recovery_codes[2], "new_password": new_pw},
-    )
-    assert again.status_code == 401
-    assert "password_reset" in [a for a, _, _ in _audit(settings.conninfo, user.id)]
 
 
 async def test_sessions_list_and_revoke(
@@ -398,7 +342,8 @@ async def test_rate_limit_on_login(migrated: str, user: AppUser) -> None:
             codes = [
                 (
                     await c.post(
-                        "/api/v1/auth/login", json={"email": "x@example.com", "password": "p"}
+                        "/api/v1/auth/login",
+                        json={"email": "x@example.com", "auth_key": auth_key("wrong")},
                     )
                 ).status_code
                 for _ in range(6)

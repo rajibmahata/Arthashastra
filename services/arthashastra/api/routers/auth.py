@@ -1,7 +1,8 @@
-"""/auth: password and second factor, passkeys, refresh, logout, password reset."""
+"""/auth: signup, prelogin, password (auth_key) and second factor, passkeys, refresh, logout."""
 
 from __future__ import annotations
 
+import base64
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
@@ -9,18 +10,22 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from arthashastra.api.deps import Context, FreshPrincipal, current_principal, unauthorized
 from arthashastra.api.schemas.auth import (
+    KdfParamsIn,
     LoginIn,
     PasskeyAuthIn,
     PasskeyOptionsOut,
     PasskeyRegisteredOut,
     PasskeyRegisterIn,
-    PasswordResetIn,
     PendingOut,
+    PreloginIn,
+    PreloginOut,
     SecondFactorIn,
+    SignupIn,
+    SignupOut,
     TokenOut,
 )
+from arthashastra.db.models import Session, User
 from arthashastra.security import auth_service, tokens
-from arthashastra.security.passwords import PasswordPolicyError
 from arthashastra.security.ratelimit import AUTH_LIMIT, limiter
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -56,13 +61,76 @@ def _clear_refresh(response: Response) -> None:
     )
 
 
-def _token_out(response: Response, issued: auth_service.IssuedSession) -> TokenOut:
+async def _token_out(
+    c: auth_service.Ctx, response: Response, issued: auth_service.IssuedSession
+) -> TokenOut:
     _set_refresh(response, issued.refresh_token)
     response.headers["Cache-Control"] = "no-store"
+    session = await c.db.get_one(Session, issued.session_id)
+    user = await c.db.get_one(User, session.user_id)
+    blobs = await auth_service.wrapped_keys_for(
+        c.db, user.id, "passkey" if session.auth_method == "passkey" else "password"
+    )
+    params = user.kdf_params
     return TokenOut(
         access_token=issued.access_token,
         expires_in=issued.expires_in,
         recovery_codes_left=issued.recovery_codes_left,
+        role=user.role,
+        recovery_mode=user.recovery_mode,
+        must_change_password=user.must_change_password,
+        kdf_salt=base64.b64encode(user.kdf_salt).decode() if user.kdf_salt else None,
+        kdf_params=KdfParamsIn(**params) if params else None,
+        wrapped_keys={k: base64.b64encode(v).decode() for k, v in blobs.items()},
+    )
+
+
+@router.post("/prelogin", response_model=PreloginOut)
+@limiter.limit(AUTH_LIMIT)
+async def prelogin(request: Request, body: PreloginIn, c: Context) -> PreloginOut:
+    """Salt and KDF parameters. An unknown email gets a stable fake salt (AC-K6)."""
+    try:
+        user = await auth_service.find_user(c.db, c.keys, body.email)
+        email = body.email
+    except auth_service.InvalidEmail:
+        user, email = None, "invalid@invalid.invalid"
+    salt, params = auth_service.prelogin_params(c.keys, user, email)
+    return PreloginOut(kdf_salt=base64.b64encode(salt).decode(), kdf_params=KdfParamsIn(**params))
+
+
+@router.post("/signup", response_model=SignupOut, status_code=201)
+@limiter.limit(AUTH_LIMIT)
+async def signup(request: Request, body: SignupIn, response: Response, c: Context) -> SignupOut:
+    """The device sends salt, parameters, auth_key and wrapped keys. Never the password or DK.
+    The TOTP secret and recovery codes are shown once."""
+    b = base64.b64decode
+    try:
+        created = await auth_service.create_user(
+            c,
+            email=body.email,
+            auth_key=body.auth_key,
+            kdf_salt=b(body.kdf_salt),
+            kdf_params=body.kdf_params.model_dump(),
+            dk_by_password=b(body.dk_by_password),
+            dk_by_admin=b(body.dk_by_admin) if body.dk_by_admin else None,
+            dk_by_code=b(body.dk_by_code) if body.dk_by_code else None,
+            recovery_mode=body.recovery_mode,
+        )
+    except auth_service.SignupClosed:
+        raise HTTPException(403, "Signup is closed") from None
+    except auth_service.UserExists:
+        raise HTTPException(409, "This email cannot be used") from None
+    except (auth_service.InvalidEmail, auth_service.BadKeyBlob) as exc:
+        raise HTTPException(422, str(exc)) from None
+    await c.db.commit()
+    response.headers["Cache-Control"] = "no-store"
+    user = await c.db.get_one(User, created.user_id)
+    return SignupOut(
+        user_id=created.user_id,
+        totp_secret=created.totp_secret,
+        otpauth_uri=created.otpauth_uri,
+        recovery_codes=created.recovery_codes,
+        role=user.role,
     )
 
 
@@ -71,7 +139,7 @@ def _token_out(response: Response, issued: auth_service.IssuedSession) -> TokenO
 async def login(request: Request, body: LoginIn, response: Response, c: Context) -> PendingOut:
     """Email and password. Returns a 5 minute token that only the second step accepts."""
     try:
-        pending = await auth_service.login_password(c, body.email, body.password)
+        pending = await auth_service.login_password(c, body.email, body.auth_key)
     except auth_service.AuthFailed:
         raise await _failed(c.db) from None
     await c.db.commit()
@@ -92,7 +160,7 @@ async def totp_verify(
     except auth_service.AuthFailed:
         raise await _failed(c.db) from None
     await c.db.commit()
-    return _token_out(response, issued)
+    return await _token_out(c, response, issued)
 
 
 @router.post(
@@ -141,7 +209,7 @@ async def passkey_authenticate_verify(
     except auth_service.AuthFailed:
         raise await _failed(c.db) from None
     await c.db.commit()
-    return _token_out(response, issued)
+    return await _token_out(c, response, issued)
 
 
 @router.post("/refresh", response_model=TokenOut)
@@ -154,7 +222,7 @@ async def refresh(response: Response, c: Context, token: RefreshCookie = None) -
     except auth_service.AuthFailed:
         raise await _failed(c.db) from None
     await c.db.commit()
-    return _token_out(response, issued)
+    return await _token_out(c, response, issued)
 
 
 @router.post("/logout", status_code=204)
@@ -164,17 +232,3 @@ async def logout(c: Context, token: RefreshCookie = None) -> Response:
     response = Response(status_code=204)
     _clear_refresh(response)
     return response
-
-
-@router.post("/password/reset", status_code=204)
-@limiter.limit(AUTH_LIMIT)
-async def password_reset(request: Request, body: PasswordResetIn, c: Context) -> Response:
-    """Reset with a recovery code (email codes arrive with SMTP in M7). Signs out everywhere."""
-    try:
-        await auth_service.reset_password(c, body.email, body.recovery_code, body.new_password)
-    except PasswordPolicyError as exc:
-        raise HTTPException(422, str(exc)) from None
-    except auth_service.AuthFailed:
-        raise await _failed(c.db) from None
-    await c.db.commit()
-    return Response(status_code=204)

@@ -1,5 +1,6 @@
 """Integration fixtures: migrated real PostgreSQL, app with test keys, users created by the
-same service the CLI uses."""
+same service signup uses. The first user of a database becomes admin, later ones need
+allow_signup, which the settings fixture turns on."""
 
 from __future__ import annotations
 
@@ -25,7 +26,20 @@ from arthashastra.security.crypto import Keys
 
 ORIGIN = "https://localhost:8443"
 RP_ID = "localhost"
-PASSWORD = "correct horse battery staple"
+
+
+def auth_key(seed: str = "correct horse battery staple") -> str:
+    """Stands for the auth_key a device derives. The server only ever sees this value."""
+    import hashlib
+
+    return base64.b64encode(hashlib.sha256(seed.encode()).digest()).decode()
+
+
+PASSWORD = auth_key()
+
+
+def blob(n: int = 73, *, version: int = 1) -> bytes:
+    return bytes([version]) + os.urandom(n - 1)
 
 
 def _key() -> SecretStr:
@@ -50,13 +64,13 @@ def make_settings(pg_url: str, **overrides: Any) -> Settings:
 
 @pytest.fixture(scope="session")
 def migrated(pg_url: str) -> str:
-    upgrade_alembic(Settings(database_url=pg_url, _secrets_dir=None))  # type: ignore[call-arg]
+    upgrade_alembic(Settings(database_url=pg_url, _secrets_dir=None))
     return pg_url
 
 
 @pytest.fixture
 def settings(migrated: str) -> Settings:
-    return make_settings(migrated)
+    return make_settings(migrated, allow_signup=True)
 
 
 @pytest.fixture
@@ -96,10 +110,21 @@ async def make_user(settings: Settings) -> AsyncIterator[UserFactory]:
     factory = make_session_factory(engine)
     keys = Keys.from_settings(settings)
 
-    async def _make(password: str = PASSWORD) -> AppUser:
+    async def _make(password: str = PASSWORD, *, mode: str = "admin") -> AppUser:
         email = f"User-{uuid.uuid4().hex[:10]}@Example.com"
         async with factory() as db:
-            created = await auth_service.create_user(db, keys, email=email, password=password)
+            ctx = auth_service.Ctx(db=db, keys=keys, settings=settings, ip=None)
+            created = await auth_service.create_user(
+                ctx,
+                email=email,
+                auth_key=password,
+                kdf_salt=os.urandom(16),
+                kdf_params={"opslimit": 3, "memlimit": 64 * 1024 * 1024},
+                dk_by_password=blob(),
+                dk_by_admin=blob(81) if mode == "admin" else None,
+                dk_by_code=blob() if mode == "code" else None,
+                recovery_mode=mode,
+            )
             await db.commit()
         return AppUser(
             created.user_id, email, password, created.totp_secret, created.recovery_codes
@@ -138,7 +163,7 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
 
 async def login(client: httpx.AsyncClient, u: AppUser, clock: Clock) -> str:
     """Full password + TOTP sign in. Returns the access token; refresh cookie is in the jar."""
-    r = await client.post("/api/v1/auth/login", json={"email": u.email, "password": u.password})
+    r = await client.post("/api/v1/auth/login", json={"email": u.email, "auth_key": u.password})
     assert r.status_code == 200, r.text
     clock.tick()
     r = await client.post(

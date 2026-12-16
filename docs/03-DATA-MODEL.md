@@ -10,7 +10,7 @@ SQLite on Android (SQLCipher) and in-memory SQLite in the PWA, same schema and m
 | --- | --- |
 | accounts | kind (bank, card, wallet, loan, demat), institution, last4, display_name, is_own |
 | payment_ids | account_id, kind (upi, vpa, card), value |
-| transactions | account_id, occurred_at, amount_paise, direction, mode, counterparty_id, ref_no, balance_after_paise, flow_type, category_id, subcategory_id, confidence, rule_id, label_source (user, ownership, structural, recurrence, directory, ml, llm), status (auto, needs_review, confirmed, excluded), recurring_id, source (sms, statement, manual, shortcut), source_hash, notes |
+| transactions | account_id, occurred_at, amount_paise, direction, mode, counterparty_id, ref_no, balance_after_paise, flow_type, category_id, subcategory_id, confidence, rule_id, label_source (user, ownership, structural, recurrence, directory, ml, llm), status (auto, needs_review, confirmed, excluded), codes (JSON list of short codes), recurring_id, source (sms, statement, manual, shortcut), source_hash, notes |
 | transaction_sources | transaction_id, source, source_hash |
 | counterparties | kind (merchant, person, own, bank, broker, insurer, govt), name, normalized, alias |
 | categories | parent_id, level, name, flow_type, is_system |
@@ -28,7 +28,7 @@ SQLite on Android (SQLCipher) and in-memory SQLite in the PWA, same schema and m
 | local_audit | action, entity, entity_id, detail JSON, at |
 | sync_state | last_pulled_seq, pending_count, last_snapshot_seq |
 
-Device-only, never synced: `sync_outbox` (queued ciphertext), Android secure-store DK entry.
+Device-only, never synced: `sync_outbox` (queued ciphertext), `sms_log` (source_hash, status failed or ignored, reason, and for failed messages only the sender, body and received time, kept for retry and purged after 90 days; ignored rows hold no text), Android secure-store DK entry.
 
 Seed data shipped with the app and refreshed from `GET /reference/*`: categories, merchant directory, system rules, bank short codes.
 

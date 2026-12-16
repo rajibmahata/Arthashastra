@@ -7,8 +7,8 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from arthashastra.api.deps import Context, CurrentPrincipal, current_principal
-from arthashastra.api.schemas.auth import MeOut, SessionOut
-from arthashastra.security import auth_service
+from arthashastra.api.schemas.auth import DeleteMeIn, MeOut, SessionOut
+from arthashastra.security import auth_service, passwords, recovery
 
 router = APIRouter(tags=["me"], dependencies=[Depends(current_principal)])
 
@@ -16,6 +16,9 @@ router = APIRouter(tags=["me"], dependencies=[Depends(current_principal)])
 @router.get("/me", response_model=MeOut)
 async def me(p: CurrentPrincipal, c: Context) -> MeOut:
     return MeOut(
+        role=p.user.role,
+        recovery_mode=p.user.recovery_mode,
+        must_change_password=p.user.must_change_password,
         id=p.user.id,
         email=auth_service.masked_email(c.keys, p.user),
         created_at=p.user.created_at,
@@ -43,5 +46,16 @@ async def sessions(p: CurrentPrincipal, c: Context) -> list[SessionOut]:
 async def revoke_session(session_id: uuid.UUID, p: CurrentPrincipal, c: Context) -> Response:
     if not await auth_service.revoke_session(c, p.user.id, session_id):
         raise HTTPException(404, "Not found")  # other users data is a 404, never a 403
+    await c.db.commit()
+    return Response(status_code=204)
+
+
+@router.delete("/me", status_code=204)
+async def delete_me(body: DeleteMeIn, p: CurrentPrincipal, c: Context) -> Response:
+    """Removes the account, wrapped keys, devices and sync records (AC16.2). Needs the auth key,
+    so a stolen access token alone cannot erase the account."""
+    if not await passwords.verify_password_async(p.user.password_hash, body.auth_key):
+        raise HTTPException(401, "Not confirmed")
+    await recovery.delete_account(c, p.user)
     await c.db.commit()
     return Response(status_code=204)

@@ -6,7 +6,7 @@ from arthashastra.config import Settings
 def test_settings_secret_file(tmp_path: Path) -> None:
     (tmp_path / "db_password").write_text("p@ss/word")
     (tmp_path / "master_key").write_text("abc")
-    s = Settings(_secrets_dir=str(tmp_path))  # type: ignore[call-arg]
+    s = Settings(_secrets_dir=str(tmp_path))
     assert s.db_password is not None and s.db_password.get_secret_value() == "p@ss/word"
     # secrets never appear in repr or in the URL host part, and are percent-encoded
     assert "p@ss" not in repr(s)
@@ -26,7 +26,7 @@ def test_secret_never_in_logs(tmp_path: Path, capsys) -> None:  # type: ignore[n
     from arthashastra.logging import configure_logging
 
     (tmp_path / "db_password").write_text("s3cr3t-value")
-    s = Settings(_secrets_dir=str(tmp_path))  # type: ignore[call-arg]
+    s = Settings(_secrets_dir=str(tmp_path))
     configure_logging()
     structlog.get_logger().info("settings_loaded", settings=repr(s), db_password=s.db_password)
     out = capsys.readouterr().out

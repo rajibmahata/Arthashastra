@@ -18,8 +18,9 @@ from .conftest import AppUser, make_settings
 
 pytestmark = pytest.mark.integration
 
-# kind: enc = AES-256-GCM ciphertext, hmac = HMAC search key, hash = one-way hash,
-# safe = no personal data (reason given).
+# kind: enc = AES-256-GCM ciphertext under the server master key (account data only), hmac =
+# HMAC search key, hash = one-way hash, opaque = ciphertext the server cannot open (device
+# keys), safe = no personal data (reason given). No column may hold financial data (AC-P2).
 COLUMNS: dict[str, tuple[str, str]] = {
     "alembic_version.version_num": ("safe", "migration id"),
     "users.email_enc": ("enc", ""),
@@ -42,89 +43,24 @@ COLUMNS: dict[str, tuple[str, str]] = {
     "audit_log.entity": ("safe", "table name"),
     "audit_log.detail": ("safe", "passes the log redaction list (security.audit)"),
     "audit_log.ip_hmac": ("hmac", ""),
-    # M2
-    "accounts.last4_enc": ("enc", ""),
-    "accounts.display_name_enc": ("enc", ""),
-    "payment_ids.value_enc": ("enc", ""),
-    "raw_events.body_enc": ("enc", ""),
-    "uploads.filename_enc": ("enc", ""),
-    "counterparties.name_enc": ("enc", ""),
-    "counterparties.display_alias_enc": ("enc", ""),
-    "transactions.notes_enc": ("enc", ""),
-    "holdings.folio_enc": ("enc", ""),
-    "other_assets.name_enc": ("enc", ""),
-    "push_subscriptions.endpoint_enc": ("enc", ""),
-    "push_subscriptions.p256dh_enc": ("enc", ""),
-    "push_subscriptions.auth_enc": ("enc", ""),
-    "chat_messages.content_enc": ("enc", ""),
-    "chat_messages.tool_calls_enc": ("enc", ""),
-    "accounts.last4_hmac": ("hmac", ""),
-    "payment_ids.value_hmac": ("hmac", ""),
-    "raw_events.body_hmac": ("hmac", ""),
-    "counterparties.name_hmac": ("hmac", ""),
-    "counterparties.normalized_hmac": ("hmac", ""),
-    "transactions.ref_no_hmac": ("hmac", ""),
-    "transactions.codes": ("safe", "words of a fixed list, parsers/sms/codes.py"),
-    "holdings.folio_hmac": ("hmac", ""),
-    "investment_txns.folio_hmac": ("hmac", ""),
-    "push_subscriptions.endpoint_hmac": ("hmac", ""),
-    "accounts.kind": ("safe", "enum"),
-    "accounts.institution": ("safe", "bank or wallet name; 5 digits in a row refused"),
-    "payment_ids.kind": ("safe", "enum"),
-    "raw_events.source": ("safe", "enum"),
-    "raw_events.sender": ("safe", "bank sender header from the allowlist (M3)"),
-    "raw_events.status": ("safe", "enum"),
-    "raw_events.error": ("safe", "error code, format checked by the database"),
-    "uploads.kind": ("safe", "enum"),
-    "uploads.sha256": ("safe", "digest of the uploaded file bytes"),
-    "uploads.status": ("safe", "enum"),
-    "uploads.error": ("safe", "error code, format checked by the database"),
-    "counterparties.kind": ("safe", "enum"),
-    "transactions.direction": ("safe", "enum"),
-    "transactions.mode": ("safe", "enum"),
-    "transactions.flow_type": ("safe", "enum"),
-    "transactions.rule_id": ("safe", "rule key or model version, format checked"),
-    "transactions.label_source": ("safe", "enum"),
-    "transactions.status": ("safe", "enum"),
-    "categories.key": ("safe", "seed key, system rows only"),
-    "categories.name": ("safe", "category, merchant or instrument name, never a person"),
-    "categories.flow_type": ("safe", "enum"),
-    "rules.key": ("safe", "seed key, system rows only"),
-    "rules.layer": ("safe", "enum"),
-    "rules.conditions": ("safe", "operators, ids and HMACs, never free text names (D3)"),
-    "rules.action": ("safe", "flow type and category id"),
-    "rules.created_by": ("safe", "enum"),
-    "merchant_directory.key": ("safe", "seed key, system rows only"),
-    "merchant_directory.pattern": ("safe", "business name, never a person"),
-    "merchant_directory.normalized_name": ("safe", "business name, never a person"),
-    "merchant_directory.kind": ("safe", "enum"),
-    "recurring_series.kind": ("safe", "enum"),
-    "recurring_series.interval": ("safe", "enum"),
-    "loans.lender": ("safe", "institution name; 5 digits in a row refused"),
-    "loans.source": ("safe", "enum"),
-    "instruments.isin": ("safe", "public security id"),
-    "instruments.amfi_code": ("safe", "public scheme code"),
-    "instruments.name": ("safe", "public scheme or security name"),
-    "instruments.kind": ("safe", "enum"),
-    "holdings.source": ("safe", "enum"),
-    "investment_txns.kind": ("safe", "enum"),
-    "investment_txns.direction": ("safe", "enum"),
-    "other_assets.kind": ("safe", "enum"),
-    "other_assets.source": ("safe", "enum"),
-    "alerts.kind": ("safe", "alert code"),
-    "alerts.ref_table": ("safe", "table or agent name"),
-    "alerts.payload": ("safe", "ids, numbers, dates and agent names only (D3)"),
-    "alerts.status": ("safe", "enum"),
-    "chat_messages.role": ("safe", "enum"),
-    "llm_usage.purpose": ("safe", "enum"),
-    "ml_models.blob_enc": ("encrypted", "model of one user, AES-GCM"),
-    "settings.key": ("safe", "setting name"),
-    "settings.value": ("safe", "ids, amounts and dates only (D3)"),
+    "users.kdf_salt": ("safe", "random salt, public by design (prelogin)"),
+    "users.kdf_params": ("safe", "Argon2id cost numbers"),
+    "users.recovery_mode": ("safe", "enum"),
+    "users.role": ("safe", "enum"),
+    "users.status": ("safe", "enum"),
+    "devices.platform": ("safe", "enum"),
+    "wrapped_keys.kind": ("safe", "enum or passkey credential id"),
+    "wrapped_keys.blob": ("opaque", "Data Key locked on the device; the server cannot open it"),
+    "sync_records.ciphertext": ("opaque", "change record encrypted with the Data Key"),
+    "sync_pushes.idempotency_key": ("safe", "random key chosen by the device"),
+    "sync_snapshots.ciphertext": ("opaque", "snapshot encrypted with the Data Key"),
+    "recovery_requests.status": ("safe", "enum"),
+    "email_codes.purpose": ("safe", "enum"),
+    "email_codes.code_hash": ("hash", "HMAC of the 6 digit code"),
 }
 SUFFIX = {"enc": "_enc", "hmac": "_hmac", "hash": "_hash"}
 EXCEPTIONS = {"users.wrapped_data_key"}  # encrypted, but named after what it holds
-# Library-owned queue tables; job arguments carry ids only (docs/05).
-LIBRARY_PREFIXES = ("procrastinate_",)
+LIBRARY_PREFIXES: tuple[str, ...] = ()
 
 _SCAN = """
 SELECT c.table_name || '.' || c.column_name
@@ -194,3 +130,20 @@ async def test_stored_values_are_ciphertext(migrated: str, user: AppUser) -> Non
     with pytest.raises(CryptoError):
         decrypt(dk, email_enc, column="users.totp_secret_enc")
     assert User.__tablename__ == "users"
+
+
+FINANCIAL_WORDS = (
+    "amount", "balance", "merchant", "counterparty", "holding", "units", "nav", "narration",
+    "category", "transaction", "folio", "isin", "paise", "debit", "credit",
+)  # fmt: skip
+
+
+def test_no_financial_column_in_the_schema(migrated: str) -> None:
+    """AC-P2: no table or column of the server database names financial data."""
+    with psycopg.connect(make_settings(migrated).conninfo) as conn:
+        rows = conn.execute(
+            "SELECT table_name || '.' || column_name FROM information_schema.columns "
+            "WHERE table_schema = 'public'"
+        ).fetchall()
+    bad = [r[0] for r in rows if any(w in r[0] for w in FINANCIAL_WORDS)]
+    assert bad == [], bad

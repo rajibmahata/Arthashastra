@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from arthashastra.db.models import MODES
+from arthashastra.db.seed import MODES
 from arthashastra.parsers.sms.codes import CODES, extract_codes, mode_for
 
 DOC = Path(__file__).parents[3] / "docs" / "06-CLASSIFICATION-RULES.md"

@@ -1,5 +1,7 @@
 # ADR 005: Data model, ownership and seed data
 
+> Superseded in part by the local-first design (docs/12-LOCAL-FIRST-KEYS-AND-SYNC.md, ADR 007). Kept for history; check ADR 007 before relying on it.
+
 Status: accepted (plan M2 D1 to D8, owner approved 2026-12-10; amended by the M2 code review)
 
 ## Context
