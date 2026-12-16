@@ -2,6 +2,7 @@ import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { correctLabel } from "@arthashastra/core/src/agents/label";
+import { previewRemember } from "@arthashastra/core/src/agents/rules";
 import { categoryOptions, transactionDetail } from "@arthashastra/core/src/views/index";
 import { Card, EmptyState, FormError, InfoBanner, Money, PrimaryButton, SecondaryButton, Sheet, SubScreen, Text, TextField, ToggleRow } from "../components";
 import { useAction } from "../lib/account";
@@ -27,6 +28,7 @@ export default function Transaction() {
   const { data: options } = useView((db) => categoryOptions(db));
   const [pick, setPick] = useState(false);
   const [remember, setRemember] = useState(true);
+  const [chosen, setChosen] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [notes, setNotes] = useState<string | null>(null);
   const { error, run } = useAction();
@@ -34,10 +36,14 @@ export default function Transaction() {
   if (t === null && device.phase === "ready") return <SubScreen title="Transaction" back="/activity"><EmptyState icon="receipt_long" title="Not found" text="This transaction is no longer on this device." /></SubScreen>;
   if (!t) return <SubScreen title="Transaction" back="/activity"><Text variant="body-md">Loading</Text></SubScreen>;
 
-  const choose = (key: string) =>
+  const preview = chosen && remember && device.env ? previewRemember(device.env, t.id, chosen) : null;
+  const chosenName = options?.find((o) => o.key === chosen)?.name ?? "";
+  const save = () =>
     run(async () => {
-      const r = await correctLabel(device.env!, t.id, key, { remember });
+      if (!chosen) return;
+      const r = await correctLabel(device.env!, t.id, chosen, { remember });
       setPick(false);
+      setChosen(null);
       device.refresh();
       setNote(remember && r.relabelled > 0 ? `Saved. ${r.relabelled} earlier payments to ${t.payee} were labelled the same way` : "Saved");
     });
@@ -85,7 +91,7 @@ export default function Transaction() {
             </Text>
             <View className="flex-row flex-wrap gap-2 py-1">
               {options!.filter((o) => o.group === g).map((o) => (
-                <Pressable key={o.key} accessibilityRole="button" onPress={() => void choose(o.key)} className="min-h-[44px] justify-center rounded-full bg-surface-container-high px-4">
+                <Pressable key={o.key} accessibilityRole="button" accessibilityState={{ selected: chosen === o.key }} onPress={() => setChosen(o.key)} className={`min-h-[44px] justify-center rounded-full px-4 ${chosen === o.key ? "bg-primary-container" : "bg-surface-container-high"}`}>
                   <Text variant="label-lg" className="text-primary">
                     {o.name}
                   </Text>
@@ -94,6 +100,20 @@ export default function Transaction() {
             </View>
           </View>
         ))}
+        {chosen ? (
+          <View className="gap-3 pt-3">
+            <InfoBanner
+              tone="info"
+              text={
+                preview
+                  ? `This will label this payment ${chosenName}, and make a rule: ${preview.willChange} other payments to ${preview.payee ?? "this payee"} will change${preview.stay > 0 ? `, ${preview.stay} you labelled yourself will stay` : ""}. Future ones will follow it`
+                  : `This will label only this payment ${chosenName}`
+              }
+            />
+            <FormError message={error} />
+            <PrimaryButton label="Save label" onPress={() => void save()} />
+          </View>
+        ) : null}
       </Sheet>
     </SubScreen>
   );

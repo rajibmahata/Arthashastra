@@ -6,7 +6,9 @@ import {
   checkUnusualSpend,
   detectRecurring,
   dismissAlert,
+  mutedKinds,
   notifyDue,
+  setKindMuted,
   openAlerts,
   raiseDueAlerts,
   runPipeline,
@@ -204,6 +206,20 @@ describe("alerts (AC11.x)", () => {
     now = at("2026-12-17");
     await raiseDueAlerts(env, now);
     expect(alerts("low_balance")).toHaveLength(0);
+  });
+
+  it("a muted kind is not shown as a notification but stays in the list", async () => {
+    await emiSeries();
+    now = at("2026-12-17", "08:00:00");
+    await raiseDueAlerts(env, now);
+    expect(mutedKinds(env.db)).toEqual([]);
+    await setKindMuted(env, "due_soon", true);
+    const shown = new Shown();
+    expect(await notifyDue(env, shown, now)).toBe(0);
+    expect(shown.items).toHaveLength(0);
+    expect(alerts("due_soon")).toHaveLength(1);
+    await setKindMuted(env, "due_soon", false);
+    expect(mutedKinds(env.db)).toEqual([]);
   });
 
   it("AC11.3: dismiss and snooze sync to the other device", async () => {

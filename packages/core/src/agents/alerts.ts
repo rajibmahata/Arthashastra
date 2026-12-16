@@ -153,17 +153,47 @@ export function textFor(db: SqlDb, kind: string, p: Record<string, unknown>): { 
  * Show every alert that is due and not yet shown, once. Run by the Android background task at
  * 08:00 IST and when the app opens. A snoozed alert is shown again when its time comes.
  */
+export const ALERT_KINDS: { kind: string; label: string; help: string }[] = [
+  { kind: "due_soon", label: "Payments due soon", help: "Bills, EMIs and subscriptions in the next 3 days" },
+  { kind: "low_balance", label: "Low balance", help: "Dues are more than your balance" },
+  { kind: "balance_gap", label: "Missing transactions", help: "Your balance does not match the transactions" },
+  { kind: "price_change", label: "Price changes", help: "A subscription or bill changed its amount" },
+  { kind: "unusual_spend", label: "Unusual spending", help: "A payment far above your usual" },
+  { kind: "emi_mismatch", label: "EMI differs", help: "An EMI paid is not what your loan says" },
+  { kind: "salary_missing", label: "Salary not seen", help: "No salary credit by the usual day" },
+];
+const MUTED_KEY = "notify_muted";
+
+/** Alert kinds you switched off. They still appear in the Alerts list, but no notification is shown. */
+export function mutedKinds(db: SqlDb): string[] {
+  const row = db.all<{ value: string }>("SELECT value FROM settings WHERE deleted = 0 AND key = ?", [MUTED_KEY])[0];
+  return row ? (JSON.parse(row.value) as string[]) : [];
+}
+
+export async function setKindMuted(env: AlertEnv, kind: string, muted: boolean): Promise<void> {
+  const row = env.db.all<{ id: string }>("SELECT id FROM settings WHERE deleted = 0 AND key = ?", [MUTED_KEY])[0];
+  const next = new Set(mutedKinds(env.db));
+  if (muted) next.add(kind);
+  else next.delete(kind);
+  await env.engine.upsert("settings", { ...(row ? { id: row.id } : {}), key: MUTED_KEY, value: JSON.stringify([...next].sort()) });
+}
+
 export async function notifyDue(env: AlertEnv, notifier: Notifier, now: number): Promise<number> {
   const due = env.db.all<Row>(
     "SELECT * FROM alerts WHERE deleted = 0 AND status IN ('pending','snoozed') AND notified_at IS NULL AND due_at <= ? ORDER BY due_at, id",
     [new Date(now).toISOString()],
   );
+  const muted = new Set(mutedKinds(env.db));
   for (const a of due) {
+    if (muted.has(String(a["kind"]))) {
+      await env.engine.upsert("alerts", { id: String(a["id"]), status: "pending", notified_at: new Date(now).toISOString() });
+      continue;
+    }
     const { title, body } = textFor(env.db, String(a["kind"]), JSON.parse(String(a["payload"] ?? "{}")) as Record<string, unknown>);
     await notifier.show({ alertId: String(a["id"]), kind: String(a["kind"]), title, body });
     await env.engine.upsert("alerts", { id: String(a["id"]), status: "pending", notified_at: new Date(now).toISOString() });
   }
-  return due.length;
+  return due.filter((a) => !muted.has(String(a["kind"]))).length;
 }
 
 export async function dismissAlert(env: AlertEnv, id: string): Promise<void> {

@@ -12,6 +12,7 @@ import {
   type LabelEnv,
 } from "../src/agents/index";
 import type { ClassifyItem, LabelResult, ProcessApi, TrainResult, UserRuleSnapshot } from "../src/agents/process-api";
+import { categoryGroups, deleteRule, previewRemember, setRuleActive, userRuleList } from "../src/agents/rules";
 import { searchHasher } from "../src/crypto/index";
 import type { Weights } from "../src/ml/index";
 import { FakeServer, device, newKey } from "./helpers";
@@ -185,5 +186,39 @@ describe("learned model on the device", () => {
     api.trainWith = { ...api.trainWith, eval_accuracy: 0.5 };
     expect(await retrainIfDue(env, 20)).toEqual({ trained: false, reason: "worse-than-current" });
     expect(env.db.all("SELECT 1 FROM ml_models WHERE deleted = 0")).toHaveLength(1);
+  });
+});
+
+describe("your rules (S9)", () => {
+  it("previews what remember would do, lists the rule, switches it off and deletes it", async () => {
+    await ensureCategories(env);
+    const a = await mk(env, "XQZ LOCAL STORE");
+    const b = await mk(env, "XQZ LOCAL STORE", { amount_paise: 9000 });
+    const c = await mk(env, "XQZ LOCAL STORE", { amount_paise: 7000 });
+    await correctLabel(env, c, "spending.shopping"); // by hand: stays
+    expect(previewRemember(env, a, "spending.groceries")).toEqual({ payee: "XQZ LOCAL STORE", willChange: 1, stay: 1 });
+    expect(userRuleList(env)).toEqual([]);
+
+    await correctLabel(env, a, "spending.groceries", { remember: true });
+    const [rule] = userRuleList(env);
+    expect(rule).toMatchObject({ payee: "XQZ LOCAL STORE", categoryKey: "spending.groceries", categoryName: "Groceries", active: true, labelled: 1 });
+    expect(row(env, b)["category_id"]).toBe("cat:spending.groceries");
+
+    await setRuleActive(env, rule!.id, false);
+    const later = await mk(env, "XQZ LOCAL STORE", { amount_paise: 100 });
+    await labelPending(env);
+    expect(row(env, later)["category_id"]).not.toBe("cat:spending.groceries");
+    expect(userRuleList(env)[0]!.active).toBe(false);
+
+    await deleteRule(env, rule!.id);
+    expect(userRuleList(env)).toEqual([]);
+    expect(row(env, b)["category_id"]).toBe("cat:spending.groceries"); // earlier labels stay
+  });
+
+  it("groups categories with counts", async () => {
+    await ensureCategories(env);
+    const groups = categoryGroups(env.db);
+    expect(groups.map((g) => g.flow)).toContain("spending");
+    expect(groups.find((g) => g.flow === "spending")!.items.find((i) => i.key === "spending.groceries")).toMatchObject({ name: "Groceries" });
   });
 });

@@ -194,17 +194,37 @@ async function uploadFlow() {
 
   await tab("Activity", "Activity");
   await text("4 transactions");
-  await page.getByRole("button").filter({ hasText: "xx1234" }).first().click();
+  await page.getByRole("button").filter({ hasText: /swiggy/i }).first().click();
   await text("Labelled by");
   await check("transaction-detail");
   await press("Choose a category").catch(() => press("Change category"));
   await page.getByRole("button", { name: "Groceries", exact: true }).click();
+  await text("This will label");
+  await press("Save label");
   await text("Saved");
   await text("Groceries");
   await check("transaction-fixed");
   await back();
   await text("Groceries");
   await tab("Home", "Home");
+
+  // the rule made by "Remember" is listed, can be switched off and deleted
+  await sources();
+  await sourcesPage("Categories and rules", "Categories and rules");
+  await text("is Groceries");
+  await check("rules");
+  await page.getByRole("switch", { name: /is Groceries/ }).click();
+  await page.getByRole("button", { name: /Delete rule/ }).click();
+  await text("No rules yet");
+  await back();
+  await sourcesPage("Notifications", "Notifications");
+  const due = page.getByRole("switch", { name: "Payments due soon" });
+  await due.click();
+  await page.waitForFunction(() => document.querySelector('[aria-label="Payments due soon"]')?.getAttribute("aria-checked") === "false");
+  await check("notifications");
+  await back();
+  await back();
+  await home();
 }
 const steps = [];
 const step = async (name, fn) => {
