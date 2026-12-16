@@ -1,7 +1,10 @@
 import { useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import { Card, NavRow, SourceRow, SubScreen, Text } from "../components";
 import { useAuth } from "../lib/auth-context";
 import { useDevice } from "../lib/device";
+import { hasSmsPermission, importSms, requestSmsPermission, smsSupported } from "../lib/sms";
+import { openingTick } from "../lib/tick";
 
 const SYNC = { syncing: "Syncing now", synced: "Up to date", offline: "Not synced", local: "Demo data" } as const;
 
@@ -10,6 +13,33 @@ export default function Sources() {
   const router = useRouter();
   const auth = useAuth();
   const device = useDevice();
+  const [perm, setPerm] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    void hasSmsPermission().then(setPerm);
+  }, []);
+  const read = async () => {
+    if (!device.env || !auth.vault) return;
+    setNote("Reading messages");
+    try {
+      const r = await importSms(device.env, auth.vault.email, device.now());
+      await openingTick(device.env, auth.vault.email, device.now);
+      device.refresh();
+      setNote(r ? `${r.read} messages looked at: ${r.created + r.merged} new transactions, ${r.dropped} ignored, ${r.failed} could not be read` : "Messages are not allowed yet");
+    } catch {
+      setNote("Could not read messages. Check your connection and try again");
+    }
+  };
+  const sms = {
+    perm,
+    note,
+    read,
+    allow: async () => {
+      const ok = await requestSmsPermission();
+      setPerm(ok);
+      if (ok) await read();
+    },
+  };
   const go = (path: string) => () => router.push(path as never);
   return (
     <SubScreen title="Sources and security" back="/">
@@ -17,7 +47,16 @@ export default function Sources() {
         Data sources
       </Text>
       <Card>
-        <SourceRow title="Android companion" sub="Reads bank messages on your phone. Only bank senders are read" badge="Coming soon" />
+        {smsSupported ? (
+          <SourceRow
+            title="Bank messages on this phone"
+            sub={sms.perm ? "Reading new bank messages. One time codes and personal messages are ignored" : "Reads messages from bank senders only. One time codes and personal messages are ignored and never stored"}
+            {...(sms.perm ? { badge: "On", badgeTone: "success" as const, actionLabel: "Read now", onAction: () => void sms.read() } : { actionLabel: "Allow", onAction: () => void sms.allow() })}
+          />
+        ) : (
+          <SourceRow title="Android app" sub="Reads bank messages on your phone. Only bank senders are read" actionLabel="Install" onAction={go("/android-install")} />
+        )}
+        {sms.note ? <Text variant="body-sm" className="px-1 pb-2 text-on-surface-variant">{sms.note}</Text> : null}
         <SourceRow title="Bank statement" sub="PDF, CSV or Excel. The password is asked, never saved" actionLabel="Upload" onAction={go("/upload?kind=statement")} />
         <SourceRow title="CAS (mutual funds and demat)" sub="Upload your consolidated statement" actionLabel="Upload" onAction={go("/upload?kind=cas")} />
         <SourceRow title="Excel tracker" sub="FD, PPF, EPF and loan schedules" actionLabel="Import" onAction={go("/upload?kind=excel")} />

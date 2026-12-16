@@ -100,7 +100,7 @@ const sourcesPage = async (name, title, scheme = "light") => {
 async function accountPages() {
   await sources();
   await check("sources");
-  for (const must of ["Android companion", "Bank statement", "Accounts and UPI IDs", "Devices and sync", "Delete account"]) await text(must);
+  for (const must of ["Android app", "Bank statement", "Accounts and UPI IDs", "Devices and sync", "Delete account"]) await text(must);
 
   await sourcesPage("Devices and sync", "Devices and sync");
   await text(demo ? "No devices yet" : "(this device)");
@@ -141,6 +141,12 @@ const security = async () => {
 /** Accounts, a locked statement upload, the transactions it makes, and fixing a label. Needs the real build: the server reads the file. */
 async function uploadFlow() {
   await sources();
+  await page.getByRole("button", { name: "Install", exact: true }).click();
+  await heading("Install the Android app");
+  await text("What the app asks for");
+  await text("never stored or sent");
+  await check("android-install");
+  await back();
   await sourcesPage("Accounts and UPI IDs", "Accounts and UPI IDs");
   await text("No accounts yet");
   await press("Add an account");

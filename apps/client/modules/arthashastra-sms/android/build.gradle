@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'in.rajiblabs.arthashastra.sms'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.arthashastrasms"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}

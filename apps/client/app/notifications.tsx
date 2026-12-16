@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { ALERT_KINDS, mutedKinds, setKindMuted } from "@arthashastra/core/src/agents/alerts";
 import { Card, InfoBanner, PrimaryButton, SubScreen, Text, ToggleRow } from "../components";
+import { backgroundEnabled, backgroundSupported, disableBackground, enableBackground } from "../lib/background";
+import { useAuth } from "../lib/auth-context";
 import { useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
 
@@ -13,6 +15,11 @@ export default function Notifications() {
   const { data: muted } = useView((db) => mutedKinds(db));
   const [perm, setPerm] = useState(permission());
   const { error, run } = useAction();
+  const auth = useAuth();
+  const [bg, setBg] = useState(false);
+  useEffect(() => {
+    void backgroundEnabled().then(setBg);
+  }, []);
   return (
     <SubScreen title="Notifications">
       <Text variant="body-md" className="text-on-surface-variant">
@@ -28,6 +35,25 @@ export default function Notifications() {
           {perm !== "denied" ? <PrimaryButton label="Allow notifications" onPress={() => void Notification.requestPermission().then(setPerm)} /> : null}
         </Card>
       )}
+      {backgroundSupported ? (
+        <Card>
+          <ToggleRow
+            icon="notifications"
+            title="Check alerts when the app is closed"
+            sub="Keeps a copy of your data key in this phone's secure Keystore so alerts can appear at 08:00 without opening the app. Off by default. Turn it off to remove the copy"
+            value={bg}
+            onChange={(on) =>
+              void run(async () => {
+                if (on && auth.session) setBg(await enableBackground(auth.session.dk));
+                else {
+                  await disableBackground();
+                  setBg(false);
+                }
+              })
+            }
+          />
+        </Card>
+      ) : null}
       <Card>
         {ALERT_KINDS.map((k) => (
           <ToggleRow

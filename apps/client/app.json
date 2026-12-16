@@ -6,10 +6,65 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "platforms": ["android", "web"],
-    "plugins": ["expo-router"],
-    "android": { "package": "in.rajiblabs.arthashastra" },
-    "web": { "bundler": "metro", "output": "single", "name": "Arthashastra", "shortName": "Arthashastra", "themeColor": "#003A3E", "backgroundColor": "#F7F9FB" },
-    "experiments": { "typedRoutes": false }
+    "platforms": [
+      "android",
+      "web"
+    ],
+    "plugins": [
+      "expo-router",
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#003A3E"
+        }
+      ],
+      "expo-background-task",
+      "expo-document-picker",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      "./plugins/network-security.cjs",
+      "./plugins/short-native-build-dir.cjs"
+    ],
+    "android": {
+      "package": "in.rajiblabs.arthashastra",
+      "versionCode": 1,
+      "permissions": [
+        "READ_SMS",
+        "RECEIVE_SMS",
+        "POST_NOTIFICATIONS",
+        "USE_BIOMETRIC"
+      ],
+      "allowBackup": false
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "Arthashastra",
+      "shortName": "Arthashastra",
+      "themeColor": "#003A3E",
+      "backgroundColor": "#F7F9FB"
+    },
+    "experiments": {
+      "typedRoutes": false
+    }
   }
 }
