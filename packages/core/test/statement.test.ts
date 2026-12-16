@@ -47,6 +47,12 @@ class Fake implements ProcessApi {
       transaction: this.smsAnswers.get(m.body) ?? null,
     }));
   }
+  async classify(): Promise<never> {
+    throw new Error("not used");
+  }
+  async train(): Promise<never> {
+    throw new Error("not used");
+  }
   async statement(req: StatementRequest): Promise<StatementResult> {
     this.requests.push(req);
     const days = this.lines.map((l) => l.occurred_at.slice(0, 10)).sort();

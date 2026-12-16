@@ -7,7 +7,6 @@ is stored encrypted (plan M6 D3). Libraries load only when a model is trained or
 
 from __future__ import annotations
 
-import io
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -15,6 +14,8 @@ from typing import Any
 MIN_LABELS = 20
 MIN_FOR_CROSS_CHECK = 50
 CROSS_FOLDS = 5
+# The weights go to the phone as JSON, so the vocabulary is capped.
+MAX_FEATURES = 8000
 
 
 @dataclass(frozen=True)
@@ -27,8 +28,18 @@ class Sample:
     category_key: str
 
 
+def amount_bucket(amount_paise: int) -> int:
+    """Digits of the rupee amount: 1 to 9 rupees is 1, up to 99 is 2, and so on."""
+    return len(str(amount_paise // 100))
+
+
 def features(name: str, codes: Sequence[str], mode: str, direction: str, amount_paise: int) -> str:
-    size = len(str(amount_paise // 100))  # 1 to 9 rupees: 1, up to 99: 2, and so on
+    return features_for_bucket(name, codes, mode, direction, amount_bucket(amount_paise))
+
+
+def features_for_bucket(
+    name: str, codes: Sequence[str], mode: str, direction: str, size: int
+) -> str:
     tokens = [
         f"M_{mode}",
         f"D_{direction}",
@@ -59,7 +70,9 @@ def _pipeline() -> Any:
     from sklearn.pipeline import make_pipeline  # type: ignore[import-untyped]
 
     return make_pipeline(
-        TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), lowercase=False),
+        TfidfVectorizer(
+            analyzer="char_wb", ngram_range=(3, 5), lowercase=False, max_features=MAX_FEATURES
+        ),
         LogisticRegression(max_iter=1000, C=10.0),
     )
 
@@ -91,18 +104,21 @@ def _cross_checked(texts: list[str], targets: list[str]) -> float | None:
     return float(cross_val_score(_pipeline(), texts, targets, cv=folds).mean())
 
 
-def dump(model: Trained) -> bytes:
-    import joblib  # type: ignore[import-untyped]
-
-    out = io.BytesIO()
-    joblib.dump((model.pipeline, model.accuracy, model.labels), out)
-    return out.getvalue()
-
-
-def load(blob: bytes) -> Trained:
-    """Only for blobs this server wrote and sealed with AES-GCM: the seal is checked first, so
-    the bytes cannot have been replaced."""
-    import joblib
-
-    pipeline, accuracy, labels = joblib.load(io.BytesIO(blob))  # nosec B301
-    return Trained(pipeline, accuracy, labels)
+def export_weights(model: Trained) -> dict[str, Any]:
+    """The model as plain JSON for the device (docs/12): TF-IDF vocabulary and idf, then the
+    linear layer. The device repeats the same arithmetic (packages/core/src/ml)."""
+    vectorizer, classifier = model.pipeline.steps[0][1], model.pipeline.steps[-1][1]
+    classes = [str(c) for c in classifier.classes_]
+    return {
+        "version": 1,
+        "analyzer": "char_wb",
+        "ngram_range": [3, 5],
+        "vocab": {term: int(i) for term, i in vectorizer.vocabulary_.items()},
+        "idf": [float(x) for x in vectorizer.idf_],
+        "classes": classes,
+        # two classes: one row, a sigmoid; more: one row each, a softmax
+        "coef": [[float(x) for x in row] for row in classifier.coef_],
+        "intercept": [float(x) for x in classifier.intercept_],
+        "eval_accuracy": model.accuracy,
+        "labels": model.labels,
+    }

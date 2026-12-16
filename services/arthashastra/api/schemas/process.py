@@ -72,3 +72,89 @@ class StatementOut(BaseModel):
     lines: list[StatementLineOut]
     period_from: date
     period_to: date
+
+
+class UserRuleIn(_In):
+    id: str = Field(min_length=1, max_length=64)
+    priority: int = Field(ge=0, le=100_000)
+    flow_type: str = Field(max_length=32)
+    category_key: str = Field(max_length=64)
+    conditions: dict[str, Any]
+
+
+class RulesSnapshot(_In):
+    user_rules: list[UserRuleIn] = Field(default_factory=list, max_length=200)
+
+
+class ClassifyItemIn(_In):
+    """The minimal fields of a transaction. The device resolves ownership itself and sends
+    the result, so the server never sees an account or payment ID."""
+
+    ref: str = Field(min_length=1, max_length=64)  # the device's own handle, echoed back
+    counterparty: str | None = Field(default=None, max_length=300)
+    direction: Literal["debit", "credit"]
+    amount_paise: int = Field(ge=0, le=10**13)
+    mode: str = Field(default="other", max_length=16)
+    codes: list[str] = Field(default_factory=list, max_length=20)
+    counterparty_hmac: str = Field(default="", max_length=128)
+    counterparty_kind: str | None = Field(default=None, max_length=16)
+    own_payment_id_kind: Literal["card", "wallet", "upi"] | None = None
+    counterparty_is_own_bank: bool = False
+    day_of_month: int = Field(default=1, ge=1, le=31)
+    recurring_kind: str | None = Field(default=None, max_length=16)
+    same_amount_as_series: bool = False
+
+
+class ClassifyIn(_In):
+    transactions: list[ClassifyItemIn] = Field(min_length=1, max_length=MAX_MESSAGES)
+    rules_snapshot: RulesSnapshot = Field(default_factory=RulesSnapshot)
+
+
+class LabelOut(BaseModel):
+    flow_type: str
+    category_key: str
+    confidence: float
+    rule_id: str
+    label_source: str
+    merchant: str | None = None
+
+
+class ClassifyResult(BaseModel):
+    ref: str
+    label: LabelOut | None
+
+
+class ClassifyOut(BaseModel):
+    results: list[ClassifyResult]
+
+
+class TrainExample(_In):
+    text: str = Field(max_length=200)  # normalised counterparty name
+    mode: str = Field(max_length=16)
+    direction: Literal["debit", "credit"] = "debit"
+    amount_bucket: int = Field(ge=1, le=14)
+    codes: list[str] = Field(default_factory=list, max_length=20)
+    label: str = Field(max_length=64)
+
+
+class TrainIn(_In):
+    examples: list[TrainExample] = Field(min_length=1, max_length=20_000)
+
+
+class TrainOut(BaseModel):
+    trained: bool
+    reason: str | None = None
+    weights: dict[str, Any] | None = None
+    eval_accuracy: float | None = None
+
+
+class LlmIn(_In):
+    purpose: Literal["classify"]
+    masked_prompt: str = Field(min_length=1, max_length=4000)
+    schema_: dict[str, Any] | None = Field(default=None, alias="schema")
+
+
+class LlmOut(BaseModel):
+    text: str
+    input_tokens: int
+    output_tokens: int

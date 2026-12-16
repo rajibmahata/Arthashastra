@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from arthashastra.api import health
 from arthashastra.api.errors import install_error_handlers
-from arthashastra.api.routers import admin, auth, devices, me, recovery
+from arthashastra.api.routers import admin, auth, devices, learn, me, recovery
 from arthashastra.api.routers import keys as keys_router
 from arthashastra.api.routers import process as process_router
 from arthashastra.api.routers import sync as sync_router
@@ -78,6 +78,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(admin.router, prefix="/api/v1")
     app.include_router(process_router.sms_router, prefix="/api/v1")
     app.include_router(process_router.statement_router, prefix="/api/v1")
+    app.include_router(process_router.classify_router, prefix="/api/v1")
+    app.include_router(learn.router, prefix="/api/v1")
     app.include_router(sync_router.router, prefix="/api/v1")
     app.include_router(sync_router.push_router, prefix="/api/v1")
     app.include_router(sync_router.snapshot_router, prefix="/api/v1")
