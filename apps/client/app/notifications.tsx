@@ -2,23 +2,23 @@ import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { ALERT_KINDS, mutedKinds, setKindMuted } from "@arthashastra/core/src/agents/alerts";
 import { Card, InfoBanner, PrimaryButton, SubScreen, Text, ToggleRow } from "../components";
+import { askNotificationPermission, notificationPermission, type Permission } from "../lib/notifier";
 import { backgroundEnabled, backgroundSupported, disableBackground, enableBackground } from "../lib/background";
 import { useAuth } from "../lib/auth-context";
 import { useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
 
-const permission = (): string => (typeof Notification === "undefined" ? "unsupported" : Notification.permission);
-
 /** S10: which alerts you want to be told about. Alerts are checked at 08:00 IST on Android and whenever the app opens on the web. */
 export default function Notifications() {
   const device = useDevice();
   const { data: muted } = useView((db) => mutedKinds(db));
-  const [perm, setPerm] = useState(permission());
+  const [perm, setPerm] = useState<Permission>("unsupported");
   const { error, run } = useAction();
   const auth = useAuth();
   const [bg, setBg] = useState(false);
   useEffect(() => {
     void backgroundEnabled().then(setBg);
+    void notificationPermission().then(setPerm);
   }, []);
   return (
     <SubScreen title="Notifications">
@@ -26,13 +26,13 @@ export default function Notifications() {
         Choose what the app tells you about. Alerts you switch off still show in the Alerts list, but no notification pops up.
       </Text>
       {perm === "granted" ? (
-        <InfoBanner tone="success" text="Notifications are allowed in this browser" />
+        <InfoBanner tone="success" text={Platform.OS === "web" ? "Notifications are allowed in this browser" : "Notifications are allowed on this phone"} />
       ) : perm === "unsupported" ? (
-        <InfoBanner tone="info" text={Platform.OS === "web" ? "This browser cannot show notifications. Alerts appear when you open the app" : "Notifications are set up in the Android app"} />
+        <InfoBanner tone="info" text={Platform.OS === "web" ? "This browser cannot show notifications. Alerts appear when you open the app" : "This device cannot show notifications"} />
       ) : (
         <Card>
-          <Text variant="body-md">{perm === "denied" ? "Notifications are blocked for this site. Allow them in your browser settings." : "Allow notifications so alerts reach you when the app is open."}</Text>
-          {perm !== "denied" ? <PrimaryButton label="Allow notifications" onPress={() => void Notification.requestPermission().then(setPerm)} /> : null}
+          <Text variant="body-md">{perm === "denied" ? (Platform.OS === "web" ? "Notifications are blocked for this site. Allow them in your browser settings." : "Notifications are blocked. Allow them in the phone settings for this app.") : "Allow notifications so alerts reach you."}</Text>
+          {perm !== "denied" ? <PrimaryButton label="Allow notifications" onPress={() => void askNotificationPermission().then(setPerm)} /> : null}
         </Card>
       )}
       {backgroundSupported ? (

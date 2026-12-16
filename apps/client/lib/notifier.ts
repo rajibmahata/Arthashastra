@@ -21,3 +21,15 @@ export async function requestNotificationPermission(): Promise<boolean> {
   if (have.granted) return true;
   return (await Notifications.requestPermissionsAsync()).granted;
 }
+
+export type Permission = "granted" | "denied" | "default" | "unsupported";
+
+export async function notificationPermission(): Promise<Permission> {
+  const p = await Notifications.getPermissionsAsync();
+  return p.granted ? "granted" : p.canAskAgain ? "default" : "denied";
+}
+
+export async function askNotificationPermission(): Promise<Permission> {
+  await requestNotificationPermission();
+  return notificationPermission();
+}
