@@ -1,0 +1,95 @@
+import { useEffect, useRef, type ReactNode } from "react";
+import { Animated, Modal, Pressable, View } from "react-native";
+import { MOTION } from "../design/tokens";
+import { formatMonth } from "../lib/format";
+import { IconButton } from "./Buttons";
+import { Icon, type IconName } from "./Icon";
+import { Text } from "./Text";
+
+export function AppHeader({ title = "Arthashastra", alertCount = 0, avatarInitials, onAlerts, onAvatar }: { title?: string; alertCount?: number; avatarInitials: string; onAlerts?: () => void; onAvatar?: () => void }) {
+  return (
+    <View className="flex-row items-center justify-between px-4 py-2">
+      <Text variant="headline-md" accessibilityRole="header" className="text-primary">
+        {title}
+      </Text>
+      <View className="flex-row items-center gap-1">
+        <IconButton icon="notifications" label="Alerts" badge={alertCount} onPress={onAlerts} />
+        <Pressable accessibilityRole="button" accessibilityLabel={`Account ${avatarInitials}, sources and security`} onPress={onAvatar} className="h-11 w-11 items-center justify-center rounded-full bg-primary-container">
+          <Text variant="label-lg" className="text-on-primary-container">
+            {avatarInitials}
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+export function MonthSwitcher({ month, onPrev, onNext, canNext = true }: { month: string; onPrev: () => void; onNext: () => void; canNext?: boolean }) {
+  return (
+    <View className="flex-row items-center justify-between">
+      <IconButton icon="chevron_left" label="Previous month" onPress={onPrev} />
+      <Text variant="title-lg" accessibilityRole="header">
+        {formatMonth(month)}
+      </Text>
+      {canNext ? <IconButton icon="chevron_right" label="Next month" onPress={onNext} /> : <View className="h-11 w-11" />}
+    </View>
+  );
+}
+
+export interface TabDef {
+  id: string;
+  label: string;
+  icon: IconName;
+}
+
+export function BottomTabBar({ tabs, active, onSelect }: { tabs: readonly TabDef[]; active: string; onSelect: (id: string) => void }) {
+  return (
+    <View accessibilityRole="tablist" className="flex-row bg-surface-container-lowest pb-2 pt-1" style={{ elevation: 8 }}>
+      {tabs.map((t) => {
+        const on = t.id === active;
+        return (
+          <Pressable key={t.id} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => onSelect(t.id)} className="min-h-[56px] flex-1 items-center justify-center gap-1">
+            <View className={`rounded-full px-4 py-1 ${on ? "bg-primary-container" : ""}`}>
+              <Icon name={t.icon} size={22} tone={on ? "on-primary-container" : "on-surface-variant"} />
+            </View>
+            <Text variant="label-sm" className={on ? "text-primary" : "text-on-surface-variant"}>
+              {t.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const ENTER_MS = parseInt(MOTION["surface-enter"].duration, 10);
+const EXIT_MS = parseInt(MOTION["surface-exit"].duration, 10);
+
+/** A bottom sheet: enters in 220 ms, leaves in 150 ms. Tap outside or the close button to dismiss. */
+export function Sheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
+  const y = useRef(new Animated.Value(40)).current;
+  const o = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(y, { toValue: visible ? 0 : 40, duration: visible ? ENTER_MS : EXIT_MS, useNativeDriver: true }),
+      Animated.timing(o, { toValue: visible ? 1 : 0, duration: visible ? ENTER_MS : EXIT_MS, useNativeDriver: true }),
+    ]).start();
+  }, [visible, y, o]);
+  return (
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
+      <Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={onClose} className="flex-1 justify-end bg-black/40">
+        <Animated.View style={{ opacity: o, transform: [{ translateY: y }] }}>
+          <Pressable accessible={false} className="gap-3 rounded-t-xl bg-surface-container-lowest p-4" style={{ elevation: 16 }}>
+            <View className="flex-row items-center justify-between">
+              <Text variant="title-lg" accessibilityRole="header">
+                {title}
+              </Text>
+              <IconButton icon="close" label="Close" onPress={onClose} />
+            </View>
+            {children}
+          </Pressable>
+        </Animated.View>
+      </Pressable>
+    </Modal>
+  );
+}
