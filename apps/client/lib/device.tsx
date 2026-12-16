@@ -1,12 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ensureCategories } from "@arthashastra/core/src/agents/label";
+import { ensureCategories, type LabelEnv } from "@arthashastra/core/src/agents/label";
+import { httpProcessApi } from "@arthashastra/core/src/agents/process-api";
+import { searchHasher } from "@arthashastra/core/src/crypto/index";
 import { migrate } from "@arthashastra/core/src/db/migrate";
 import { openSqlJs } from "@arthashastra/core/src/db/sqljs";
 import type { SqlDb } from "@arthashastra/core/src/db/types";
 import { SyncEngine } from "@arthashastra/core/src/sync/engine";
 import { seedDemo } from "@arthashastra/core/src/views/demo";
 import { useAuth } from "./auth-context";
-import { DEMO, DEMO_NOW } from "./config";
+import { API_URL, DEMO, DEMO_NOW } from "./config";
 import { connectSync, type SyncLink } from "./sync-link";
 import wasmUrl from "sql.js/dist/sql-wasm-browser.wasm";
 
@@ -16,6 +18,8 @@ interface Device {
   phase: Phase;
   db: SqlDb | null;
   engine: SyncEngine | null;
+  /** What the device agents need: the database, the engine, the stateless server API and the payee hasher. */
+  env: LabelEnv | null;
   /** Bumps after every local write or sync, so screens read again. */
   version: number;
   /** "synced", "offline" (the server could not be reached), "local" (demo, nothing to sync with). */
@@ -37,7 +41,7 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<Phase>("opening");
   const [version, setVersion] = useState(0);
   const [syncState, setSync] = useState<Device["sync"]>(DEMO ? "local" : "syncing");
-  const parts = useRef<{ db: SqlDb; engine: SyncEngine; link: SyncLink | null } | null>(null);
+  const parts = useRef<{ db: SqlDb; engine: SyncEngine; env: LabelEnv; link: SyncLink | null } | null>(null);
   const token = useRef(session?.accessToken ?? "");
   token.current = session?.accessToken ?? "";
   const now = useCallback(() => (DEMO ? DEMO_NOW : Date.now()), []);
@@ -67,7 +71,9 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
         await ensureCategories({ db, engine });
         if (DEMO) await seedDemo({ db, engine }, { now: DEMO_NOW });
         if (cancelled) return;
-        parts.current = { db, engine, link };
+        const env: LabelEnv = { db, engine, api: httpProcessApi(fetch as never, API_URL, async () => token.current), hash: await searchHasher(session.dk), now };
+        if (cancelled) return;
+        parts.current = { db, engine, env, link };
         setPhase("ready");
         setVersion((v) => v + 1);
         if (!link) setSync(DEMO ? "local" : "offline");
@@ -101,7 +107,7 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<Device>(
-    () => ({ phase, db: parts.current?.db ?? null, engine: parts.current?.engine ?? null, version, sync: syncState, now, refresh, syncNow }),
+    () => ({ phase, db: parts.current?.db ?? null, engine: parts.current?.engine ?? null, env: parts.current?.env ?? null, version, sync: syncState, now, refresh, syncNow }),
     [phase, version, syncState, now, refresh, syncNow],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

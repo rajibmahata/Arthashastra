@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Card, EmptyState, FilterChips, SearchField, TabScreen, Text, TxnRow } from "../../components";
 import { activityList, type ActivityFilter } from "@arthashastra/core/src/views/index";
@@ -17,6 +17,7 @@ const valid = (v: unknown): v is ActivityFilter => FILTERS.some((f) => f.id === 
 
 export default function Activity() {
   const params = useLocalSearchParams<{ filter?: string }>();
+  const router = useRouter();
   const [chosen, setFilter] = useState<ActivityFilter | null>(null);
   const filter: ActivityFilter = chosen ?? (valid(params.filter) ? params.filter : "all");
   const [query, setQuery] = useState("");
@@ -33,7 +34,7 @@ export default function Activity() {
             {rows.length} {rows.length === 1 ? "transaction" : "transactions"}
           </Text>
           {rows.map((t) => (
-            <TxnRow key={t.id} txn={{ id: t.id, payee: t.payee, categoryLabel: t.categoryLabel, day: t.day, amountPaise: t.amountPaise, direction: t.direction, accountLast4: t.accountLast4 ?? undefined, icon: t.direction === "credit" ? "payments" : "receipt_long", needsReview: t.needsReview }} />
+            <TxnRow key={t.id} onPress={() => router.push({ pathname: "/transaction", params: { id: t.id } })} txn={{ id: t.id, payee: t.payee, categoryLabel: t.categoryLabel, day: t.day, amountPaise: t.amountPaise, direction: t.direction, accountLast4: t.accountLast4 ?? undefined, icon: t.direction === "credit" ? "payments" : "receipt_long", needsReview: t.needsReview }} />
           ))}
         </Card>
       ) : null}

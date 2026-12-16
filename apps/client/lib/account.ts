@@ -74,3 +74,18 @@ export function pickFile(accept: string): Promise<Uint8Array | null> {
     input.click();
   });
 }
+
+/** Like pickFile, but also gives the file name, which the server uses to tell a PDF from a spreadsheet. */
+export function pickNamedFile(accept: string): Promise<{ bytes: Uint8Array; name: string } | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = accept;
+    input.onchange = async () => {
+      const f = input.files?.[0];
+      resolve(f ? { bytes: new Uint8Array(await f.arrayBuffer()), name: f.name } : null);
+    };
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+}

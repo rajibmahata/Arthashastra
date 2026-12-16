@@ -87,7 +87,7 @@ export async function seedDemo(env: { db: SqlDb; engine: SyncEngine }, opts: Dem
       category_id: category ? `cat:${category}` : null,
       confidence: category ? 0.99 : 0.4,
       rule_id: category ? "demo.seed" : null,
-      label_source: category ? "rule" : null,
+      label_source: category ? "directory" : null,
       status,
       source: "sms",
       source_hash: `demo-${n}`,
