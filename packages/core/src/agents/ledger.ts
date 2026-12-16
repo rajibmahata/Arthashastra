@@ -92,12 +92,13 @@ export interface Recorded {
 export async function recordParsed(
   ctx: Ctx,
   p: ParsedTxn,
-  source: { source: string; sourceHash: string; header: string | null },
+  source: { source: string; sourceHash: string; header: string | null; accountId?: string },
 ): Promise<Recorded> {
-  const accountId = accountFor(ctx, p, source.header);
+  // A statement is uploaded for one chosen account; an SMS finds its account by last 4.
+  const accountId = source.accountId ?? accountFor(ctx, p, source.header);
   // Statements pad references with zeros.
   const ref = (p.ref_no ?? "").replace(/^0+/, "") || null;
-  const common = {
+  const common: Record<string, SqlValue> = {
     account_id: accountId,
     counterparty_id: await counterpartyFor(ctx, p.counterparty_raw),
     ref_no: ref,
@@ -118,7 +119,10 @@ export async function recordParsed(
        ORDER BY account_id IS NULL, id LIMIT 1`,
       [p.amount_paise, p.direction, ref, accountId, accountId],
     )[0];
-    if (same) {
+    // Two lines of one statement are two payments, whatever their reference says.
+    if (same && source.source === "statement" && sourcesOf(ctx, same.id).includes("statement")) {
+      common.ref_no = null;
+    } else if (same) {
       await ctx.engine.upsert("transactions", filled(same, common, p.codes));
       await link(same.id);
       return { id: same.id, created: false, merged: true };
@@ -135,7 +139,7 @@ export async function recordParsed(
     codes: JSON.stringify(p.codes),
   });
   await link(id);
-  const survivor = await mergeClose(ctx, id);
+  const survivor = await mergeStatement(ctx, await mergeClose(ctx, id));
   return { id: survivor, created: survivor === id, merged: survivor !== id };
 }
 
@@ -169,7 +173,9 @@ export async function mergeClose(ctx: Ctx, id: string): Promise<string> {
   const other = candidates.reduce((best, c) =>
     Math.abs(Date.parse(String(c["occurred_at"])) - at) < Math.abs(Date.parse(String(best["occurred_at"])) - at) ? c : best,
   );
-  let [keep, drop] = [one, other].sort((a, b) => (a.id < b.id ? -1 : 1)) as [TxnRow, TxnRow];
+  // Keep the report that has the reference; otherwise the older one (ids sort by creation time).
+  const rank = (t: TxnRow): string => `${t["ref_no"] === null ? 1 : 0}${t.id}`;
+  let [keep, drop] = [one, other].sort((a, b) => (rank(a) < rank(b) ? -1 : 1)) as [TxnRow, TxnRow];
   if (isLabelled(drop)) [keep, drop] = [drop, keep];
   if (isLabelled(drop)) return id; // both labelled: never delete one
   await absorb(ctx, keep, drop);
@@ -182,4 +188,103 @@ async function absorb(ctx: Ctx, keep: TxnRow, drop: TxnRow): Promise<void> {
   await ctx.engine.remove("transactions", drop.id);
   const codes = typeof drop["codes"] === "string" && drop["codes"] ? (JSON.parse(drop["codes"]) as string[]) : [];
   await ctx.engine.upsert("transactions", filled(keep, drop, codes));
+}
+
+const IST_OFFSET_MS = 5.5 * 3_600_000;
+
+/** The calendar day (IST) of an instant, as YYYY-MM-DD. */
+export function istDay(iso: string): string {
+  return new Date(Date.parse(iso) + IST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+const dayShift = (day: string, by: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + by * 86_400_000).toISOString().slice(0, 10);
+const onlyStatement = (sources: string[]): boolean => sources.length > 0 && sources.every((s) => s === "statement");
+
+/** Transactions of the other side that could be the same payment as one: statement lines when
+ * lines is true, else reports without a statement. A statement gives no time of day, so the
+ * payment may be a day before or after. */
+function counterparts(ctx: Ctx, one: TxnRow, lines: boolean): TxnRow[] {
+  const day = istDay(String(one["occurred_at"]));
+  const [from, to] = [dayShift(day, -1), dayShift(day, 1)];
+  return ctx.db
+    .all<TxnRow>(
+      `SELECT * FROM transactions WHERE deleted = 0 AND id != ? AND account_id = ? AND amount_paise = ? AND direction = ?`,
+      [one.id, one["account_id"] ?? null, one["amount_paise"] ?? null, one["direction"] ?? null],
+    )
+    .filter((o) => {
+      const d = istDay(String(o["occurred_at"]));
+      if (d < from || d > to) return false;
+      const sources = sourcesOf(ctx, o.id);
+      return (lines ? onlyStatement(sources) : !sources.includes("statement")) && compatible(one, o);
+    });
+}
+
+/**
+ * Joins a statement line with the SMS of the same payment, only when exactly one fits on each
+ * side (plan M5 D4). Returns the id that now stands for the payment.
+ */
+export async function mergeStatement(ctx: Ctx, id: string): Promise<string> {
+  const one = ctx.engine.get("transactions", id) as TxnRow | undefined;
+  if (!one || one["deleted"] === 1 || one["account_id"] === null) return id;
+  const sources = sourcesOf(ctx, id);
+  if (sources.includes("statement") && !onlyStatement(sources)) return id; // already joined
+  const isLine = onlyStatement(sources);
+  const others = counterparts(ctx, one, !isLine);
+  if (others.length !== 1) return id;
+  const back = counterparts(ctx, others[0]!, isLine);
+  if (back.length !== 1 || back[0]!.id !== id) return id;
+  const [line, report] = isLine ? [one, others[0]!] : [others[0]!, one];
+  if (isLabelled(line)) return id; // a line the owner labelled or confirmed is not dropped
+  await absorb(ctx, report, line); // the report has the real time
+  return report.id;
+}
+
+export interface Unmatched {
+  id: string;
+  accountId: string;
+  occurredAt: string;
+  amountPaise: number;
+  direction: string;
+}
+
+export interface ReconcileReport {
+  statementOnly: Unmatched[];
+  smsOnly: Unmatched[];
+}
+
+const COVER = "statement_cover:";
+
+/** Remember which days a statement covers for an account (a settings row, so it syncs). */
+export async function markCovered(ctx: Ctx, accountId: string, from: string, to: string): Promise<void> {
+  const key = `${COVER}${accountId}`;
+  const row = ctx.db.all<{ id: string; value: string }>("SELECT id, value FROM settings WHERE deleted = 0 AND key = ?", [key])[0];
+  const spans = row ? (JSON.parse(row.value) as [string, string][]) : [];
+  if (!spans.some(([a, b]) => a === from && b === to)) spans.push([from, to]);
+  await ctx.engine.upsert("settings", { ...(row ? { id: row.id } : {}), key, value: JSON.stringify(spans) });
+}
+
+/** AC8.2: lines only one side knows. SMS count only for days an uploaded statement covers. */
+export function reconcileReport(ctx: Ctx): ReconcileReport {
+  const spans = new Map<string, [string, string][]>();
+  for (const r of ctx.db.all<{ key: string; value: string }>("SELECT key, value FROM settings WHERE deleted = 0 AND key LIKE ?", [`${COVER}%`])) {
+    spans.set(r.key.slice(COVER.length), JSON.parse(r.value) as [string, string][]);
+  }
+  const out: ReconcileReport = { statementOnly: [], smsOnly: [] };
+  const rows = ctx.db.all<TxnRow>("SELECT * FROM transactions WHERE deleted = 0 AND account_id IS NOT NULL ORDER BY occurred_at DESC, id");
+  for (const t of rows) {
+    const sources = sourcesOf(ctx, t.id);
+    const item: Unmatched = {
+      id: t.id,
+      accountId: String(t["account_id"]),
+      occurredAt: String(t["occurred_at"]),
+      amountPaise: Number(t["amount_paise"]),
+      direction: String(t["direction"]),
+    };
+    if (onlyStatement(sources)) out.statementOnly.push(item);
+    else if (!sources.includes("statement")) {
+      const day = istDay(item.occurredAt);
+      if ((spans.get(item.accountId) ?? []).some(([a, b]) => a <= day && day <= b)) out.smsOnly.push(item);
+    }
+  }
+  return out;
 }

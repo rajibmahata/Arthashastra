@@ -26,22 +26,56 @@ export interface SmsResult {
   transaction: ParsedTxn | null;
 }
 
+export interface StatementLineIn {
+  index: number;
+  occurred_at: string;
+  narration: string;
+  amount_paise: number;
+  direction: "debit" | "credit";
+  balance_after_paise: number | null;
+  ref_no: string | null;
+  mode: string;
+  counterparty_raw: string | null;
+  codes: string[];
+}
+
+export interface StatementResult {
+  lines: StatementLineIn[];
+  period_from: string;
+  period_to: string;
+}
+
+export interface StatementRequest {
+  file: Blob;
+  filename: string;
+  /** The user said the file is password protected. */
+  passwordProtected: boolean;
+  /** Used to open the file and dropped. Never stored or logged. */
+  password?: string;
+  /** A card statement: an amount without a Dr or Cr mark is a purchase. */
+  card?: boolean;
+}
+
 export interface ProcessApi {
   /** At most 500 messages per call. */
   sms(messages: SmsIn[]): Promise<SmsResult[]>;
+  statement(req: StatementRequest): Promise<StatementResult>;
 }
 
 export const SMS_BATCH = 500;
 
 type FetchLike = (
   url: string,
-  init: { method: string; headers: Record<string, string>; body?: string },
+  init: { method: string; headers: Record<string, string>; body?: string | FormData },
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
+/** code is the problem type of the server: password-required, wrong-password,
+ * unsupported-file, file-too-large or unreadable-statement. */
 export class ProcessHttpError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly code: string | null = null,
   ) {
     super(message);
   }
@@ -57,6 +91,25 @@ export function httpProcessApi(fetchFn: FetchLike, baseUrl: string, getToken: ()
       });
       if (!res.ok) throw new ProcessHttpError(res.status, `process/sms failed with ${res.status}`);
       return ((await res.json()) as { results: SmsResult[] }).results;
+    },
+    async statement(req) {
+      const form = new FormData();
+      form.append("file", req.file, req.filename);
+      form.append("password_protected", req.passwordProtected ? "true" : "false");
+      if (req.passwordProtected && req.password) form.append("password", req.password);
+      if (req.card) form.append("card", "true");
+      // No Content-Type: the runtime sets the multipart boundary itself.
+      const res = await fetchFn(`${baseUrl}/api/v1/process/statement`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${await getToken()}` },
+        body: form,
+      });
+      if (!res.ok) {
+        const type = ((await res.json().catch(() => ({}))) as { type?: string }).type ?? "";
+        const code = type.startsWith("urn:arthashastra:problem:") ? type.slice("urn:arthashastra:problem:".length) : null;
+        throw new ProcessHttpError(res.status, `process/statement failed with ${res.status}`, code);
+      }
+      return (await res.json()) as StatementResult;
     },
   };
 }

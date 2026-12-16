@@ -4,3 +4,4 @@ export * from "./process-api";
 export * from "./sms-filter";
 export * from "./ledger";
 export * from "./capture";
+export * from "./statement";
