@@ -12,6 +12,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ThemeProvider } from "../design/theme";
 import { AuthProvider, useAuth } from "../lib/auth-context";
 import { DeviceProvider } from "../lib/device";
+import { ThemeChoiceProvider } from "../lib/theme-choice";
 
 const GALLERY = process.env["EXPO_PUBLIC_GALLERY"] === "1"; // demo components, off in real builds
 
@@ -49,7 +50,9 @@ export default function RootLayout() {
   if (!ready) return null;
   return (
     <SafeAreaProvider>
-      <ThemeProvider>
+      <ThemeChoiceProvider>
+        {(choice) => (
+      <ThemeProvider choice={choice}>
         <AuthProvider>
           {/* Always mounted, so the navigator never remounts; it holds a database only while a session is open. */}
           <DeviceProvider>
@@ -57,6 +60,8 @@ export default function RootLayout() {
           </DeviceProvider>
         </AuthProvider>
       </ThemeProvider>
+        )}
+      </ThemeChoiceProvider>
     </SafeAreaProvider>
   );
 }

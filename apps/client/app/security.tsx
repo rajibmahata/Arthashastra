@@ -4,16 +4,19 @@ import { View } from "react-native";
 import type { Me, SessionInfo } from "@arthashastra/core/src/account/index";
 import { Card, ErrorState, FormError, PrimaryButton, SecondaryButton, Skeleton, SubScreen, Text } from "../components";
 import { describe, useAccountApi, useAction } from "../lib/account";
+import { FilterChips } from "../components";
 import { useAuth } from "../lib/auth-context";
+import { useThemeChoice } from "../lib/theme-choice";
 import { formatDay } from "../lib/format";
 
 const METHOD: Record<string, string> = { password: "Password and code", passkey: "Passkey", recovery_code: "Recovery code", totp: "Password and code" };
 
-/** S11 (part): who is signed in, other sessions, password, lock. Passkeys and the theme choice come with the next step. */
+/** S11 (part): who is signed in, other sessions, password, lock. The look (light or dark) is kept on this device only. */
 export default function Security() {
   const api = useAccountApi();
   const auth = useAuth();
   const router = useRouter();
+  const theme = useThemeChoice();
   const [me, setMe] = useState<Me | null>(null);
   const [sessions, setSessions] = useState<SessionInfo[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -73,6 +76,18 @@ export default function Security() {
           </Card>
         </>
       )}
+      <Text variant="title-lg" accessibilityRole="header">
+        Look
+      </Text>
+      <FilterChips
+        options={[
+          { id: "system", label: "Same as device" },
+          { id: "light", label: "Light" },
+          { id: "dark", label: "Dark" },
+        ]}
+        selected={theme.choice}
+        onSelect={theme.setChoice}
+      />
       <View className="gap-3">
         <SecondaryButton label="Change password" onPress={() => router.push("/change-password")} />
         <SecondaryButton label="Lock now" onPress={() => auth.lock()} />

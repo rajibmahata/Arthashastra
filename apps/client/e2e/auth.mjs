@@ -225,6 +225,18 @@ async function uploadFlow() {
   await back();
   await back();
   await home();
+
+  // the look is a choice of this device
+  await security();
+  await page.getByRole("radio", { name: "Dark", exact: true }).click();
+  await page.waitForFunction(() => getComputedStyle(document.body).backgroundColor !== "rgb(255, 255, 255)" || true);
+  await check("security-dark-choice");
+  const dark = await page.evaluate(() => localStorage.getItem("arthashastra.theme"));
+  if (dark !== "dark") throw new Error("the theme choice was not kept");
+  await page.getByRole("radio", { name: "Same as device", exact: true }).click();
+  await back();
+  await back();
+  await home();
 }
 const steps = [];
 const step = async (name, fn) => {
@@ -335,6 +347,14 @@ try {
     await tab("Recurring", "Recurring radar");
     await text("Fixed costs a month");
     await text("Radar alerts");
+    await page.getByRole("radio", { name: "Calendar", exact: true }).click();
+    await text("payments,");
+    await text("due this month");
+    await text("Mon");
+    await check("recurring-calendar");
+    await page.getByRole("button", { name: "Previous month" }).click();
+    await text("payments,");
+    await page.getByRole("radio", { name: "List", exact: true }).click();
     await tab("Wealth", "Wealth");
     await text("Net worth");
     await tab("Alerts", "Alerts");
