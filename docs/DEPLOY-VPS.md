@@ -121,6 +121,7 @@ cd /opt/arthashastra && git pull && sh infra/vps/deploy.sh
 - Postgres is never published. Only `127.0.0.1:8088` is opened, and only on loopback.
 - The host proxy must overwrite `X-Forwarded-For` with the client address (the nginx
   file does). Rate limits and the audit log key on it.
-- Until M9 the web root is the placeholder page in `infra/web/`; the API is live.
-- Backups land in the `backups` Docker volume (age encrypted, 14 days). Copying them off
-  the VPS is an M11 task.
+- The web root is `infra/web-dist` (set `WEB_ROOT=./web-dist` in `vps.env`). Build it with `make web` on a machine with Node, with `EXPO_PUBLIC_ADMIN_PUBLIC_KEY` set to the real admin recovery public key, and copy the folder to the VPS (for example `rsync -a infra/web-dist/ vps:Arthashastra/infra/web-dist/`). The Android APK, once built, goes in `infra/web-dist/downloads/` as `arthashastra.apk` with a `.sha256` next to it. Without `WEB_ROOT` the placeholder page in `infra/web/` is served.
+- The web container sends the Content-Security-Policy and caching headers (`infra/web/Caddyfile`); the API answers carry `no-store`. `make zap` checks this against the dev stack.
+- Backups land in the `backups` Docker volume (age encrypted, 14 days). Copy them off
+  the VPS regularly: see docs/runbooks/backup-restore.md.

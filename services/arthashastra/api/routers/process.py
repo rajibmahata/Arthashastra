@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, time
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Literal, cast
 from zoneinfo import ZoneInfo
 
 import anyio
@@ -91,10 +91,10 @@ def _one(index: int, sender: str, body: str, received_at: datetime) -> SmsResult
             status="parsed",
             transaction=ParsedTxn(
                 amount_paise=result.amount_paise,
-                direction=result.direction,
+                direction=cast("Literal['debit', 'credit']", result.direction),
                 mode=result.mode,
                 account_last4=result.account_last4,
-                account_kind=result.account_kind,
+                account_kind=cast("Literal['bank', 'card']", result.account_kind),
                 counterparty_raw=result.counterparty_raw,
                 ref_no=result.ref_no,
                 balance_after_paise=result.balance_after_paise,
@@ -155,7 +155,7 @@ def _line_out(index: int, line: StatementLine) -> StatementLineOut:
         occurred_at=datetime.combine(line.date, time(12), IST),
         narration=line.narration,
         amount_paise=line.amount_paise,
-        direction=line.direction,
+        direction=cast("Literal['debit', 'credit']", line.direction),
         balance_after_paise=line.balance_paise,
         ref_no=line.ref_no,
         mode=mode,

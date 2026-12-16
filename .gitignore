@@ -40,3 +40,5 @@ apps/client/ios/
 
 # Native module build output
 apps/client/modules/*/android/build/
+infra/web-dist/
+infra/zap/out/

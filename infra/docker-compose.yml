@@ -55,7 +55,7 @@ services:
   web:
     image: caddy:2
     restart: unless-stopped
-    command: caddy file-server --root /srv --listen :80
+    command: caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:80/"]
       interval: 15s
@@ -63,7 +63,9 @@ services:
       retries: 3
     security_opt: ["no-new-privileges:true"]
     volumes:
-      - ./web:/srv:ro
+      # WEB_ROOT is the Expo web build (make web puts it in ./web-dist). The default is the placeholder page.
+      - ${WEB_ROOT:-./web}:/srv:ro
+      - ./web/Caddyfile:/etc/caddy/Caddyfile:ro
     mem_limit: 64m
     networks: [internal]
 

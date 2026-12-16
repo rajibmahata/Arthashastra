@@ -8,6 +8,3 @@ services:
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-dev}
       RP_ORIGIN: ${RP_ORIGIN:-https://localhost:8443}
-  worker:
-    environment:
-      ENVIRONMENT: ${ENVIRONMENT:-dev}
