@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import binascii
 import uuid
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -71,6 +72,7 @@ async def push(request: Request, body: PushIn, p: CurrentPrincipal, c: Context) 
     device = await c.db.get(Device, body.device_id)
     if device is None or device.user_id != p.user.id or device.revoked_at is not None:
         raise HTTPException(404, "Not found")
+    device.last_seen_at = datetime.now(UTC)
     raws = [_decode(r) for r in body.records]
     await _lock_user(c, p.user.id)
     earlier = await c.db.scalar(

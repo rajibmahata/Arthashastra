@@ -7,17 +7,31 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from arthashastra.api.deps import Context, CurrentPrincipal, FreshPrincipal, current_principal
-from arthashastra.api.schemas.auth import DeviceIn, DeviceOut
+from arthashastra.api.schemas.auth import DeviceIn, DeviceListOut, DeviceOut
 from arthashastra.security import auth_service
 
 router = APIRouter(prefix="/devices", tags=["devices"], dependencies=[Depends(current_principal)])
+
+
+@router.get("", response_model=list[DeviceListOut])
+async def list_devices(p: CurrentPrincipal, c: Context) -> list[DeviceListOut]:
+    return [
+        DeviceListOut(
+            id=d.id,
+            name=name,
+            platform=d.platform,
+            created_at=d.created_at,
+            last_seen_at=d.last_seen_at,
+        )
+        for d, name in await auth_service.list_devices(c, p.user)
+    ]
 
 
 @router.post("", response_model=DeviceOut, status_code=201)
 async def add_device(
     body: DeviceIn, p: FreshPrincipal, c: Context, response: Response
 ) -> DeviceOut:
-    device, token = await auth_service.add_device(c, p.user, body.name)
+    device, token = await auth_service.add_device(c, p.user, body.name, body.platform)
     await c.db.commit()
     response.headers["Cache-Control"] = "no-store"
     return DeviceOut(id=device.id, name=body.name, device_token=token, created_at=device.created_at)

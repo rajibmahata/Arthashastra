@@ -145,6 +145,17 @@ class SessionOut(BaseModel):
 
 class DeviceIn(_In):
     name: str = Field(min_length=1, max_length=64)
+    platform: Literal["android", "web"] = "android"
+
+
+class DeviceListOut(BaseModel):
+    """What the devices list shows. The name is the person's own label, decrypted for them only."""
+
+    id: uuid.UUID
+    name: str
+    platform: str
+    created_at: datetime
+    last_seen_at: datetime | None
 
 
 class DeviceOut(BaseModel):

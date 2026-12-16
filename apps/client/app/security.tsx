@@ -1,0 +1,83 @@
+import { useRouter } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { View } from "react-native";
+import type { Me, SessionInfo } from "@arthashastra/core/src/account/index";
+import { Card, ErrorState, FormError, PrimaryButton, SecondaryButton, Skeleton, SubScreen, Text } from "../components";
+import { describe, useAccountApi, useAction } from "../lib/account";
+import { useAuth } from "../lib/auth-context";
+import { formatDay } from "../lib/format";
+
+const METHOD: Record<string, string> = { password: "Password and code", passkey: "Passkey", recovery_code: "Recovery code", totp: "Password and code" };
+
+/** S11 (part): who is signed in, other sessions, password, lock. Passkeys and the theme choice come with the next step. */
+export default function Security() {
+  const api = useAccountApi();
+  const auth = useAuth();
+  const router = useRouter();
+  const [me, setMe] = useState<Me | null>(null);
+  const [sessions, setSessions] = useState<SessionInfo[] | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const { error, run } = useAction();
+
+  const load = useCallback(() => {
+    setFailed(null);
+    Promise.all([api.me(), api.sessions()]).then(
+      ([m, s]) => {
+        setMe(m);
+        setSessions(s);
+      },
+      (e) => setFailed(describe(e)),
+    );
+  }, [api]);
+  useEffect(load, [load]);
+
+  return (
+    <SubScreen title="Security">
+      {failed ? (
+        <ErrorState text={failed} onRetry={load} />
+      ) : !me || !sessions ? (
+        <Skeleton height={120} />
+      ) : (
+        <>
+          <Card tone="low">
+            <Text variant="title-md">Your account</Text>
+            <Text variant="body-md" className="text-on-surface-variant">
+              {me.email}
+            </Text>
+            <Text variant="body-sm" className="text-on-surface-variant">
+              {me.recovery_mode === "admin" ? "If you forget your password, the admin can help you recover" : "If you forget your password, only your 24 recovery words can restore your data"}
+            </Text>
+            <Text variant="body-sm" className="text-on-surface-variant">
+              {me.recovery_codes_left} sign in recovery codes left
+            </Text>
+          </Card>
+          <Text variant="title-lg" accessibilityRole="header">
+            Where you are signed in
+          </Text>
+          <FormError message={error} />
+          <Card>
+            {sessions.map((s) => (
+              <View key={s.id} className="min-h-[56px] flex-row items-center gap-3 py-2">
+                <View className="flex-1">
+                  <Text variant="title-md">
+                    {METHOD[s.auth_method] ?? "Signed in"}
+                    {s.current ? " (this session)" : ""}
+                  </Text>
+                  <Text variant="body-sm" className="text-on-surface-variant">
+                    Started {formatDay(s.created_at, true)} · last used {formatDay(s.last_used_at, true)}
+                  </Text>
+                </View>
+                {s.current ? null : <SecondaryButton label="Sign out here" onPress={() => void run(async () => { await api.revokeSession(s.id); load(); })} />}
+              </View>
+            ))}
+          </Card>
+        </>
+      )}
+      <View className="gap-3">
+        <SecondaryButton label="Change password" onPress={() => router.push("/change-password")} />
+        <SecondaryButton label="Lock now" onPress={() => auth.lock()} />
+        <PrimaryButton label="Sign out" onPress={() => void auth.signOut()} />
+      </View>
+    </SubScreen>
+  );
+}
