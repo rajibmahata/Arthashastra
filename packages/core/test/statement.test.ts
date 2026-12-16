@@ -1,0 +1,213 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  captureSms,
+  httpProcessApi,
+  importStatement,
+  ProcessHttpError,
+  reconcileReport,
+  type ParsedTxn,
+  type ProcessApi,
+  type SmsIn,
+  type SmsResult,
+  type StatementLineIn,
+  type StatementRequest,
+  type StatementResult,
+} from "../src/agents/index";
+import { FakeServer, device, newKey } from "./helpers";
+
+const START = Date.parse("2026-12-01T10:00:00+05:30");
+const iso = (seconds: number): string => new Date(START + seconds * 1000).toISOString();
+const NOON = "2026-12-01T12:00:00+05:30";
+
+function line(over: Partial<StatementLineIn> = {}): StatementLineIn {
+  return {
+    index: 0,
+    occurred_at: NOON,
+    narration: "UPI/P2M/633512345678/SWIGGY",
+    amount_paise: 25000,
+    direction: "debit",
+    balance_after_paise: null,
+    ref_no: "633512345678",
+    mode: "upi",
+    counterparty_raw: "SWIGGY",
+    codes: ["UPI"],
+    ...over,
+  };
+}
+
+class Fake implements ProcessApi {
+  lines: StatementLineIn[] = [];
+  smsAnswers = new Map<string, ParsedTxn>();
+  requests: StatementRequest[] = [];
+  async sms(messages: SmsIn[]): Promise<SmsResult[]> {
+    return messages.map((m, index) => ({
+      index,
+      status: "parsed" as const,
+      reason: null,
+      transaction: this.smsAnswers.get(m.body) ?? null,
+    }));
+  }
+  async statement(req: StatementRequest): Promise<StatementResult> {
+    this.requests.push(req);
+    const days = this.lines.map((l) => l.occurred_at.slice(0, 10)).sort();
+    return { lines: this.lines, period_from: days[0]!, period_to: days[days.length - 1]! };
+  }
+}
+
+const sms = (over: Partial<ParsedTxn> = {}): ParsedTxn => ({
+  amount_paise: 25000,
+  direction: "debit",
+  mode: "upi",
+  account_last4: "1234",
+  account_kind: "bank",
+  counterparty_raw: "SWIGGY",
+  ref_no: "633512345678",
+  balance_after_paise: null,
+  occurred_at: iso(0),
+  codes: ["UPI"],
+  ...over,
+});
+
+const FILE = { file: new Blob(["x"]), filename: "a.csv", passwordProtected: false };
+let api: Fake;
+let env: { db: Awaited<ReturnType<typeof device>>["db"]; engine: Awaited<ReturnType<typeof device>>["engine"]; api: Fake };
+let account: string;
+let server: FakeServer;
+let dk: Uint8Array;
+
+const txns = (): Record<string, unknown>[] => env.db.all("SELECT * FROM transactions WHERE deleted = 0 ORDER BY occurred_at, id");
+const srcs = (id: unknown): string[] =>
+  env.db.all<{ source: string }>("SELECT source FROM transaction_sources WHERE deleted = 0 AND transaction_id = ?", [id as string]).map((r) => r.source).sort();
+const msg = (body: string, seconds = 0) => ({ sender: "VM-HDFCBK", body, receivedAt: iso(seconds) });
+
+beforeEach(async () => {
+  server = new FakeServer();
+  dk = await newKey();
+  const d = await device(server, dk, "dev-a", () => START);
+  api = new Fake();
+  env = { db: d.db, engine: d.engine, api };
+  account = await d.engine.upsert("accounts", { kind: "bank", institution: "HDFC Bank", last4: "1234" });
+});
+
+describe("importing a statement", () => {
+  it("records each line once; the same statement again adds nothing (AC2.2 style idempotency)", async () => {
+    api.lines = [line(), line({ index: 1, narration: "NEFT CR ACME SALARY", amount_paise: 8500000, direction: "credit", ref_no: "HDFCN1", mode: "neft", counterparty_raw: "ACME", occurred_at: "2026-12-02T12:00:00+05:30" })];
+    const first = await importStatement(env, account, FILE);
+    expect(first).toMatchObject({ lines: 2, created: 2, known: 0, periodFrom: "2026-12-01", periodTo: "2026-12-02" });
+    const again = await importStatement(env, account, FILE);
+    expect(again).toMatchObject({ known: 2, created: 0 });
+    expect(txns()).toHaveLength(2);
+    expect(txns()[0]).toMatchObject({ source: "statement", account_id: account });
+  });
+
+  it("two equal lines both count, and the repeat adds none", async () => {
+    api.lines = [line({ ref_no: null, narration: "POS DMART" }), line({ index: 1, ref_no: null, narration: "POS DMART" })];
+    await importStatement(env, account, FILE);
+    await importStatement(env, account, FILE);
+    expect(txns()).toHaveLength(2);
+  });
+
+  it("two lines with one reference are two payments", async () => {
+    api.lines = [line(), line({ index: 1 })];
+    await importStatement(env, account, FILE);
+    expect(txns()).toHaveLength(2);
+  });
+});
+
+describe("statement and SMS of one payment", () => {
+  it("AC6.1: UPI SMS, bank SMS and the statement line are one transaction with three sources", async () => {
+    api.smsAnswers.set("upi", sms());
+    api.smsAnswers.set("bank", sms({ ref_no: null, balance_after_paise: 90000, occurred_at: iso(60), mode: "other", codes: [] }));
+    await captureSms(env, [msg("upi"), msg("bank", 60)]);
+    api.lines = [line({ balance_after_paise: 90000 })];
+    const r = await importStatement(env, account, FILE);
+    expect(r.merged).toBe(1);
+    const all = txns();
+    expect(all).toHaveLength(1);
+    expect(srcs(all[0]!["id"])).toEqual(["sms", "sms", "statement"]);
+    // the SMS has the real time of day
+    expect(all[0]!["occurred_at"]).toBe(iso(0));
+  });
+
+  it("an SMS that arrives after the statement joins the line (no reference to match)", async () => {
+    api.lines = [line({ ref_no: null, narration: "POS DMART", counterparty_raw: "DMART", mode: "card" })];
+    await importStatement(env, account, FILE);
+    api.smsAnswers.set("late", sms({ ref_no: null, counterparty_raw: "DMART", mode: "card", occurred_at: iso(3600) }));
+    await captureSms(env, [msg("late", 3600)]);
+    const all = txns();
+    expect(all).toHaveLength(1);
+    expect(srcs(all[0]!["id"])).toEqual(["sms", "statement"]);
+    expect(all[0]!["occurred_at"]).toBe(iso(3600));
+  });
+
+  it("does not guess when two SMS fit one line", async () => {
+    api.smsAnswers.set("a", sms({ ref_no: "111111111111", occurred_at: iso(0) }));
+    api.smsAnswers.set("b", sms({ ref_no: "222222222222", occurred_at: iso(7200) }));
+    await captureSms(env, [msg("a"), msg("b", 7200)]);
+    api.lines = [line({ ref_no: null })];
+    await importStatement(env, account, FILE);
+    expect(txns()).toHaveLength(3);
+  });
+
+  it("never drops a line the user already labelled", async () => {
+    api.lines = [line({ ref_no: null })];
+    await importStatement(env, account, FILE);
+    await env.engine.upsert("transactions", { id: txns()[0]!["id"] as string, status: "confirmed", category_id: "cat-food", label_source: "user" });
+    api.smsAnswers.set("s", sms({ ref_no: null }));
+    await captureSms(env, [msg("s")]);
+    expect(txns()).toHaveLength(2);
+  });
+});
+
+describe("reconcile report (AC8.2)", () => {
+  it("lists lines only one side knows; SMS only on days a statement covers", async () => {
+    api.smsAnswers.set("known", sms());
+    api.smsAnswers.set("sms only in period", sms({ ref_no: "999999999999", amount_paise: 77700, occurred_at: iso(7200) }));
+    api.smsAnswers.set("sms after period", sms({ ref_no: "888888888888", amount_paise: 66600, occurred_at: "2026-12-20T10:00:00+05:30" }));
+    await captureSms(env, [msg("known"), msg("sms only in period", 7200), msg("sms after period", 19 * 86400)]);
+    api.lines = [line(), line({ index: 1, ref_no: "555555555555", amount_paise: 12300, narration: "UPI/X/555555555555/ZOMATO", counterparty_raw: "ZOMATO" })];
+    await importStatement(env, account, FILE);
+    const r = reconcileReport(env);
+    expect(r.statementOnly.map((x) => x.amountPaise)).toEqual([12300]);
+    expect(r.smsOnly.map((x) => x.amountPaise)).toEqual([77700]);
+  });
+});
+
+describe("http client", () => {
+  const ok = (body: unknown) => ({ ok: true, status: 200, json: async () => body });
+
+  it("sends the password only when the file is protected, and turns a problem into a code", async () => {
+    const sent: FormData[] = [];
+    let reply: { ok: boolean; status: number; json(): Promise<unknown> } = ok({ lines: [], period_from: "a", period_to: "b" });
+    const client = httpProcessApi(
+      async (_u, init) => {
+        sent.push(init.body as FormData);
+        return reply;
+      },
+      "https://x",
+      async () => "tok",
+    );
+    await client.statement({ file: new Blob(["x"]), filename: "a.pdf", passwordProtected: true, password: "pw 1", card: true });
+    await client.statement({ file: new Blob(["x"]), filename: "a.pdf", passwordProtected: false, password: "ignored" });
+    expect(sent[0]!.get("password")).toBe("pw 1");
+    expect(sent[0]!.get("password_protected")).toBe("true");
+    expect(sent[0]!.get("card")).toBe("true");
+    expect(sent[1]!.get("password")).toBeNull();
+    reply = { ok: false, status: 422, json: async () => ({ type: "urn:arthashastra:problem:wrong-password" }) };
+    await expect(client.statement({ file: new Blob(["x"]), filename: "a.pdf", passwordProtected: true, password: "p" })).rejects.toMatchObject({
+      status: 422,
+      code: "wrong-password",
+    });
+    expect(ProcessHttpError).toBeDefined();
+  });
+});
+
+describe("privacy", () => {
+  it("the server never sees statement text in sync records", async () => {
+    api.lines = [line({ narration: "UPI/SECRETSHOP/ONLY ON THIS PHONE", counterparty_raw: "SECRETSHOP" })];
+    await importStatement(env, account, FILE);
+    await env.engine.sync();
+    const text = (await server.stored()).map((b) => Buffer.from(b).toString("latin1")).join("");
+    expect(text).not.toContain("SECRETSHOP");
+  });
+});

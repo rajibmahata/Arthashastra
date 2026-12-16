@@ -33,6 +33,9 @@ class FakeProcess implements ProcessApi {
       ...(this.answers.get(m.body) ?? { status: "failed" as const, reason: "no_direction", transaction: null }),
     }));
   }
+  async statement(): Promise<never> {
+    throw new Error("not used");
+  }
   parse(body: string, txn: ParsedTxn): void {
     this.answers.set(body, { status: "parsed", reason: null, transaction: txn });
   }

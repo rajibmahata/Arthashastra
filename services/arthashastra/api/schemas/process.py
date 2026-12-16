@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
@@ -50,3 +50,25 @@ class SmsResult(BaseModel):
 
 class SmsBatchOut(BaseModel):
     results: list[SmsResult]
+
+
+class StatementLineOut(BaseModel):
+    """One statement line, classified by mode only. M6 adds labels."""
+
+    index: int
+    # A statement gives no time of day: noon IST of the date, which the device treats as a day.
+    occurred_at: datetime
+    narration: str
+    amount_paise: int
+    direction: Literal["debit", "credit"]
+    balance_after_paise: int | None
+    ref_no: str | None
+    mode: str
+    counterparty_raw: str | None
+    codes: list[str]
+
+
+class StatementOut(BaseModel):
+    lines: list[StatementLineOut]
+    period_from: date
+    period_to: date
