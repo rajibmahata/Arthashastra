@@ -27,6 +27,8 @@ export default function Sources() {
       </Text>
       <Card>
         <NavRow icon="account_balance" title="Accounts and UPI IDs" sub="Which accounts are yours" onPress={go("/accounts")} />
+        <NavRow icon="subscriptions" title="Categories and rules" sub="Rules you made, and the categories" onPress={go("/rules")} />
+        <NavRow icon="notifications" title="Notifications" sub="Which alerts to be told about" onPress={go("/notifications")} />
         <NavRow icon="verified_user" title="Validation status" sub="What did not match the bank" onPress={go("/validation")} />
         <NavRow icon="devices" title="Devices and sync" sub={SYNC[device.sync]} onPress={go("/devices")} />
         <NavRow icon="shield_lock" title="Security" sub="Sessions, password, lock" onPress={go("/security")} />
