@@ -14,9 +14,12 @@ interface FieldProps {
   error?: string;
   keyboardType?: "default" | "email-address" | "number-pad" | "phone-pad";
   autoComplete?: "email" | "current-password" | "new-password" | "one-time-code" | "off";
+  multiline?: boolean;
+  onSubmit?: () => void;
+  mono?: boolean;
 }
 
-export function TextField({ label, value, onChangeText, icon, placeholder, secure, error, keyboardType, autoComplete }: FieldProps) {
+export function TextField({ label, value, onChangeText, icon, placeholder, secure, error, keyboardType, autoComplete, multiline, onSubmit, mono }: FieldProps) {
   const { color } = useTheme();
   const [hidden, setHidden] = useState(!!secure);
   return (
@@ -37,8 +40,11 @@ export function TextField({ label, value, onChangeText, icon, placeholder, secur
           autoComplete={autoComplete ?? "off"}
           autoCapitalize="none"
           autoCorrect={false}
+          multiline={multiline}
+          numberOfLines={multiline ? 4 : 1}
+          onSubmitEditing={onSubmit}
           className="flex-1 py-2 text-on-surface"
-          style={{ fontFamily: "InstrumentSans_400Regular", fontSize: 16 }}
+          style={{ fontFamily: mono ? "FragmentMono_400Regular" : "InstrumentSans_400Regular", fontSize: 16, ...(multiline ? { minHeight: 96, textAlignVertical: "top" } : {}) }}
         />
         {secure ? (
           <Pressable accessibilityRole="button" accessibilityLabel={hidden ? "Show password" : "Hide password"} onPress={() => setHidden((h) => !h)} className="h-11 w-11 items-center justify-center">
