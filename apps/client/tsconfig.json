@@ -1,4 +1,24 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["src"]
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "resolveJsonModule": true,
+    "allowJs": false,
+    "exactOptionalPropertyTypes": false,
+    "lib": [
+      "ES2022",
+      "DOM"
+    ]
+  },
+  "include": [
+    "app",
+    "components",
+    "design",
+    "lib",
+    "fixtures",
+    "test",
+    "*.d.ts",
+    "vitest.config.ts",
+    "nativewind-env.d.ts"
+  ]
 }

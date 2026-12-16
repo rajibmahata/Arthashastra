@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Arthashastra",
+    "slug": "arthashastra",
+    "scheme": "arthashastra",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "platforms": ["android", "web"],
+    "plugins": ["expo-router"],
+    "android": { "package": "in.rajiblabs.arthashastra" },
+    "web": { "bundler": "metro", "output": "single", "name": "Arthashastra", "shortName": "Arthashastra", "themeColor": "#003A3E", "backgroundColor": "#F7F9FB" },
+    "experiments": { "typedRoutes": false }
+  }
+}

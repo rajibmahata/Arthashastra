@@ -1,0 +1,153 @@
+import { Pressable, View } from "react-native";
+import { dueWords, formatDay, formatINR, maskLast4 } from "../lib/format";
+import { Icon, type IconName } from "./Icon";
+import { Money, Text } from "./Text";
+import type { Tone } from "./Surfaces";
+
+const TONE_TEXT: Record<"good" | "warn" | "bad" | "neutral", string> = {
+  good: "text-success",
+  warn: "text-warning",
+  bad: "text-error",
+  neutral: "text-on-surface",
+};
+
+export interface TxnView {
+  id: string;
+  payee: string;
+  categoryLabel: string;
+  day: string;
+  amountPaise: number;
+  direction: "debit" | "credit";
+  accountLast4?: string;
+  icon?: IconName;
+  needsReview?: boolean;
+}
+
+export function TxnRow({ txn, onPress, quickChips, onChip }: { txn: TxnView; onPress?: () => void; quickChips?: string[]; onChip?: (chip: string) => void }) {
+  const credit = txn.direction === "credit";
+  const amount = formatINR(credit ? txn.amountPaise : -txn.amountPaise, { signed: true });
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${txn.payee}, ${txn.categoryLabel}, ${amount}, ${formatDay(txn.day)}${txn.needsReview ? ", needs review" : ""}`}
+        onPress={onPress}
+        className="min-h-[56px] flex-row items-center gap-3 py-2"
+      >
+        <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-container-high">
+          <Icon name={txn.icon ?? "receipt_long"} size={20} />
+        </View>
+        <View className="flex-1">
+          <Text variant="title-md" numberOfLines={1}>
+            {txn.payee}
+          </Text>
+          <Text variant="body-sm" className="text-on-surface-variant" numberOfLines={1}>
+            {txn.categoryLabel} · {formatDay(txn.day)}
+            {txn.accountLast4 ? ` · ${maskLast4(txn.accountLast4)}` : ""}
+          </Text>
+        </View>
+        <View className="items-end">
+          <Money text={amount} className={credit ? "text-success" : "text-on-surface"} />
+          {txn.needsReview ? (
+            <Text variant="label-sm" className="rounded-full bg-warning-container px-2 text-on-warning-container">
+              Review
+            </Text>
+          ) : null}
+        </View>
+      </Pressable>
+      {quickChips && quickChips.length > 0 ? (
+        <View className="flex-row flex-wrap gap-2 pb-2 pl-[52px]">
+          {quickChips.map((c) => (
+            <Pressable key={c} accessibilityRole="button" accessibilityLabel={`Label as ${c}`} onPress={() => onChip?.(c)} className="min-h-[36px] justify-center rounded-full bg-surface-container-high px-3">
+              <Text variant="label-md" className="text-primary">
+                {c}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export function DueRow({ name, sub, amountPaise, daysUntil, tone = "neutral", icon = "event_repeat" }: { name: string; sub?: string; amountPaise: number; daysUntil: number; tone?: "good" | "warn" | "bad" | "neutral"; icon?: IconName }) {
+  const when = dueWords(daysUntil);
+  return (
+    <View accessible accessibilityLabel={`${name}, ${formatINR(amountPaise)}, ${when}`} className="min-h-[56px] flex-row items-center gap-3 py-2">
+      <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-container-high">
+        <Icon name={icon} size={20} />
+      </View>
+      <View className="flex-1">
+        <Text variant="title-md" numberOfLines={1}>
+          {name}
+        </Text>
+        <Text variant="body-sm" className={daysUntil < 0 ? "text-error" : "text-on-surface-variant"}>
+          {sub ? `${sub} · ` : ""}
+          {when}
+        </Text>
+      </View>
+      <Money text={formatINR(amountPaise)} className={TONE_TEXT[tone]} />
+    </View>
+  );
+}
+
+export function CommitmentRow({ group, count, amountPaise, icon }: { group: string; count: number; amountPaise: number; icon: IconName }) {
+  return (
+    <View accessible accessibilityLabel={`${group}, ${count} items, ${formatINR(amountPaise)} a month`} className="min-h-[56px] flex-row items-center gap-3 py-2">
+      <Icon name={icon} />
+      <View className="flex-1">
+        <Text variant="title-md">{group}</Text>
+        <Text variant="body-sm" className="text-on-surface-variant">
+          {count} {count === 1 ? "item" : "items"}
+        </Text>
+      </View>
+      <Money text={formatINR(amountPaise)} />
+    </View>
+  );
+}
+
+export function HoldingRow({ name, source, asOf, valuePaise, onPress }: { name: string; source: string; asOf: string; valuePaise: number; onPress?: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${source}, as of ${formatDay(asOf, true)}, ${formatINR(valuePaise)}`} onPress={onPress} className="min-h-[56px] flex-row items-center gap-3 py-2">
+      <View className="flex-1">
+        <Text variant="title-md" numberOfLines={1}>
+          {name}
+        </Text>
+        <Text variant="body-sm" className="text-on-surface-variant">
+          {source} · as of {formatDay(asOf, true)}
+        </Text>
+      </View>
+      <Money text={formatINR(valuePaise, { compact: true })} />
+    </Pressable>
+  );
+}
+
+export function SourceRow({ title, sub, badge, badgeTone = "info", actionLabel, onAction }: { title: string; sub?: string; badge?: string; badgeTone?: Tone; actionLabel?: string; onAction?: () => void }) {
+  const badgeBg = badgeTone === "success" ? "bg-success-container text-on-success-container" : badgeTone === "warning" ? "bg-warning-container text-on-warning-container" : badgeTone === "alert" ? "bg-secondary-container text-on-secondary-container" : "bg-surface-container-high text-on-surface-variant";
+  return (
+    <View className="min-h-[56px] flex-row items-center gap-3 py-2">
+      <View className="flex-1">
+        <View className="flex-row items-center gap-2">
+          <Text variant="title-md">{title}</Text>
+          {badge ? (
+            <Text variant="label-sm" className={`rounded-full px-2 ${badgeBg}`}>
+              {badge}
+            </Text>
+          ) : null}
+        </View>
+        {sub ? (
+          <Text variant="body-sm" className="text-on-surface-variant">
+            {sub}
+          </Text>
+        ) : null}
+      </View>
+      {actionLabel ? (
+        <Pressable accessibilityRole="button" onPress={onAction} className="min-h-[44px] justify-center px-3">
+          <Text variant="label-lg" className="text-primary">
+            {actionLabel}
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
