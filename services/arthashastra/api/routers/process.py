@@ -6,6 +6,7 @@ back; the server keeps nothing after the response.
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, time
 from functools import lru_cache
 from typing import Annotated
@@ -13,17 +14,26 @@ from zoneinfo import ZoneInfo
 
 import anyio
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from pydantic import ValidationError
 from starlette.formparsers import MultiPartParser
 
 from arthashastra.api.capped import capped_route
 from arthashastra.api.deps import CurrentPrincipal, current_principal, server_keys, unauthorized
 from arthashastra.api.errors import ProblemError
 from arthashastra.api.schemas.process import (
+    AssetOut,
+    CasOut,
     ClassifyIn,
     ClassifyOut,
     ClassifyResult,
+    ExcelMapping,
+    ExcelOut,
+    HoldingOut,
+    InstrumentOut,
+    InvestmentTxnOut,
     LabelOut,
     ParsedTxn,
+    SheetOut,
     SmsBatchIn,
     SmsBatchOut,
     SmsResult,
@@ -40,7 +50,9 @@ from arthashastra.classify.engine import (
 from arthashastra.classify.normalise import normalise
 from arthashastra.classify.seeds import engine_from_seeds
 from arthashastra.db.seed import load_seed_files
-from arthashastra.parsers.files import FileError, open_document
+from arthashastra.parsers.cas.parse import CasError, parse_cas
+from arthashastra.parsers.excel.parse import ExcelError, propose, read_assets
+from arthashastra.parsers.files import Document, FileError, open_document
 from arthashastra.parsers.sms.codes import extract_codes, mode_for
 from arthashastra.parsers.sms.filter import bank_header, is_otp
 from arthashastra.parsers.sms.parse import Ignored, ParsedSms, parse_sms
@@ -112,6 +124,9 @@ _PROBLEMS = {
         422,
         "This statement could not be read exactly, so nothing was imported.",
     ),
+    "unreadable-cas": (422, "This statement could not be read as a CAS, so nothing was imported."),
+    "unsupported-cas": (422, "Upload the CAS as a PDF."),
+    "unreadable-sheet": (422, "This sheet could not be read, so nothing was imported."),
 }
 
 
@@ -268,3 +283,112 @@ async def process_classify(request: Request, body: ClassifyIn, p: CurrentPrincip
             )
         )
     return ClassifyOut(results=results)
+
+
+def _open(data: bytes, protected: bool, password: str | None) -> Document:
+    try:
+        return open_document(data, protected=protected, password=password)
+    except FileError as exc:
+        raise _problem(exc.code) from None
+
+
+def _check_password_fields(protected: bool, password: str | None) -> None:
+    if protected and not password:
+        raise HTTPException(422, "Enter the password, or choose not password protected")
+    if password and not protected:
+        raise HTTPException(422, "Send a password only for a password protected file")
+
+
+def _cas(data: bytes, protected: bool, password: str | None) -> CasOut:
+    document = _open(data, protected, password)
+    try:
+        result = parse_cas(document)
+    except CasError as exc:
+        raise _problem("wrong-password" if exc.code == "wrong-password" else exc.code) from None
+    return CasOut(
+        source=result.source,
+        cas_type=result.cas_type,
+        period_from=result.period_from,
+        period_to=result.period_to,
+        instruments=[InstrumentOut(**vars(i)) for i in result.instruments],
+        holdings=[HoldingOut(**vars(h)) for h in result.holdings],
+        transactions=[InvestmentTxnOut(**vars(t)) for t in result.transactions],
+        warning_count=result.warning_count,
+    )
+
+
+@statement_router.post("/cas", response_model=CasOut)
+@limiter.limit(PROCESS_LIMIT)
+async def process_cas(
+    request: Request,
+    p: CurrentPrincipal,
+    file: Annotated[UploadFile, File()],
+    password_protected: Annotated[bool, Form()],
+    password: Annotated[str | None, Form(max_length=128)] = None,
+) -> CasOut:
+    """Instruments, holdings and investment transactions of a CAS. Read in memory, then
+    forgotten. The result has no name, PAN, address, phone or full folio number."""
+    _check_password_fields(password_protected, password)
+    data = await file.read()
+    return await anyio.to_thread.run_sync(
+        _cas, data, password_protected, password, limiter=_PARSING
+    )
+
+
+def _excel(
+    data: bytes, protected: bool, password: str | None, mapping: ExcelMapping | None
+) -> ExcelOut:
+    document = _open(data, protected, password)
+    try:
+        if mapping is None:
+            proposal = propose(document)
+            return ExcelOut(
+                sheets=[
+                    SheetOut(name=s.name, header_row=s.header_row, columns=s.columns)
+                    for s in proposal.sheets
+                ],
+                proposed=None
+                if proposal.sheet is None or proposal.header_row is None
+                else ExcelMapping(
+                    sheet=proposal.sheet, header_row=proposal.header_row, columns=proposal.columns
+                ),
+            )
+        read = read_assets(
+            document,
+            sheet=mapping.sheet,
+            header_row=mapping.header_row,
+            columns=mapping.columns,
+            default_kind=mapping.default_kind,
+        )
+    except ExcelError as exc:
+        raise ProblemError(
+            422,
+            f"urn:arthashastra:problem:{exc.code}",
+            "Upload refused",
+            _PROBLEMS["unreadable-sheet"][1] + f" Reason: {exc.code}.",
+        ) from None
+    return ExcelOut(assets=[AssetOut(**vars(a)) for a in read.assets], skipped=read.skipped)
+
+
+@statement_router.post("/excel", response_model=ExcelOut)
+@limiter.limit(PROCESS_LIMIT)
+async def process_excel(
+    request: Request,
+    p: CurrentPrincipal,
+    file: Annotated[UploadFile, File()],
+    password_protected: Annotated[bool, Form()],
+    password: Annotated[str | None, Form(max_length=128)] = None,
+    mapping: Annotated[str | None, Form(max_length=4000)] = None,
+) -> ExcelOut:
+    """Without ``mapping``: sheets and a proposed column mapping. With it (JSON): the assets."""
+    _check_password_fields(password_protected, password)
+    parsed: ExcelMapping | None = None
+    if mapping:
+        try:
+            parsed = ExcelMapping.model_validate(json.loads(mapping))
+        except (ValueError, ValidationError):
+            raise HTTPException(422, "The mapping is not valid") from None
+    data = await file.read()
+    return await anyio.to_thread.run_sync(
+        _excel, data, password_protected, password, parsed, limiter=_PARSING
+    )
