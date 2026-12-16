@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { accountList, activityList, categoryOptions, maskUpi, seedDemo, transactionDetail } from "../src/views/index";
+import { accountList, activityList, categoryOptions, dueCalendar, maskUpi, seedDemo, transactionDetail } from "../src/views/index";
 import type { SqlDb } from "../src/db/types";
 import { FakeServer, device, newKey } from "./helpers";
 
@@ -49,5 +49,21 @@ describe("category options", () => {
     expect(o.length).toBeGreaterThan(40);
     expect(o.find((c) => c.key === "spending.groceries")).toEqual({ key: "spending.groceries", name: "Groceries", group: "Spending" });
     expect(o.every((c) => c.key.includes("."))).toBe(true);
+  });
+});
+
+describe("recurring calendar", () => {
+  it("lays the due dates of a month on a Monday first grid", () => {
+    const cal = dueCalendar(db, "2026-12");
+    expect(cal.weeks.every((w) => w.length === 7)).toBe(true);
+    expect(cal.weeks[0]!.findIndex((c) => c?.dayOfMonth === 1)).toBe(1); // 1 Dec 2026 is a Tuesday
+    expect(cal.count).toBeGreaterThan(3);
+    const cells = cal.weeks.flat().filter((c) => c && c.items.length > 0);
+    expect(cells.reduce((n, c) => n + c!.items.length, 0)).toBe(cal.count);
+    expect(cal.totalPaise).toBeGreaterThan(0);
+  });
+  it("steps backward and forward, so other months show the same payments", () => {
+    expect(dueCalendar(db, "2026-10").count).toBeGreaterThan(0);
+    expect(dueCalendar(db, "2027-03").count).toBeGreaterThan(0);
   });
 });

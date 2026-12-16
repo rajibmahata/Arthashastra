@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { View } from "react-native";
-import { recurringView } from "@arthashastra/core/src/views/index";
-import { Card, CommitmentRow, DueRow, EmptyState, InfoBanner, RadarAlertCard, SegmentedToggle, StatTile, TabScreen, Text } from "../../components";
+import { dueCalendar, monthOf, recurringView, shiftMonth } from "@arthashastra/core/src/views/index";
+import { Card, CommitmentRow, DueRow, EmptyState, RadarAlertCard, SegmentedToggle, StatTile, TabScreen, Text } from "../../components";
 import type { IconName } from "../../components";
 import { useView } from "../../lib/device";
+import { formatINR } from "../../lib/format";
+import { Pressable } from "react-native";
+import { Icon } from "../../components";
 
 const ROWS = [
   { id: "emis", label: "EMIs", icon: "real_estate_agent" },
@@ -14,7 +17,9 @@ const ROWS = [
 
 export default function Recurring() {
   const [view, setView] = useState<"list" | "calendar">("list");
+  const [month, setMonth] = useState<string | null>(null);
   const { data: r } = useView((db, now) => recurringView(db, now));
+  const { data: cal } = useView((db, now) => dueCalendar(db, month ?? monthOf(new Date(now).toISOString())), [month]);
   return (
     <TabScreen title="Recurring radar">
       {r?.empty ? (
@@ -22,8 +27,8 @@ export default function Recurring() {
       ) : r ? (
         <>
           <SegmentedToggle options={[{ id: "list", label: "List" }, { id: "calendar", label: "Calendar" }] as const} value={view} onChange={setView} />
-          {view === "calendar" ? (
-            <InfoBanner tone="info" text="The calendar view is coming soon. The list shows every due date." />
+          {view === "calendar" && cal ? (
+            <Calendar cal={cal} onShift={(n) => setMonth(shiftMonth(cal.month, n))} />
           ) : null}
           <StatTile label="Fixed costs a month (excl. SIPs)" valuePaise={r.fixedCostsPaise} compact={false} />
           {r.radar.length > 0 ? (
@@ -54,5 +59,66 @@ export default function Recurring() {
         </>
       ) : null}
     </TabScreen>
+  );
+}
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+function Calendar({ cal, onShift }: { cal: ReturnType<typeof dueCalendar>; onShift: (n: number) => void }) {
+  const [y, m] = cal.month.split("-").map(Number) as [number, number];
+  const due = cal.weeks.flat().filter((c) => c && c.items.length > 0);
+  return (
+    <View className="gap-3">
+      <View className="flex-row items-center justify-between">
+        <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => onShift(-1)} className="h-11 w-11 items-center justify-center">
+          <Icon name="arrow_back" />
+        </Pressable>
+        <Text variant="title-lg" accessibilityRole="header">
+          {MONTHS[m - 1]} {y}
+        </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => onShift(1)} className="h-11 w-11 items-center justify-center">
+          <View style={{ transform: [{ rotate: "180deg" }] }}>
+            <Icon name="arrow_back" />
+          </View>
+        </Pressable>
+      </View>
+      <Text variant="body-sm" className="text-on-surface-variant">
+        {cal.count} payments, {formatINR(cal.totalPaise)} due this month
+      </Text>
+      <Card>
+        <View className="flex-row">
+          {DAYS.map((d) => (
+            <Text key={d} variant="label-sm" className="flex-1 text-center text-on-surface-variant">
+              {d}
+            </Text>
+          ))}
+        </View>
+        {cal.weeks.map((w, i) => (
+          <View key={i} className="flex-row">
+            {w.map((c, j) => (
+              <View key={j} className="min-h-[44px] flex-1 items-center py-1">
+                {c ? (
+                  <>
+                    <Text variant="body-sm" className={c.items.length > 0 ? "font-bold text-primary" : "text-on-surface-variant"}>
+                      {c.dayOfMonth}
+                    </Text>
+                    {c.items.length > 0 ? <View className="mt-1 h-1.5 w-1.5 rounded-full bg-primary" /> : null}
+                  </>
+                ) : null}
+              </View>
+            ))}
+          </View>
+        ))}
+      </Card>
+      <Card>
+        {due.length === 0 ? <Text variant="body-md">Nothing is due this month.</Text> : null}
+        {due.flatMap((c) =>
+          c!.items.map((it) => (
+            <DueRow key={`${c!.day}-${it.id}`} name={it.name} sub={it.kind} whenText={`${c!.dayOfMonth} ${MONTHS[m - 1]}`} amountPaise={it.amountPaise} daysUntil={0} tone="neutral" />
+          )),
+        )}
+      </Card>
+    </View>
   );
 }

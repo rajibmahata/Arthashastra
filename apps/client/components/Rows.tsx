@@ -76,8 +76,8 @@ export function TxnRow({ txn, onPress, quickChips, onChip }: { txn: TxnView; onP
   );
 }
 
-export function DueRow({ name, sub, amountPaise, daysUntil, tone = "neutral", icon = "event_repeat" }: { name: string; sub?: string; amountPaise: number; daysUntil: number; tone?: "good" | "warn" | "bad" | "neutral"; icon?: IconName }) {
-  const when = dueWords(daysUntil);
+export function DueRow({ name, sub, amountPaise, daysUntil, tone = "neutral", icon = "event_repeat", whenText }: { name: string; sub?: string; amountPaise: number; daysUntil: number; whenText?: string; tone?: "good" | "warn" | "bad" | "neutral"; icon?: IconName }) {
+  const when = whenText ?? dueWords(daysUntil);
   return (
     <View accessible accessibilityLabel={`${name}, ${formatINR(amountPaise)}, ${when}`} className="min-h-[56px] flex-row items-center gap-3 py-2">
       <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-container-high">

@@ -1,7 +1,7 @@
 // Read models for the tab screens: pure queries over the device database. Nothing here writes.
 // Money is integer paise. Months are IST calendar months (docs/05 agent 11).
 import type { Row, SqlDb } from "../db/types";
-import { addDays, dayDiff } from "../agents/days";
+import { addDays, addMonths, dayDiff } from "../agents/days";
 import { istDay } from "../agents/ledger";
 import { lastBalance, openAlerts, textFor } from "../agents/alerts";
 import { netWorth, type NetWorth } from "../agents/portfolio";
@@ -463,4 +463,67 @@ export function transactionDetail(db: SqlDb, id: string): TransactionDetail | nu
     notes: str(t["notes"]),
     balancePaise: typeof t["balance_after_paise"] === "number" ? t["balance_after_paise"] : null,
   };
+}
+
+// ------------------------------------------------------------------ recurring calendar (S4)
+
+export interface CalendarDue {
+  id: string;
+  name: string;
+  kind: string;
+  amountPaise: number;
+}
+export interface CalendarCell {
+  day: string;
+  dayOfMonth: number;
+  items: CalendarDue[];
+}
+export interface DueCalendar {
+  month: string;
+  /** Weeks from Monday to Sunday; null pads the days of the neighbouring months. */
+  weeks: (CalendarCell | null)[][];
+  totalPaise: number;
+  count: number;
+}
+
+const STEP: Record<string, { months?: number; days?: number }> = { weekly: { days: 7 }, monthly: { months: 1 }, quarterly: { months: 3 }, yearly: { months: 12 } };
+
+/** Due dates of every active repeating payment in a month, found by stepping its next due date back and forward. */
+export function dueCalendar(db: SqlDb, month: string): DueCalendar {
+  const first = `${month}-01`;
+  const last = addDays(addMonths(first, 1), -1);
+  const byDay = new Map<string, CalendarDue[]>();
+  let totalPaise = 0;
+  let count = 0;
+  const rows = db.all<Row>(
+    `SELECT s.id, s.kind, s.interval, s.amount_typical_paise AS amount, s.next_due_on AS due, c.name AS name, c.alias AS alias
+       FROM recurring_series s LEFT JOIN counterparties c ON c.id = s.counterparty_id
+      WHERE s.deleted = 0 AND s.active = 1 AND s.kind != 'income' AND s.next_due_on IS NOT NULL`,
+  );
+  for (const r of rows) {
+    const step = STEP[str(r["interval"])];
+    if (!step) continue;
+    const base = str(r["due"]);
+    const at = (k: number): string => (step.days ? addDays(base, k * step.days) : addMonths(base, k * (step.months ?? 1)));
+    for (let k = -400; k <= 400; k++) {
+      const d = at(k);
+      if (d > last) break;
+      if (d < first) continue;
+      const item: CalendarDue = { id: str(r["id"]), name: str(r["alias"]) || str(r["name"]) || "Recurring payment", kind: str(r["kind"]), amountPaise: num(r["amount"]) };
+      byDay.set(d, [...(byDay.get(d) ?? []), item]);
+      totalPaise += item.amountPaise;
+      count += 1;
+    }
+  }
+  const lead = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7; // Monday first
+  const days = Number(last.slice(8));
+  const cells: (CalendarCell | null)[] = [...Array<null>(lead).fill(null)];
+  for (let d = 1; d <= days; d++) {
+    const day = `${month}-${String(d).padStart(2, "0")}`;
+    cells.push({ day, dayOfMonth: d, items: byDay.get(day) ?? [] });
+  }
+  while (cells.length % 7 !== 0) cells.push(null);
+  const weeks: (CalendarCell | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return { month, weeks, totalPaise, count };
 }
