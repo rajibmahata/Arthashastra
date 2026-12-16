@@ -31,3 +31,12 @@ Thumbs.db
 # backups
 backups/
 infra/vps/vps.env
+
+# Expo prebuild output (generated from app.json by `expo prebuild`)
+apps/client/android/
+apps/client/ios/
+*.keystore
+*.jks
+
+# Native module build output
+apps/client/modules/*/android/build/

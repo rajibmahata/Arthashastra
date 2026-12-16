@@ -18,6 +18,8 @@ import {
   type Vault,
 } from "@arthashastra/core/src/auth/index";
 import { ADMIN_PUBLIC_KEY, API_URL } from "./config";
+import { biometrics } from "./biometrics";
+import { disableBackground } from "./background";
 import { vaultStore } from "./vault-store";
 
 export type Status = "loading" | "signed-out" | "locked" | "signed-in";
@@ -43,6 +45,8 @@ interface Auth {
   signIn(email: string, password: string): Promise<void>;
   verifyCode(code: string): Promise<void>;
   unlock(password: string): Promise<void>;
+  /** With the Data Key from the fingerprint (Android). */
+  unlockWithKey(dk: Uint8Array): Promise<void>;
   changePassword(current: string, next: string): Promise<void>;
   lock(): void;
   signOut(): Promise<void>;
@@ -80,6 +84,17 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
     setPending(null);
     setStatus("signed-in");
   }, []);
+
+  /** A local unlock: the Data Key opens the data; the access token is refreshed if the network allows. */
+  const openWith = useCallback(
+    async (dk: Uint8Array) => {
+      if (!vault) throw new Error("Sign in again");
+      const token = (await refreshSession(api).catch(() => null)) ?? "";
+      setSession({ accessToken: token, dk, role: vault.role ?? "user", recoveryMode: vault.recoveryMode ?? "admin", mustChangePassword: false, recoveryCodesLeft: null, vault });
+      setStatus("signed-in");
+    },
+    [api, vault],
+  );
 
   const value = useMemo<Auth>(
     () => ({
@@ -119,11 +134,10 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
       },
       async unlock(password) {
         if (!vault) throw new Error("Sign in again");
-        const dk = await unlockWithPassword(vault, password);
-        const token = (await refreshSession(api)) ?? "";
-        const s: Session = { accessToken: token, dk, role: vault.role ?? "user", recoveryMode: vault.recoveryMode ?? "admin", mustChangePassword: false, recoveryCodesLeft: null, vault };
-        setSession(s);
-        setStatus("signed-in");
+        await openWith(await unlockWithPassword(vault, password));
+      },
+      async unlockWithKey(dk) {
+        await openWith(dk);
       },
       async changePassword(current, next) {
         if (!session) throw new Error("Sign in again");
@@ -139,6 +153,8 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
         } catch {
           // offline: the local sign out still happens
         }
+        if (vault) await biometrics.disable(vault.email);
+        await disableBackground().catch(() => undefined);
         await vaultStore.clear();
         setSession(null);
         setVault(null);
@@ -166,7 +182,7 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
         setVerified(null);
       },
     }),
-    [status, session, vault, signedUp, pending, verified, draft, api, open],
+    [status, session, vault, signedUp, pending, verified, draft, api, open, openWith],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

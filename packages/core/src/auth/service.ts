@@ -265,5 +265,7 @@ export function explain(err: unknown): string {
     if (err.status >= 500) return "The server had a problem. Try again in a moment";
     return err.message;
   }
+  // Anything that is not an answer from the server (a network failure, or a crypto failure on this device) lands here.
+  console.warn("auth: unexpected error", err instanceof Error ? `${err.name}: ${err.message}` : String(err));
   return "Cannot reach the server. Check your connection";
 }

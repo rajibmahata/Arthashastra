@@ -1,5 +1,6 @@
 // Key handling (docs/12 section 3). Same bytes as tools/recover/arthashastra_recover/crypto.py.
 // Blob: 0x01 || nonce (24) || XChaCha20-Poly1305 ciphertext. Associated data names the purpose.
+import { sha256 } from "@noble/hashes/sha2.js";
 import _sodium from "libsodium-wrappers-sumo";
 
 export const MODULE = "crypto" as const;
@@ -49,12 +50,23 @@ export async function derivePasswordKeys(
   return { authKey: out.slice(0, 32), wrapKey: out.slice(32) };
 }
 
+const strict = new TextDecoder("utf-8", { fatal: true });
+/** Associated data is always a short text naming the purpose. The React Native libsodium build takes it as a string only,
+ * so it is passed as text; the bytes are the same UTF-8. */
+function adText(ad: Uint8Array): string {
+  try {
+    return strict.decode(ad);
+  } catch {
+    throw new CryptoError("associated data must be text");
+  }
+}
+
 /** `nonce` is for test vectors only; leave it out everywhere else. */
 export async function lock(key: Uint8Array, plaintext: Uint8Array, ad: Uint8Array, nonce?: Uint8Array): Promise<Uint8Array> {
   const s = await ready();
   if (key.length !== KEY_BYTES) throw new CryptoError("key must be 32 bytes");
   const n = nonce ?? s.randombytes_buf(NONCE_BYTES);
-  const body = s.crypto_aead_xchacha20poly1305_ietf_encrypt(plaintext, ad, null, n, key);
+  const body = s.crypto_aead_xchacha20poly1305_ietf_encrypt(plaintext, adText(ad), null, n, key);
   const out = new Uint8Array(1 + n.length + body.length);
   out[0] = VERSION;
   out.set(n, 1);
@@ -71,7 +83,7 @@ export async function unlock(key: Uint8Array, blob: Uint8Array, ad: Uint8Array):
     return s.crypto_aead_xchacha20poly1305_ietf_decrypt(
       null,
       blob.slice(1 + NONCE_BYTES),
-      ad,
+      adText(ad),
       blob.slice(1, 1 + NONCE_BYTES),
       key,
     );
@@ -90,7 +102,7 @@ export async function subKey(dk: Uint8Array, label: string): Promise<Uint8Array>
 export async function searchHasher(dk: Uint8Array): Promise<(text: string) => string> {
   const sodium = await ready();
   const key = await subKey(dk, "search");
-  return (text) => sodium.to_hex(sodium.crypto_generichash(32, sodium.from_string(text), key));
+  return (text) => sodium.to_hex(sodium.crypto_generichash(32, enc.encode(text), key));
 }
 
 export async function generateDataKey(): Promise<Uint8Array> {
@@ -116,13 +128,17 @@ export async function hex(bytes: Uint8Array): Promise<string> {
   return (await ready()).to_hex(bytes);
 }
 export async function fromHex(text: string): Promise<Uint8Array> {
-  return (await ready()).from_hex(text);
+  // Written out because the React Native libsodium build has no from_hex.
+  if (text.length % 2 !== 0 || /[^0-9a-fA-F]/.test(text)) throw new CryptoError("not hex");
+  const out = new Uint8Array(text.length / 2);
+  for (let i = 0; i < out.length; i++) out[i] = parseInt(text.slice(2 * i, 2 * i + 2), 16);
+  return out;
 }
 
 /** SHA-256 of a UTF-8 text as lower case hex. Used for source_hash of inputs. */
 export async function sha256Hex(text: string): Promise<string> {
   const s = await ready();
-  return s.to_hex(s.crypto_hash_sha256(s.from_string(text)));
+  return s.to_hex(sha256(enc.encode(text))); // pure JS: the React Native libsodium build has no SHA-256 binding
 }
 
 export async function toBase64(bytes: Uint8Array): Promise<string> {
