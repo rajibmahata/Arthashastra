@@ -99,17 +99,14 @@ cd /opt/arthashastra
 sh infra/vps/deploy.sh
 ```
 
-It builds the image, starts db, api, worker, web, caddy and backup, runs migrations and
+It builds the image, starts every service in the compose file (removing ones that no longer exist), runs migrations and
 seeds, waits for health on `127.0.0.1:8088`, then tries `https://arthashastra.learnzzy.com`.
 
 ## 7. Create the owner account
 
-```sh
-docker compose --env-file infra/vps/vps.env -f infra/docker-compose.yml -f infra/docker-compose.vps.yml \
-  exec api python -m arthashastra.cli create-user
-```
-
-Email and password are prompted. Scan the TOTP QR and store the recovery codes.
+Open `https://arthashastra.learnzzy.com` and sign up. Signup closes after the first
+account (`ALLOW_SIGNUP=false`). To let testers in later, set `ALLOW_SIGNUP=true` in
+`infra/vps/vps.env` and run `deploy.sh` again.
 
 ## Updating
 

@@ -14,7 +14,7 @@ done
 PORT="${PROXIED_PORT:-8088}"
 COMPOSE="docker compose --env-file $ENV_FILE -f infra/docker-compose.yml -f infra/docker-compose.vps.yml"
 
-$COMPOSE up -d --build --wait api worker db web caddy backup
+$COMPOSE up -d --build --wait --remove-orphans
 
 i=0
 until body="$(curl -sf -H "Host: ${APP_DOMAIN}" "http://127.0.0.1:${PORT}/api/v1/health")"; do
