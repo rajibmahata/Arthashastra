@@ -386,3 +386,9 @@ def parse_statement(document: Document, *, card: bool = False) -> list[Statement
         raise StatementError("too-many-lines")
     _check_balances(lines)
     return lines
+
+
+# Cell readers shared with the Excel tracker import (parsers/excel).
+text_cell = _text
+money_cell = _money
+date_cell = _date

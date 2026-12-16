@@ -105,7 +105,77 @@ export interface TrainResult {
   eval_accuracy: number | null;
 }
 
+export interface CasInstrument {
+  key: string;
+  isin: string | null;
+  amfi: string | null;
+  name: string;
+  kind: "mutual_fund" | "equity" | "bond" | "nps";
+}
+
+export interface CasHolding {
+  instrument_key: string;
+  folio_last4: string | null;
+  units: string;
+  nav: string;
+  value_paise: number;
+  as_of: string | null;
+}
+
+export interface CasTxn {
+  instrument_key: string;
+  folio_last4: string | null;
+  date: string;
+  kind: string;
+  units: string | null;
+  amount_paise: number | null;
+  nav: string | null;
+}
+
+export interface CasResult {
+  source: string;
+  cas_type: string | null;
+  period_from: string;
+  period_to: string;
+  instruments: CasInstrument[];
+  holdings: CasHolding[];
+  transactions: CasTxn[];
+  warning_count: number;
+}
+
+export interface FileRequest {
+  file: Blob;
+  filename: string;
+  passwordProtected: boolean;
+  password?: string;
+}
+
+export interface ExcelMapping {
+  sheet: string;
+  header_row: number;
+  columns: Record<string, string>;
+  default_kind?: string;
+}
+
+export interface ExcelAsset {
+  name: string;
+  kind: string;
+  value_paise: number;
+  maturity_on: string | null;
+  premium_due_on: string | null;
+}
+
+export interface ExcelResult {
+  sheets: { name: string; header_row: number; columns: string[] }[] | null;
+  proposed: ExcelMapping | null;
+  assets: ExcelAsset[] | null;
+  skipped: number;
+}
+
 export interface ProcessApi {
+  cas(req: FileRequest): Promise<CasResult>;
+  /** Without a mapping: sheets and a proposed mapping. With one: the assets. */
+  excel(req: FileRequest & { mapping?: ExcelMapping }): Promise<ExcelResult>;
   /** Layers 1 to 5 of the rule engine. At most 500 per call. */
   classify(items: ClassifyItem[], userRules: UserRuleSnapshot[]): Promise<{ ref: string; label: LabelResult | null }[]>;
   /** Fit a model on labelled examples; the server keeps nothing. */
@@ -144,6 +214,20 @@ export function httpProcessApi(fetchFn: FetchLike, baseUrl: string, getToken: ()
     if (!res.ok) throw new ProcessHttpError(res.status, `${path} failed with ${res.status}`);
     return (await res.json()) as T;
   }
+  async function postFile<T>(path: string, req: FileRequest, extra: Record<string, string> = {}): Promise<T> {
+    const form = new FormData();
+    form.append("file", req.file, req.filename);
+    form.append("password_protected", req.passwordProtected ? "true" : "false");
+    if (req.passwordProtected && req.password) form.append("password", req.password);
+    for (const [k, v] of Object.entries(extra)) form.append(k, v);
+    const res = await fetchFn(`${baseUrl}/api/v1${path}`, { method: "POST", headers: { Authorization: `Bearer ${await getToken()}` }, body: form });
+    if (!res.ok) {
+      const type = ((await res.json().catch(() => ({}))) as { type?: string }).type ?? "";
+      const code = type.startsWith("urn:arthashastra:problem:") ? type.slice("urn:arthashastra:problem:".length) : null;
+      throw new ProcessHttpError(res.status, `${path} failed with ${res.status}`, code);
+    }
+    return (await res.json()) as T;
+  }
   return {
     async sms(messages) {
       const res = await fetchFn(`${baseUrl}/api/v1/process/sms`, {
@@ -153,6 +237,12 @@ export function httpProcessApi(fetchFn: FetchLike, baseUrl: string, getToken: ()
       });
       if (!res.ok) throw new ProcessHttpError(res.status, `process/sms failed with ${res.status}`);
       return ((await res.json()) as { results: SmsResult[] }).results;
+    },
+    async cas(req) {
+      return postFile<CasResult>("/process/cas", req);
+    },
+    async excel(req) {
+      return postFile<ExcelResult>("/process/excel", req, req.mapping ? { mapping: JSON.stringify(req.mapping) } : {});
     },
     async classify(items, userRules) {
       const out = await postJson<{ results: { ref: string; label: LabelResult | null }[] }>("/process/classify", {

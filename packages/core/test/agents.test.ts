@@ -25,6 +25,12 @@ const ist = (day: string, time = "10:00:00"): string => `${day}T${time}+05:30`;
 const at = (day: string, time = "10:00:00"): number => Date.parse(ist(day, time));
 
 const api: ProcessApi = {
+  cas: async () => {
+    throw new Error("unused");
+  },
+  excel: async () => {
+    throw new Error("unused");
+  },
   classify: async (items) => items.map((i) => ({ ref: i.ref, label: null })),
   train: async () => ({ trained: false, reason: "unused", weights: null, eval_accuracy: null }),
   sms: async () => {

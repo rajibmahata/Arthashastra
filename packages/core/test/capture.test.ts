@@ -39,6 +39,12 @@ class FakeProcess implements ProcessApi {
   async train(): Promise<never> {
     throw new Error("not used");
   }
+  async cas(): Promise<never> {
+    throw new Error("not used");
+  }
+  async excel(): Promise<never> {
+    throw new Error("not used");
+  }
   async statement(): Promise<never> {
     throw new Error("not used");
   }

@@ -12,3 +12,4 @@ export * from "./alerts";
 export * from "./recurring";
 export * from "./validate";
 export * from "./pipeline";
+export * from "./portfolio";

@@ -30,6 +30,7 @@ dependencies = [
   "scikit-learn>=1.10.0",
   "joblib>=1.6.0",
   "openai>=3.69.1",
+  "casparser>=1.5.0",
 ]
 
 [dependency-groups]

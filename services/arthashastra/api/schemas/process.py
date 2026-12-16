@@ -158,3 +158,72 @@ class LlmOut(BaseModel):
     text: str
     input_tokens: int
     output_tokens: int
+
+
+class InstrumentOut(BaseModel):
+    key: str
+    isin: str | None
+    amfi: str | None
+    name: str
+    kind: Literal["mutual_fund", "equity", "bond", "nps"]
+
+
+class HoldingOut(BaseModel):
+    instrument_key: str
+    folio_last4: str | None
+    units: str  # exact decimal text
+    nav: str
+    value_paise: int
+    as_of: str | None
+
+
+class InvestmentTxnOut(BaseModel):
+    instrument_key: str
+    folio_last4: str | None
+    date: str
+    kind: str
+    units: str | None
+    amount_paise: int | None
+    nav: str | None
+
+
+class CasOut(BaseModel):
+    source: str
+    cas_type: str | None
+    period_from: str
+    period_to: str
+    instruments: list[InstrumentOut]
+    holdings: list[HoldingOut]
+    transactions: list[InvestmentTxnOut]
+    # Rows the parser could not confirm; the owner is asked to check the statement.
+    warning_count: int
+
+
+class SheetOut(BaseModel):
+    name: str
+    header_row: int
+    columns: list[str]
+
+
+class ExcelMapping(_In):
+    sheet: str = Field(max_length=100)
+    header_row: int = Field(ge=1, le=100)
+    columns: dict[str, str]
+    default_kind: str = Field(default="other", max_length=16)
+
+
+class AssetOut(BaseModel):
+    name: str
+    kind: str
+    value_paise: int
+    maturity_on: str | None
+    premium_due_on: str | None
+
+
+class ExcelOut(BaseModel):
+    """Without a mapping: sheets and a proposed mapping. With one: the assets read."""
+
+    sheets: list[SheetOut] | None = None
+    proposed: ExcelMapping | None = None
+    assets: list[AssetOut] | None = None
+    skipped: int = 0
