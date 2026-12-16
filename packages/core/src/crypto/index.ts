@@ -85,6 +85,14 @@ export async function subKey(dk: Uint8Array, label: string): Promise<Uint8Array>
   return (await ready()).crypto_generichash(32, enc.encode(label), dk);
 }
 
+/** A keyed hash for matching without showing the text (names in rules). Same text, same hash,
+ * on every device that has the DK. */
+export async function searchHasher(dk: Uint8Array): Promise<(text: string) => string> {
+  const sodium = await ready();
+  const key = await subKey(dk, "search");
+  return (text) => sodium.to_hex(sodium.crypto_generichash(32, sodium.from_string(text), key));
+}
+
 export async function generateDataKey(): Promise<Uint8Array> {
   return randomBytes(KEY_BYTES);
 }

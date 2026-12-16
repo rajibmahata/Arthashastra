@@ -5,3 +5,5 @@ export * from "./sms-filter";
 export * from "./ledger";
 export * from "./capture";
 export * from "./statement";
+export * from "./label";
+export { SYSTEM_CATEGORIES, CATEGORIES_VERSION } from "./categories";

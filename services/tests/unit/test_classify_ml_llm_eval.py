@@ -22,12 +22,15 @@ def samples(n: int = 30) -> list[ml.Sample]:
     return out
 
 
-def test_model_learns_and_round_trips() -> None:
+def test_model_learns() -> None:
     model = ml.train(samples())
     assert model is not None and model.accuracy > 0.9 and model.labels == 60
-    again = ml.load(ml.dump(model))
-    category, probability = again.predict("TASTY BITES 7", ("UPI",), "upi", "debit", 20_000)  # type: ignore[misc]
+    category, probability = model.predict("TASTY BITES 7", ("UPI",), "upi", "debit", 20_000)  # type: ignore[misc]
     assert category == CATEGORIES[0] and 0 < probability <= 1
+    weights = ml.export_weights(model)
+    assert weights["classes"] == sorted(CATEGORIES[:2])
+    assert len(weights["coef"]) == 1  # two classes: one row
+    assert len(weights["vocab"]) == len(weights["idf"]) <= ml.MAX_FEATURES
 
 
 def test_too_few_labels_or_one_category_gives_no_model() -> None:

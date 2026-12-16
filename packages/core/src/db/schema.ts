@@ -44,9 +44,13 @@ const v2: string[] = [
   `CREATE INDEX ix_transaction_sources_hash ON transaction_sources(source_hash)`,
 ];
 
+// v3 (M6): the permanent key of a system category (the id is cat:<key> on every device).
+const v3: string[] = [`ALTER TABLE categories ADD COLUMN key TEXT`];
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, statements: v1 },
   { version: 2, statements: v2 },
+  { version: 3, statements: v3 },
 ];
 
 /** Tables whose rows travel in change records. sync_state and sync_outbox never do. */

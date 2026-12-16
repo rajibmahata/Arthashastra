@@ -56,7 +56,60 @@ export interface StatementRequest {
   card?: boolean;
 }
 
+export interface ClassifyItem {
+  ref: string;
+  counterparty: string | null;
+  direction: "debit" | "credit";
+  amount_paise: number;
+  mode: string;
+  codes: string[];
+  counterparty_hmac: string;
+  counterparty_kind?: string | null;
+  own_payment_id_kind?: "card" | "wallet" | "upi" | null;
+  counterparty_is_own_bank?: boolean;
+  day_of_month?: number;
+  recurring_kind?: string | null;
+  same_amount_as_series?: boolean;
+}
+
+export interface UserRuleSnapshot {
+  id: string;
+  priority: number;
+  flow_type: string;
+  category_key: string;
+  conditions: unknown;
+}
+
+export interface LabelResult {
+  flow_type: string;
+  category_key: string;
+  confidence: number;
+  rule_id: string;
+  label_source: string;
+  merchant: string | null;
+}
+
+export interface TrainExample {
+  text: string;
+  mode: string;
+  direction: "debit" | "credit";
+  amount_bucket: number;
+  codes: string[];
+  label: string;
+}
+
+export interface TrainResult {
+  trained: boolean;
+  reason: string | null;
+  weights: Record<string, unknown> | null;
+  eval_accuracy: number | null;
+}
+
 export interface ProcessApi {
+  /** Layers 1 to 5 of the rule engine. At most 500 per call. */
+  classify(items: ClassifyItem[], userRules: UserRuleSnapshot[]): Promise<{ ref: string; label: LabelResult | null }[]>;
+  /** Fit a model on labelled examples; the server keeps nothing. */
+  train(examples: TrainExample[]): Promise<TrainResult>;
   /** At most 500 messages per call. */
   sms(messages: SmsIn[]): Promise<SmsResult[]>;
   statement(req: StatementRequest): Promise<StatementResult>;
@@ -82,6 +135,15 @@ export class ProcessHttpError extends Error {
 }
 
 export function httpProcessApi(fetchFn: FetchLike, baseUrl: string, getToken: () => Promise<string>): ProcessApi {
+  async function postJson<T>(path: string, body: unknown): Promise<T> {
+    const res = await fetchFn(`${baseUrl}/api/v1${path}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${await getToken()}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new ProcessHttpError(res.status, `${path} failed with ${res.status}`);
+    return (await res.json()) as T;
+  }
   return {
     async sms(messages) {
       const res = await fetchFn(`${baseUrl}/api/v1/process/sms`, {
@@ -91,6 +153,16 @@ export function httpProcessApi(fetchFn: FetchLike, baseUrl: string, getToken: ()
       });
       if (!res.ok) throw new ProcessHttpError(res.status, `process/sms failed with ${res.status}`);
       return ((await res.json()) as { results: SmsResult[] }).results;
+    },
+    async classify(items, userRules) {
+      const out = await postJson<{ results: { ref: string; label: LabelResult | null }[] }>("/process/classify", {
+        transactions: items,
+        rules_snapshot: { user_rules: userRules },
+      });
+      return out.results;
+    },
+    async train(examples) {
+      return postJson<TrainResult>("/ml/train", { examples });
     },
     async statement(req) {
       const form = new FormData();

@@ -7,6 +7,7 @@ back; the server keeps nothing after the response.
 from __future__ import annotations
 
 from datetime import datetime, time
+from functools import lru_cache
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
@@ -18,6 +19,10 @@ from arthashastra.api.capped import capped_route
 from arthashastra.api.deps import CurrentPrincipal, current_principal, server_keys, unauthorized
 from arthashastra.api.errors import ProblemError
 from arthashastra.api.schemas.process import (
+    ClassifyIn,
+    ClassifyOut,
+    ClassifyResult,
+    LabelOut,
     ParsedTxn,
     SmsBatchIn,
     SmsBatchOut,
@@ -25,6 +30,16 @@ from arthashastra.api.schemas.process import (
     StatementLineOut,
     StatementOut,
 )
+from arthashastra.classify.engine import (
+    ConditionError,
+    Engine,
+    EngineRule,
+    TxnView,
+    check_user_conditions,
+)
+from arthashastra.classify.normalise import normalise
+from arthashastra.classify.seeds import engine_from_seeds
+from arthashastra.db.seed import load_seed_files
 from arthashastra.parsers.files import FileError, open_document
 from arthashastra.parsers.sms.codes import extract_codes, mode_for
 from arthashastra.parsers.sms.filter import bank_header, is_otp
@@ -144,6 +159,10 @@ async def _signed_in(request: Request) -> None:
             raise unauthorized()
 
 
+classify_router = APIRouter(
+    prefix="/process", tags=["process"], dependencies=[Depends(current_principal)]
+)
+
 statement_router = APIRouter(
     prefix="/process",
     tags=["process"],
@@ -176,3 +195,76 @@ async def process_statement(
         period_from=min(line.date for line in lines),
         period_to=max(line.date for line in lines),
     )
+
+
+@lru_cache(maxsize=1)
+def _system() -> tuple[Engine, frozenset[str]]:
+    data = load_seed_files()
+    return engine_from_seeds(data), frozenset(c.key for c in data.categories)
+
+
+def _engine_with(user_rules: list[EngineRule]) -> Engine:
+    base, _ = _system()
+    rules = [r for rules in base.by_layer.values() for r in rules] + user_rules
+    return Engine(rules, base.directory)
+
+
+@classify_router.post("/classify", response_model=ClassifyOut)
+@limiter.limit(PROCESS_LIMIT)
+async def process_classify(request: Request, body: ClassifyIn, p: CurrentPrincipal) -> ClassifyOut:
+    """Layers 1 to 5 over the minimal fields. The device adds its learned model (layer 6)."""
+    _, known = _system()
+    user_rules: list[EngineRule] = []
+    for rule in body.rules_snapshot.user_rules:
+        try:
+            check_user_conditions(rule.conditions)
+        except ConditionError as exc:
+            raise HTTPException(422, f"Rule {rule.id}: {exc}") from None
+        if rule.category_key not in known:
+            raise HTTPException(422, f"Rule {rule.id}: unknown category")
+        user_rules.append(
+            EngineRule(
+                f"user.{rule.id}",
+                "user",
+                rule.priority,
+                rule.conditions,
+                rule.flow_type,
+                rule.category_key,
+            )
+        )
+    engine = _engine_with(user_rules)
+    results = []
+    for item in body.transactions:
+        n = normalise(item.counterparty or "")
+        text = " ".join([n.match_text, *item.codes]).strip().upper()
+        view = TxnView(
+            direction=item.direction,
+            amount_paise=item.amount_paise,
+            mode=item.mode,
+            text=text,
+            counterparty=n.match_text,
+            counterparty_hmac=item.counterparty_hmac,
+            counterparty_kind=item.counterparty_kind,
+            own_payment_id_kind=item.own_payment_id_kind,
+            counterparty_is_own_bank=item.counterparty_is_own_bank,
+            day_of_month=item.day_of_month,
+            recurring_kind=item.recurring_kind,
+            same_amount_as_series=item.same_amount_as_series,
+        )
+        found = engine.classify(view)
+        results.append(
+            ClassifyResult(
+                ref=item.ref,
+                label=None
+                if found is None
+                else LabelOut(
+                    flow_type=found.flow_type,
+                    category_key=found.category_key,
+                    confidence=found.confidence,
+                    rule_id=found.rule_id,
+                    label_source=found.source,
+                    merchant=found.merchant,
+                ),
+            )
+        )
+    return ClassifyOut(results=results)
