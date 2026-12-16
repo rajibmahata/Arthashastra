@@ -1,0 +1,100 @@
+import { useLocalSearchParams } from "expo-router";
+import { useState } from "react";
+import { Pressable, View } from "react-native";
+import { correctLabel } from "@arthashastra/core/src/agents/label";
+import { categoryOptions, transactionDetail } from "@arthashastra/core/src/views/index";
+import { Card, EmptyState, FormError, InfoBanner, Money, PrimaryButton, SecondaryButton, Sheet, SubScreen, Text, TextField, ToggleRow } from "../components";
+import { useAction } from "../lib/account";
+import { useDevice, useView } from "../lib/device";
+import { formatDay, formatINR } from "../lib/format";
+
+const Line = ({ label, value }: { label: string; value: string }) => (
+  <View className="flex-row justify-between gap-4 py-1">
+    <Text variant="body-sm" className="text-on-surface-variant">
+      {label}
+    </Text>
+    <Text variant="body-md" className="flex-1 text-right">
+      {value}
+    </Text>
+  </View>
+);
+
+/** S2 and the review step of S1: what the app knows about one payment, why it is labelled so, and a one-tap fix that can be remembered. */
+export default function Transaction() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const device = useDevice();
+  const { data: t } = useView((db) => (id ? transactionDetail(db, id) : null), [id]);
+  const { data: options } = useView((db) => categoryOptions(db));
+  const [pick, setPick] = useState(false);
+  const [remember, setRemember] = useState(true);
+  const [note, setNote] = useState<string | null>(null);
+  const [notes, setNotes] = useState<string | null>(null);
+  const { error, run } = useAction();
+
+  if (t === null && device.phase === "ready") return <SubScreen title="Transaction" back="/activity"><EmptyState icon="receipt_long" title="Not found" text="This transaction is no longer on this device." /></SubScreen>;
+  if (!t) return <SubScreen title="Transaction" back="/activity"><Text variant="body-md">Loading</Text></SubScreen>;
+
+  const choose = (key: string) =>
+    run(async () => {
+      const r = await correctLabel(device.env!, t.id, key, { remember });
+      setPick(false);
+      device.refresh();
+      setNote(remember && r.relabelled > 0 ? `Saved. ${r.relabelled} earlier payments to ${t.payee} were labelled the same way` : "Saved");
+    });
+  const groups = [...new Set(options?.map((o) => o.group) ?? [])];
+
+  return (
+    <SubScreen title={t.payee} back="/activity">
+      <Card>
+        <Money text={formatINR(t.direction === "credit" ? t.amountPaise : -t.amountPaise, { signed: true })} variant="display-lg-mobile" />
+        <Text variant="body-md" className="text-on-surface-variant">
+          {formatDay(t.day, true)} at {t.time}
+        </Text>
+      </Card>
+      {t.needsReview ? <InfoBanner tone="warning" text="The app is not sure about this one. Choose a category below" /> : null}
+      {note ? <InfoBanner tone="success" text={note} /> : null}
+      <Card>
+        <Line label="Category" value={t.categoryName ?? "Not labelled yet"} />
+        <Line label="Labelled by" value={t.labelledBy} />
+        {t.confidence !== null ? <Line label="Confidence" value={`${Math.round(t.confidence * 100)} percent`} /> : null}
+        {t.ruleId ? <Line label="Rule" value={t.ruleId} /> : null}
+        {t.account ? <Line label="Account" value={t.account} /> : null}
+        <Line label="How it was paid" value={t.mode} />
+        {t.codes.length > 0 ? <Line label="Bank codes" value={t.codes.join(", ")} /> : null}
+        {t.sources.length > 0 ? <Line label="Seen in" value={t.sources.join(" and ")} /> : null}
+        {t.balancePaise !== null ? <Line label="Balance after" value={formatINR(t.balancePaise)} /> : null}
+      </Card>
+      <PrimaryButton label={t.categoryName ? "Change category" : "Choose a category"} onPress={() => setPick(true)} />
+      <FormError message={error} />
+      <Card>
+        <TextField label="Notes" value={notes ?? t.notes} onChangeText={setNotes} multiline placeholder="Add a note" />
+        <View className="mt-2 self-start">
+          <SecondaryButton
+            label="Save note"
+            disabled={notes === null || notes === t.notes}
+            onPress={() => void run(async () => { await device.engine!.upsert("transactions", { id: t.id, notes: (notes ?? "").trim() || null }); setNotes(null); device.refresh(); setNote("Note saved"); })}
+          />
+        </View>
+      </Card>
+      <Sheet visible={pick} title="Choose a category" onClose={() => setPick(false)}>
+        <ToggleRow icon="sync" title={`Remember for ${t.payee}`} sub="Label this and every other payment to this payee the same way" value={remember} onChange={setRemember} />
+        {groups.map((g) => (
+          <View key={g} className="py-1">
+            <Text variant="label-md" className="text-on-surface-variant">
+              {g}
+            </Text>
+            <View className="flex-row flex-wrap gap-2 py-1">
+              {options!.filter((o) => o.group === g).map((o) => (
+                <Pressable key={o.key} accessibilityRole="button" onPress={() => void choose(o.key)} className="min-h-[44px] justify-center rounded-full bg-surface-container-high px-4">
+                  <Text variant="label-lg" className="text-primary">
+                    {o.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ))}
+      </Sheet>
+    </SubScreen>
+  );
+}

@@ -100,7 +100,7 @@ const sourcesPage = async (name, title, scheme = "light") => {
 async function accountPages() {
   await sources();
   await check("sources");
-  for (const must of ["Android companion", "Bank statement PDF", "Devices and sync", "Delete account"]) await text(must);
+  for (const must of ["Android companion", "Bank statement", "Accounts and UPI IDs", "Devices and sync", "Delete account"]) await text(must);
 
   await sourcesPage("Devices and sync", "Devices and sync");
   await text(demo ? "No devices yet" : "(this device)");
@@ -137,6 +137,75 @@ const security = async () => {
   await page.getByRole("button", { name: /^Security/ }).click();
   await page.getByRole("heading", { name: "Security", exact: true }).waitFor({ timeout: 30000 });
 };
+
+/** Accounts, a locked statement upload, the transactions it makes, and fixing a label. Needs the real build: the server reads the file. */
+async function uploadFlow() {
+  await sources();
+  await sourcesPage("Accounts and UPI IDs", "Accounts and UPI IDs");
+  await text("No accounts yet");
+  await press("Add an account");
+  await fill("Bank or wallet name", "Demo Bank");
+  await fill("Last 4 digits", "12345678"); // only 4 digits are kept
+  await press("Save account");
+  await text("xx1234");
+  await fill("Add a UPI ID", "not-a-upi");
+  await press("Add UPI ID");
+  await text("looks like name@bank");
+  await fill("Add a UPI ID", "asha@demobank");
+  await press("Add UPI ID");
+  await text("as***@demobank");
+  await check("accounts");
+  await back();
+  await heading("Sources and security");
+
+  await page.getByRole("button", { name: "Upload", exact: true }).first().click();
+  await heading("Upload a bank statement");
+  const pick = async () => {
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), press("Choose a file")]);
+    await chooser.setFiles(process.env.E2E_STATEMENT);
+  };
+  await pick();
+  await text("statement.pdf");
+  await press("Read the file");
+  await text("needs a password");
+  await page.getByRole("switch", { name: "The file has a password" }).click();
+  await fill("File password", "wrong-password");
+  await press("Read the file");
+  await text("does not open the file");
+  await fill("File password", process.env.E2E_STATEMENT_PASSWORD);
+  await press("Read the file");
+  await text("Done. Your records are updated");
+  await text("4 lines read");
+  await text("4 new");
+  await check("upload-done");
+  // the same file again changes nothing
+  await press("Upload another file");
+  await pick();
+  await fill("File password", process.env.E2E_STATEMENT_PASSWORD); // the box stays ticked, the password was not kept
+  await press("Read the file");
+  await text("4 were already here");
+  await back();
+  await sourcesPage("Validation status", "Validation status");
+  await text("1 Dec 2026 to 3 Dec 2026");
+  await check("validation");
+  await back();
+  await back();
+  await home();
+
+  await tab("Activity", "Activity");
+  await text("4 transactions");
+  await page.getByRole("button").filter({ hasText: "xx1234" }).first().click();
+  await text("Labelled by");
+  await check("transaction-detail");
+  await press("Choose a category").catch(() => press("Change category"));
+  await page.getByRole("button", { name: "Groceries", exact: true }).click();
+  await text("Saved");
+  await text("Groceries");
+  await check("transaction-fixed");
+  await back();
+  await text("Groceries");
+  await tab("Home", "Home");
+}
 const steps = [];
 const step = async (name, fn) => {
   try {
@@ -224,6 +293,10 @@ try {
     }
     await tab("Home", "Home");
     await page.emulateMedia({ colorScheme: "light" });
+  });
+  await step("add an account, upload a locked statement twice, check validation", async () => {
+    if (demo) return;
+    await uploadFlow();
   });
   await step("demo data fills every tab and the numbers agree", async () => {
     if (!demo) return;

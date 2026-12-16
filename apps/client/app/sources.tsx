@@ -18,14 +18,16 @@ export default function Sources() {
       </Text>
       <Card>
         <SourceRow title="Android companion" sub="Reads bank messages on your phone. Only bank senders are read" badge="Coming soon" />
-        <SourceRow title="Bank statement PDF" sub="Upload a statement. The password is asked, never saved" badge="Coming soon" />
-        <SourceRow title="CAS (mutual funds and demat)" sub="Upload your consolidated statement" badge="Coming soon" />
-        <SourceRow title="Excel tracker" sub="FD, PPF, EPF and loan schedules" badge="Coming soon" />
+        <SourceRow title="Bank statement" sub="PDF, CSV or Excel. The password is asked, never saved" actionLabel="Upload" onAction={go("/upload?kind=statement")} />
+        <SourceRow title="CAS (mutual funds and demat)" sub="Upload your consolidated statement" actionLabel="Upload" onAction={go("/upload?kind=cas")} />
+        <SourceRow title="Excel tracker" sub="FD, PPF, EPF and loan schedules" actionLabel="Import" onAction={go("/upload?kind=excel")} />
       </Card>
       <Text variant="title-lg" accessibilityRole="header">
         Account and security
       </Text>
       <Card>
+        <NavRow icon="account_balance" title="Accounts and UPI IDs" sub="Which accounts are yours" onPress={go("/accounts")} />
+        <NavRow icon="verified_user" title="Validation status" sub="What did not match the bank" onPress={go("/validation")} />
         <NavRow icon="devices" title="Devices and sync" sub={SYNC[device.sync]} onPress={go("/devices")} />
         <NavRow icon="shield_lock" title="Security" sub="Sessions, password, lock" onPress={go("/security")} />
         <NavRow icon="backup" title="Export and backup" sub="CSV of your transactions, encrypted backup file" onPress={go("/backup")} />

@@ -29,11 +29,14 @@ from arthashastra.config import Settings
 from arthashastra.notify import email as mailer
 from arthashastra.security import auth_service
 
+from ..statements import as_pdf
+
 pytestmark = pytest.mark.integration
 CLIENT = Path(__file__).resolve().parents[3] / "apps" / "client"
 DIST = Path(os.environ.get("E2E_DIST") or CLIENT / "dist-e2e")
 DEMO_DIST = CLIENT / "dist-demo"
 ADMIN_EMAIL = "admin-e2e@example.com"
+STATEMENT_PASSWORD = "pw-e2e-1234"
 
 
 class SpaFiles(StaticFiles):
@@ -85,6 +88,8 @@ async def _drive(
         node = shutil.which("node")
         assert node
         shots = CLIENT / "design-qa" / name
+        statement = tmp_path / "statement.pdf"
+        statement.write_bytes(as_pdf(password=STATEMENT_PASSWORD))
         proc = await asyncio.to_thread(
             subprocess.run,
             [node, "e2e/auth.mjs"],
@@ -97,6 +102,8 @@ async def _drive(
                 "E2E_SHOTS": str(shots),
                 "E2E_DEMO": "1" if demo else "0",
                 "E2E_ADMIN_EMAIL": ADMIN_EMAIL,
+                "E2E_STATEMENT": str(statement),
+                "E2E_STATEMENT_PASSWORD": STATEMENT_PASSWORD,
             },
             capture_output=True,
             text=True,

@@ -335,3 +335,132 @@ export function alertList(db: SqlDb, now: number): AlertItem[] {
   }));
 }
 export { seedDemo } from "./demo";
+
+// ------------------------------------------------------------------ accounts
+
+export interface AccountItem {
+  id: string;
+  kind: string;
+  institution: string;
+  last4: string | null;
+  name: string;
+  transactions: number;
+  lastDay: string | null;
+  upiIds: { id: string; value: string }[];
+}
+
+export function accountList(db: SqlDb): AccountItem[] {
+  const rows = db.all<Row>(
+    `SELECT a.id, a.kind, a.institution, a.last4, a.display_name,
+            (SELECT count(*) FROM transactions t WHERE t.account_id = a.id AND t.deleted = 0) AS n,
+            (SELECT max(t.occurred_at) FROM transactions t WHERE t.account_id = a.id AND t.deleted = 0) AS last
+       FROM accounts a WHERE a.deleted = 0 AND a.is_own = 1 ORDER BY a.institution, a.id`,
+  );
+  return rows.map((a) => ({
+    id: str(a["id"]),
+    kind: str(a["kind"]),
+    institution: str(a["institution"]),
+    last4: typeof a["last4"] === "string" ? a["last4"] : null,
+    name: str(a["display_name"]) || str(a["institution"]),
+    transactions: num(a["n"]),
+    lastDay: typeof a["last"] === "string" ? istDay(a["last"]) : null,
+    upiIds: db
+      .all<Row>("SELECT id, value FROM payment_ids WHERE deleted = 0 AND kind = 'upi' AND account_id = ? ORDER BY value", [str(a["id"])])
+      .map((p) => ({ id: str(p["id"]), value: str(p["value"]) })),
+  }));
+}
+
+/** ab***@bank for display: the middle of a UPI ID is not needed on screen. */
+export function maskUpi(value: string): string {
+  const [name = "", handle = ""] = value.split("@");
+  return `${name.slice(0, 2)}***${handle ? `@${handle}` : ""}`;
+}
+
+// ------------------------------------------------------------------ transaction detail
+
+export interface CategoryOption {
+  key: string;
+  name: string;
+  group: string;
+}
+
+/** Level 2 categories, grouped by their top level name, for the label picker. */
+export function categoryOptions(db: SqlDb): CategoryOption[] {
+  return db
+    .all<Row>(
+      `SELECT c.key, c.name, p.name AS grp FROM categories c JOIN categories p ON p.id = c.parent_id
+        WHERE c.deleted = 0 AND c.level = 2 ORDER BY p.name, c.name`,
+    )
+    .map((r) => ({ key: str(r["key"]), name: str(r["name"]), group: str(r["grp"]) }));
+}
+
+const MODE_WORDS: Record<string, string> = { upi: "UPI", neft: "NEFT", imps: "IMPS", rtgs: "RTGS", card: "Card", atm: "ATM cash", nach: "Auto-debit", cheque: "Cheque", other: "Other" };
+const SOURCE_WORDS: Record<string, string> = { sms: "Bank message", statement: "Bank statement", manual: "Added by you", excel: "Excel tracker" };
+const LABEL_WORDS: Record<string, string> = {
+  user: "You",
+  ownership: "Your own accounts",
+  structural: "A built-in rule",
+  recurrence: "A repeating pattern",
+  directory: "The merchant list",
+  ml: "The learning model",
+  llm: "The AI helper",
+};
+
+export interface TransactionDetail {
+  id: string;
+  payee: string;
+  payeeId: string | null;
+  amountPaise: number;
+  direction: "debit" | "credit";
+  day: string;
+  time: string;
+  account: string | null;
+  mode: string;
+  codes: string[];
+  categoryKey: string | null;
+  categoryName: string | null;
+  flow: string | null;
+  needsReview: boolean;
+  confidence: number | null;
+  ruleId: string | null;
+  labelledBy: string;
+  sources: string[];
+  notes: string;
+  balancePaise: number | null;
+}
+
+export function transactionDetail(db: SqlDb, id: string): TransactionDetail | null {
+  const t = db.all<Row>(
+    `SELECT t.*, c.name AS cname, c.alias AS calias, a.last4 AS last4, a.display_name AS aname, a.institution AS ainst, cat.name AS catname
+       FROM transactions t LEFT JOIN counterparties c ON c.id = t.counterparty_id
+       LEFT JOIN accounts a ON a.id = t.account_id LEFT JOIN categories cat ON cat.id = t.category_id
+      WHERE t.id = ? AND t.deleted = 0`,
+    [id],
+  )[0];
+  if (!t) return null;
+  const sources = db.all<Row>("SELECT DISTINCT source FROM transaction_sources WHERE deleted = 0 AND transaction_id = ? ORDER BY source", [id]).map((r) => SOURCE_WORDS[str(r["source"])] ?? str(r["source"]));
+  const at = str(t["occurred_at"]);
+  const codes = typeof t["codes"] === "string" && t["codes"] ? (JSON.parse(t["codes"]) as string[]) : [];
+  return {
+    id,
+    payee: str(t["calias"]) || str(t["cname"]) || "Unknown payee",
+    payeeId: typeof t["counterparty_id"] === "string" ? t["counterparty_id"] : null,
+    amountPaise: num(t["amount_paise"]),
+    direction: t["direction"] === "credit" ? "credit" : "debit",
+    day: istDay(at),
+    time: new Date(Date.parse(at) + 330 * 60_000).toISOString().slice(11, 16),
+    account: t["last4"] ? `${str(t["aname"]) || str(t["ainst"])} xx${str(t["last4"])}` : null,
+    mode: MODE_WORDS[str(t["mode"])] ?? "Other",
+    codes,
+    categoryKey: typeof t["category_id"] === "string" ? t["category_id"].replace(/^cat:/, "") : null,
+    categoryName: typeof t["catname"] === "string" ? t["catname"] : null,
+    flow: typeof t["flow_type"] === "string" ? t["flow_type"] : null,
+    needsReview: t["status"] === "needs_review",
+    confidence: typeof t["confidence"] === "number" ? t["confidence"] : null,
+    ruleId: typeof t["rule_id"] === "string" ? t["rule_id"] : null,
+    labelledBy: LABEL_WORDS[str(t["label_source"])] ?? "Not labelled yet",
+    sources,
+    notes: str(t["notes"]),
+    balancePaise: typeof t["balance_after_paise"] === "number" ? t["balance_after_paise"] : null,
+  };
+}
