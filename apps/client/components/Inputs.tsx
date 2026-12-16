@@ -81,14 +81,16 @@ export function SearchField({ value, onChangeText, placeholder = "Search merchan
 
 export function FilterChips<T extends string>({ options, selected, onSelect }: { options: readonly { id: T; label: string }[]; selected: T; onSelect: (id: T) => void }) {
   return (
-    <View accessibilityRole="tablist" className="flex-row flex-wrap gap-2">
+    <View accessibilityRole="radiogroup" className="flex-row flex-wrap gap-2">
       {options.map((o) => {
         const on = o.id === selected;
         return (
           <Pressable
             key={o.id}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: on }}
+            accessibilityRole="radio"
+            accessibilityLabel={o.label}
+            aria-checked={on}
+            accessibilityState={{ checked: on }}
             onPress={() => onSelect(o.id)}
             className={`min-h-[36px] justify-center rounded-full px-4 ${on ? "bg-primary" : "bg-surface-container-high"}`}
           >

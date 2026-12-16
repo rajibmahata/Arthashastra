@@ -6,3 +6,7 @@ export const API_URL: string =
 
 /** The admin recovery PUBLIC key (hex). Public by design: it only locks, the private half stays offline. */
 export const ADMIN_PUBLIC_KEY: string = process.env["EXPO_PUBLIC_ADMIN_PUBLIC_KEY"] ?? "";
+
+/** Demo data for design QA and screenshots only: seeds an invented dataset and never talks to the server. */
+export const DEMO: boolean = process.env["EXPO_PUBLIC_DEMO"] === "1";
+export const DEMO_NOW: number = Date.parse("2026-12-16T09:00:00+05:30");

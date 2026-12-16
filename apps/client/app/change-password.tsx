@@ -16,7 +16,7 @@ export default function ChangePassword() {
   const { busy, error, run } = useSubmit();
   const problem = next ? passwordProblem(next, auth.vault?.email) : null;
   const go = async () => {
-    if (await run(() => auth.changePassword(current, next))) router.replace("/");
+    if (await run(() => auth.changePassword(current, next))) router.replace("/(tabs)");
   };
   return (
     <Screen title={forced ? "Choose a new password" : "Change password"} subtitle={forced ? "You signed in with a temporary password. Set your own now." : undefined}>
