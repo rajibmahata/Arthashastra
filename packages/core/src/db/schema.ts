@@ -35,7 +35,19 @@ const v1: string[] = [
   `CREATE TABLE sync_outbox (seq INTEGER PRIMARY KEY AUTOINCREMENT, ciphertext TEXT NOT NULL, created_at TEXT NOT NULL)`,
 ];
 
-export const MIGRATIONS: Migration[] = [{ version: 1, statements: v1 }];
+// v2 (M4): short codes of a transaction, and the device-only log of SMS that parsed to nothing.
+// sms_log is never synced: a failed bank SMS stays on this device, inside the encrypted
+// database, until a template update parses it or it is purged.
+const v2: string[] = [
+  `ALTER TABLE transactions ADD COLUMN codes TEXT`,
+  `CREATE TABLE sms_log (source_hash TEXT PRIMARY KEY, status TEXT NOT NULL CHECK (status IN ('failed','ignored')), reason TEXT NOT NULL, sender TEXT, body TEXT, received_at TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 1)`,
+  `CREATE INDEX ix_transaction_sources_hash ON transaction_sources(source_hash)`,
+];
+
+export const MIGRATIONS: Migration[] = [
+  { version: 1, statements: v1 },
+  { version: 2, statements: v2 },
+];
 
 /** Tables whose rows travel in change records. sync_state and sync_outbox never do. */
 export const SYNCED_TABLES = [

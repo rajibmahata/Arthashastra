@@ -1,2 +1,6 @@
-// agents: filled in by its milestone (see docs/10-BUILD-PLAN.md). Money is integer paise.
+// Device agents (docs/05). Money is integer paise.
 export const MODULE = "agents" as const;
+export * from "./process-api";
+export * from "./sms-filter";
+export * from "./ledger";
+export * from "./capture";

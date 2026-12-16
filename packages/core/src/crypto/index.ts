@@ -111,6 +111,12 @@ export async function fromHex(text: string): Promise<Uint8Array> {
   return (await ready()).from_hex(text);
 }
 
+/** SHA-256 of a UTF-8 text as lower case hex. Used for source_hash of inputs. */
+export async function sha256Hex(text: string): Promise<string> {
+  const s = await ready();
+  return s.to_hex(s.crypto_hash_sha256(s.from_string(text)));
+}
+
 export async function toBase64(bytes: Uint8Array): Promise<string> {
   const s = await ready();
   return s.to_base64(bytes, s.base64_variants.ORIGINAL);
