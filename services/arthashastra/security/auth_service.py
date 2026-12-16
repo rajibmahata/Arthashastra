@@ -824,12 +824,15 @@ async def revoke_access(db: AsyncSession, keys: Keys, *, email: str) -> dict[str
 # ---------------------------------------------------------------- devices
 
 
-async def add_device(ctx: Ctx, user: User, name: str) -> tuple[Device, str]:
+async def add_device(
+    ctx: Ctx, user: User, name: str, platform: str = "android"
+) -> tuple[Device, str]:
     token = f"dev_{secrets.token_urlsafe(32)}"
     device = Device(
         id=uuid7(),
         user_id=user.id,
         name_enc=encrypt(data_key(ctx.keys, user), name, column="devices.name_enc"),
+        platform=platform,
         token_hash=_device_hash(ctx.keys, token),
     )
     ctx.db.add(device)
@@ -844,6 +847,17 @@ async def add_device(ctx: Ctx, user: User, name: str) -> tuple[Device, str]:
     )
     await ctx.db.flush()
     return device, token
+
+
+async def list_devices(ctx: Ctx, user: User) -> list[tuple[Device, str]]:
+    """Devices that are not revoked, oldest first, with their decrypted names."""
+    rows = await ctx.db.execute(
+        select(Device)
+        .where(Device.user_id == user.id, Device.revoked_at.is_(None))
+        .order_by(Device.created_at, Device.id)
+    )
+    key = data_key(ctx.keys, user)
+    return [(d, decrypt(key, d.name_enc, column="devices.name_enc")) for d in rows.scalars()]
 
 
 async def remove_device(ctx: Ctx, user_id: uuid.UUID, device_id: uuid.UUID) -> bool:

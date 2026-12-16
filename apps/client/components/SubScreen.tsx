@@ -1,0 +1,34 @@
+import { useRouter } from "expo-router";
+import type { ReactNode } from "react";
+import { Pressable, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Icon } from "./Icon";
+import { Text } from "./Text";
+
+/** A page opened from Sources and security: back arrow, title, and content no wider than 480 px. */
+export function SubScreen({ title, subtitle, back = "/sources", children }: { title: string; subtitle?: string; back?: string; children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  return (
+    <View className="flex-1 bg-background" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
+      <ScrollView tabIndex={0} contentContainerClassName="items-center px-4 pb-8 pt-2" keyboardShouldPersistTaps="handled">
+        <View className="w-full max-w-[480px] gap-4">
+          <View className="flex-row items-center gap-2">
+            <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.replace(back as never)} className="h-11 w-11 items-center justify-center rounded-full">
+              <Icon name="arrow_back" />
+            </Pressable>
+            <Text variant="headline-md" accessibilityRole="header">
+              {title}
+            </Text>
+          </View>
+          {subtitle ? (
+            <Text variant="body-md" className="text-on-surface-variant">
+              {subtitle}
+            </Text>
+          ) : null}
+          {children}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}

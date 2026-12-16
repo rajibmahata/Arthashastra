@@ -19,6 +19,12 @@ export function userIdOf(accessToken: string): string {
 
 const keyFor = (email: string): string => `arthashastra.device.${email}`;
 
+/** Forgets the device id, after the account is deleted. */
+export const forgetDeviceId = (email: string): void => localStorage.removeItem(keyFor(email));
+
+/** The id this browser registered with, if it has registered. */
+export const getDeviceId = (email: string): string | null => localStorage.getItem(keyFor(email));
+
 /** This browser registers once as a device; the server only accepts pushes from registered devices. */
 export async function connectSync(email: string, getToken: () => string): Promise<SyncLink> {
   const token = getToken();
@@ -27,7 +33,7 @@ export async function connectSync(email: string, getToken: () => string): Promis
     const res = await fetch(`${API_URL}/api/v1/devices`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "Web browser" }),
+      body: JSON.stringify({ name: "Web browser", platform: "web" }),
     });
     if (!res.ok) throw new Error(`Device registration failed with ${res.status}`);
     deviceId = ((await res.json()) as { id: string }).id;

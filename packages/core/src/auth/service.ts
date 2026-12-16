@@ -219,6 +219,18 @@ export async function changePassword(api: AuthApi, session: Session, current: st
   return { ...session, mustChangePassword: false, vault: { ...session.vault, kdfSalt, kdfParams: kdf, dkByPassword } };
 }
 
+/** The auth key for a password, after checking locally that it really opens the Data Key.
+ * Deleting the account sends it, so a wrong password stops here and nothing is sent. */
+export async function confirmPassword(vault: Vault, password: string): Promise<string> {
+  const keys = await derivePasswordKeys(password, await fromBase64(vault.kdfSalt), vault.kdfParams);
+  try {
+    await unlock(keys.wrapKey, await fromBase64(vault.dkByPassword), AD.dkPassword);
+  } catch {
+    throw new WrongPassword();
+  }
+  return toBase64(keys.authKey);
+}
+
 /** Forgot password, "Only I can recover": the 24 words open dk_by_code, then a new password is set. */
 export async function recoverWithCode(api: AuthApi, verified: RecoveryVerifiedOut, words: string, newPassword: string, kdf: KdfParams = DEFAULT_KDF): Promise<void> {
   if (verified.mode !== "code" || !verified.dk_by_code || !verified.reset_token) throw new Error("This account does not use a recovery code");

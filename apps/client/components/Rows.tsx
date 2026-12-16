@@ -157,3 +157,26 @@ export function SourceRow({ title, sub, badge, badgeTone = "info", actionLabel, 
     </View>
   );
 }
+
+/** A row that opens another page. */
+export function NavRow({ icon, title, sub, onPress, badge }: { icon: IconName; title: string; sub?: string; onPress: () => void; badge?: string }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} className="min-h-[56px] flex-row items-center gap-3 py-2">
+      <Icon name={icon} />
+      <View className="flex-1">
+        <Text variant="title-md">{title}</Text>
+        {sub ? (
+          <Text variant="body-sm" className="text-on-surface-variant">
+            {sub}
+          </Text>
+        ) : null}
+      </View>
+      {badge ? (
+        <Text variant="label-sm" className="rounded-full bg-secondary-container px-2 text-on-secondary-container">
+          {badge}
+        </Text>
+      ) : null}
+      <Icon name="chevron_right" size={20} />
+    </Pressable>
+  );
+}

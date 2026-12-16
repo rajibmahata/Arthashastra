@@ -369,3 +369,34 @@ async def test_audit_log_is_append_only(settings: Settings, user: AppUser) -> No
         c.rollback()
         n = c.execute("SELECT count(*) FROM audit_log WHERE user_id = %s", (user.id,)).fetchone()
     assert n is not None and n[0] >= 1  # user_created
+
+
+async def test_devices_list(
+    client: httpx.AsyncClient, user: AppUser, clock: Clock, settings: Settings
+) -> None:
+    """The list shows the person's own device names, platform and last seen; not revoked ones."""
+    access = await login(client, user, clock)
+    pixel = (
+        await client.post("/api/v1/devices", json={"name": "Owner Pixel"}, headers=bearer(access))
+    ).json()
+    web = (
+        await client.post(
+            "/api/v1/devices",
+            json={"name": "Web browser", "platform": "web"},
+            headers=bearer(access),
+        )
+    ).json()
+    listed = (await client.get("/api/v1/devices", headers=bearer(access))).json()
+    assert [(d["name"], d["platform"]) for d in listed] == [
+        ("Owner Pixel", "android"),
+        ("Web browser", "web"),
+    ]
+    assert all("device_token" not in d for d in listed)
+    assert listed[0]["last_seen_at"] is None
+    bad = await client.post(
+        "/api/v1/devices", json={"name": "x", "platform": "toaster"}, headers=bearer(access)
+    )
+    assert bad.status_code == 422
+    await client.delete(f"/api/v1/devices/{pixel['id']}", headers=bearer(access))
+    after = (await client.get("/api/v1/devices", headers=bearer(access))).json()
+    assert [d["id"] for d in after] == [web["id"]]

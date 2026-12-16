@@ -33,6 +33,7 @@ pytestmark = pytest.mark.integration
 CLIENT = Path(__file__).resolve().parents[3] / "apps" / "client"
 DIST = Path(os.environ.get("E2E_DIST") or CLIENT / "dist-e2e")
 DEMO_DIST = CLIENT / "dist-demo"
+ADMIN_EMAIL = "admin-e2e@example.com"
 
 
 class SpaFiles(StaticFiles):
@@ -68,6 +69,8 @@ async def _drive(
         return True
 
     monkeypatch.setattr(mailer, "send_email", fake_send)
+    # This address gets the admin role when it signs up, for the admin panel step.
+    monkeypatch.setattr(Settings, "admin_email_list", property(lambda _s: [ADMIN_EMAIL]))
     app.mount("/", SpaFiles(directory=dist), name="web")
 
     port = _free_port()
@@ -93,6 +96,7 @@ async def _drive(
                 "E2E_MAIL": str(mail_file),
                 "E2E_SHOTS": str(shots),
                 "E2E_DEMO": "1" if demo else "0",
+                "E2E_ADMIN_EMAIL": ADMIN_EMAIL,
             },
             capture_output=True,
             text=True,

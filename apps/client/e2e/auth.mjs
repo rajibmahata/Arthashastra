@@ -33,6 +33,7 @@ const code = (secret) => {
 
 const email = `e2e-${Date.now()}@example.com`;
 const emailB = `e2e-b-${Date.now()}@example.com`;
+const emailC = `e2e-c-${Date.now()}@example.com`;
 const PW = "Kolkata@2026-x";
 const PW2 = "Howrah@2027-zz";
 const PW3 = "Newpass@2028-k";
@@ -87,6 +88,55 @@ async function tabsTour(scheme) {
     await check(`tab-${slug(name)}-${scheme}`);
   }
 }
+
+const back = () => page.getByRole("button", { name: "Back", exact: true }).click();
+const sourcesPage = async (name, title, scheme = "light") => {
+  await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+  await page.getByRole("heading", { name: title, exact: true }).waitFor({ timeout: 30000 });
+  await check(`${slug(title)}-${scheme}`);
+};
+
+/** The pages behind the avatar: hub, devices, security, export and backup. */
+async function accountPages() {
+  await sources();
+  await check("sources");
+  for (const must of ["Android companion", "Bank statement PDF", "Devices and sync", "Delete account"]) await text(must);
+
+  await sourcesPage("Devices and sync", "Devices and sync");
+  await text(demo ? "No devices yet" : "(this device)");
+  await back();
+  await heading("Sources and security");
+
+  await sourcesPage("Security", "Security");
+  await text("(this session)");
+  await text("sign in recovery codes left");
+  await back();
+  await heading("Sources and security");
+
+  await sourcesPage("Export and backup", "Export and backup");
+  const [csv] = await Promise.all([page.waitForEvent("download"), press("Download CSV")]);
+  const csvText = readFileSync(await csv.path(), "utf8");
+  if (!csvText.startsWith("Date,Time,Account,Payee")) throw new Error("the CSV has no header");
+  if (demo && csvText.trim().split("\r\n").length < 80) throw new Error("the demo CSV is too short");
+  const [bak] = await Promise.all([page.waitForEvent("download"), press("Download backup file")]);
+  const file = `${shots}/backup.arthabackup`;
+  await bak.saveAs(file);
+  if (readFileSync(file).length < 40) throw new Error("the backup file is empty");
+  if (demo && readFileSync(file).includes(Buffer.from("Aarav"))) throw new Error("the backup file is not sealed");
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), press("Restore from backup file")]);
+  await chooser.setFiles(file);
+  await text("Restored 0 items");
+  await check("backup-restored");
+  await back();
+  await heading("Sources and security");
+  await back();
+  await home();
+}
+const security = async () => {
+  await sources();
+  await page.getByRole("button", { name: /^Security/ }).click();
+  await page.getByRole("heading", { name: "Security", exact: true }).waitFor({ timeout: 30000 });
+};
 const steps = [];
 const step = async (name, fn) => {
   try {
@@ -160,6 +210,9 @@ try {
   });
 
 
+  await step("account pages: sources, devices, security, export and backup", async () => {
+    await accountPages();
+  });
   await step("a new account shows empty tabs and is in sync", async () => {
     if (demo) return;
     await text("No money moves yet");
@@ -199,7 +252,7 @@ try {
   if (demo) throw new Error("demo run ends here");
 
   await step("lock, wrong password refused, right password unlocks", async () => {
-    await sources();
+    await security();
     await press("Lock now");
     await heading("Unlock Arthashastra");
     await check("unlock");
@@ -212,7 +265,7 @@ try {
   });
 
   await step("sign out then sign in with password and code (AC-K2)", async () => {
-    await sources();
+    await security();
     await press("Sign out");
     await heading("Welcome back");
     await fill("Email", email);
@@ -229,7 +282,7 @@ try {
   });
 
   await step("change password keeps access (AC-K3)", async () => {
-    await sources();
+    await security();
     await press("Change password");
     await heading("Change password");
     await check("change-password");
@@ -238,7 +291,7 @@ try {
     await fill("Repeat new password", PW2);
     await press("Save password");
     await home();
-    await sources();
+    await security();
     await press("Sign out");
     await heading("Welcome back");
     await fill("Email", email);
@@ -251,7 +304,7 @@ try {
     await fill("Code", code(a.secret));
     await press("Verify");
     await home();
-    await sources();
+    await security();
     await press("Sign out");
     await heading("Welcome back");
   });
@@ -282,14 +335,14 @@ try {
     await fill("Code", code(a.secret));
     await press("Verify");
     await home();
-    await sources();
+    await security();
     await press("Sign out");
     await heading("Welcome back");
   });
 
   await step("signup in admin mode, then forgot password shows the waiting screen (AC-K4 start)", async () => {
     await signUpAndSetup(emailB, "admin");
-    await sources();
+    await security();
     await press("Sign out");
     await heading("Welcome back");
     await link("Forgot password");
@@ -300,6 +353,53 @@ try {
     await press("Continue");
     await heading("Waiting for approval");
     await check("reset-waiting");
+  });
+
+
+  await step("admin panel lists the recovery request and never any financial data (AC-R1)", async () => {
+    await page.goto(base + "/sign-in", { waitUntil: "networkidle" });
+    await signUpAndSetup(process.env.E2E_ADMIN_EMAIL, "code");
+    await sources();
+    await text("Admin panel");
+    await sourcesPage("Admin panel", "Admin panel");
+    await text("@example.com");
+    await text("Waiting for you");
+    await press("Approve");
+    await text("Approved, waiting for the offline tool");
+    const [blob] = await Promise.all([page.waitForEvent("download"), press("Download blob")]);
+    if (readFileSync(await blob.path()).length < 40) throw new Error("the blob is empty");
+    await page.getByLabel("Tool output").fill("not json");
+    await press("Upload result");
+    await text("not the output of the recovery tool");
+    await page.getByRole("radio", { name: "Users" }).click();
+    await text("admin can help recover");
+    await check("admin-users");
+    const body = await page.locator("body").innerText();
+    if (/\u20b9|balance|merchant:|amount:/i.test(body.replace("The server holds no amounts, merchants or balances.", ""))) throw new Error("financial words on the admin panel");
+    await back();
+    await back();
+    await home();
+    await security();
+    await press("Sign out");
+    await heading("Welcome back");
+  });
+
+  await step("delete account: wrong password refused, right one removes it (AC16.2)", async () => {
+    await signUpAndSetup(emailC, "admin");
+    await sources();
+    if (await page.getByText("Admin panel").count()) throw new Error("a normal account must not see the admin panel");
+    await sourcesPage("Delete account", "Delete account");
+    await check("delete-account");
+    await fill("Your password", "not the password");
+    await press("Delete my account and wipe this device");
+    await text("does not open your data");
+    await fill("Your password", PW);
+    await press("Delete my account and wipe this device");
+    await heading("Welcome back");
+    await fill("Email", emailC);
+    await fill("Password", PW);
+    await press("Sign in");
+    await text("not right");
   });
 
   await step("dark theme renders the sign in screen", async () => {
