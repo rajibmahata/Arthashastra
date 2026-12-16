@@ -6,3 +6,5 @@ export * from "./Inputs";
 export * from "./Rows";
 export * from "./Surfaces";
 export * from "./Text";
+export * from "./QrCode";
+export * from "./Screen";

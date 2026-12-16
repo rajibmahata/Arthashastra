@@ -37,7 +37,7 @@ for (const scheme of ["light", "dark"]) {
   page.on("request", (r) => { if (!r.url().startsWith(base) && !r.url().startsWith("data:")) external.add(r.url()); });
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
-  await page.goto(base, { waitUntil: "networkidle" });
+  await page.goto(base + "gallery", { waitUntil: "networkidle" });
   await page.waitForSelector("text=Component gallery", { timeout: 20000 });
   // The page scrolls inside a container, so capture one screenshot per screenful.
   const steps = await page.evaluate(() => {

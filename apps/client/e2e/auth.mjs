@@ -1,0 +1,247 @@
+// Browser end-to-end for the auth screens (AC-K1 to AC-K5 from the UI). Run by
+// services/tests/integration/test_web_auth_e2e.py, which serves dist-web and the API on one origin.
+// Env: E2E_URL, E2E_CLOCK (TOTP clock file), E2E_MAIL (last emailed code), E2E_SHOTS (screenshot dir).
+import { createHmac } from "node:crypto";
+import { createRequire } from "node:module";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { chromium } from "playwright-core";
+
+const base = process.env.E2E_URL;
+const clockFile = process.env.E2E_CLOCK;
+const mailFile = process.env.E2E_MAIL;
+const shots = process.env.E2E_SHOTS;
+mkdirSync(shots, { recursive: true });
+const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+
+const B32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+function totp(secret, at) {
+  let bits = "";
+  for (const ch of secret.replace(/\s|=+$/g, "").toUpperCase()) bits += B32.indexOf(ch).toString(2).padStart(5, "0");
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 30)));
+  const h = createHmac("sha1", key).update(counter).digest();
+  const o = h[h.length - 1] & 0xf;
+  return String((((h[o] & 0x7f) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3]) % 1_000_000).padStart(6, "0");
+}
+let now = Math.floor(Date.now() / 30000) * 30 + 1;
+const code = (secret) => {
+  now += 30; // a new step each time: a code is never reused
+  writeFileSync(clockFile, String(now));
+  return totp(secret, now);
+};
+
+const email = `e2e-${Date.now()}@example.com`;
+const emailB = `e2e-b-${Date.now()}@example.com`;
+const PW = "Kolkata@2026-x";
+const PW2 = "Howrah@2027-zz";
+const PW3 = "Newpass@2028-k";
+
+const browser = await chromium.launch({ channel: "chrome" });
+const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" });
+const page = await context.newPage();
+const sent = [];
+const external = new Set();
+page.on("request", (r) => {
+  if (!r.url().startsWith(base)) external.add(r.url());
+  if (r.url().includes("/api/") && r.postData()) sent.push(r.postData());
+});
+const problems = [];
+page.on("pageerror", (e) => problems.push(`pageerror: ${e}`));
+
+const axeFindings = [];
+async function check(name) {
+  await page.screenshot({ path: `${shots}/${name}.png` });
+  await page.evaluate(axeSource);
+  const v = await page.evaluate(async () => (await axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] })).violations.map((x) => ({ id: x.id, impact: x.impact, help: x.help, sample: x.nodes[0]?.html.slice(0, 140) })));
+  for (const x of v) if (x.impact === "serious" || x.impact === "critical") axeFindings.push({ screen: name, ...x });
+}
+const heading = (t) => page.getByRole("heading", { name: t }).waitFor({ timeout: 30000 });
+const fill = (label, value) => page.getByLabel(label, { exact: true }).fill(value);
+const press = (name) => page.getByRole("button", { name, exact: true }).click();
+const link = (name) => page.getByRole("link", { name }).click();
+const steps = [];
+const step = async (name, fn) => {
+  try {
+    await fn();
+    steps.push(`ok   ${name}`);
+  } catch (e) {
+    steps.push(`FAIL ${name}: ${String(e).split("\n")[0]}`);
+    await page.screenshot({ path: `${shots}/FAIL-${name.replace(/\W+/g, "-")}.png` }).catch(() => undefined);
+    throw e;
+  }
+};
+
+async function signUpAndSetup(mail, mode) {
+  await link("Create account");
+  await heading("Create your account");
+  await check(`create-account-${mode}`);
+  await fill("Email", mail);
+  await fill("Password", PW);
+  await fill("Repeat password", PW);
+  await press("Continue");
+  await heading("How should we help you recover?");
+  await check(`recovery-choice-${mode}`);
+  let words = [];
+  if (mode === "code") {
+    await page.getByRole("radio", { name: /Only I can recover/ }).click();
+    await press("Continue");
+    await heading("Write down your recovery code");
+    await check("recovery-words");
+    words = await page.getByLabel("Your 24 recovery words").locator("> div").evaluateAll((els) => els.map((e) => e.innerText.split("\n").pop().trim()));
+    if (words.length !== 24) throw new Error(`expected 24 words, saw ${words.length}`);
+    await press("I wrote it down");
+    await heading("Check your copy");
+    await check("recovery-confirm");
+    // wrong word first: refused, nothing sent
+    const labels = await page.locator('input[aria-label^="Word "]').evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+    for (const l of labels) await fill(l, "zzzz");
+    await press("Create my account");
+    await page.getByText("does not match").waitFor();
+    for (const l of labels) await fill(l, words[Number(l.split(" ")[1]) - 1]);
+    await press("Create my account");
+  } else {
+    await page.getByRole("radio", { name: /Admin can help me recover/ }).click();
+    await press("Continue");
+  }
+  await heading("Set up your authenticator");
+  await check(`setup-2fa-${mode}`);
+  const secret = (await page.getByLabel("Authenticator key").innerText()).trim();
+  await fill("Code from the app", code(secret));
+  await press("Finish");
+  await heading("You are signed in");
+  return { secret, words };
+}
+
+try {
+  await page.goto(base, { waitUntil: "networkidle" });
+  await step("signed out opens sign in", async () => {
+    await heading("Welcome back");
+    await check("sign-in");
+  });
+
+  let a;
+  await step("signup, recovery code, authenticator, signed in (AC-K1)", async () => {
+    a = await signUpAndSetup(email, "code");
+    await check("home");
+  });
+  await step("no request carried the password or the recovery words (AC-K1)", async () => {
+    const all = sent.join("\n");
+    if (all.includes(PW)) throw new Error("password was sent");
+    if (all.includes(a.words.slice(0, 6).join(" "))) throw new Error("recovery words were sent");
+  });
+
+  await step("lock, wrong password refused, right password unlocks", async () => {
+    await press("Lock now");
+    await heading("Unlock Arthashastra");
+    await check("unlock");
+    await fill("Password", "not the password");
+    await press("Unlock");
+    await page.getByText("does not open your data").waitFor();
+    await fill("Password", PW);
+    await press("Unlock");
+    await heading("You are signed in");
+  });
+
+  await step("sign out then sign in with password and code (AC-K2)", async () => {
+    await press("Sign out");
+    await heading("Welcome back");
+    await fill("Email", email);
+    await fill("Password", "wrong password 1");
+    await press("Sign in");
+    await page.getByText("not right").waitFor();
+    await fill("Password", PW);
+    await press("Sign in");
+    await heading("Enter your code");
+    await check("two-factor");
+    await fill("Code", code(a.secret));
+    await press("Verify");
+    await heading("You are signed in");
+  });
+
+  await step("change password keeps access (AC-K3)", async () => {
+    await press("Change password");
+    await heading("Change password");
+    await check("change-password");
+    await fill("Current password", PW);
+    await fill("New password", PW2);
+    await fill("Repeat new password", PW2);
+    await press("Save password");
+    await heading("You are signed in");
+    await press("Sign out");
+    await heading("Welcome back");
+    await fill("Email", email);
+    await fill("Password", PW);
+    await press("Sign in");
+    await page.getByText("not right").waitFor(); // the old password is retired
+    await fill("Password", PW2);
+    await press("Sign in");
+    await heading("Enter your code");
+    await fill("Code", code(a.secret));
+    await press("Verify");
+    await heading("You are signed in");
+    await press("Sign out");
+    await heading("Welcome back");
+  });
+
+  await step("forgot password with the 24 words (AC-K5)", async () => {
+    await link("Forgot password");
+    await heading("Reset your password");
+    await check("reset-email");
+    await fill("Registered email", email);
+    await press("Send code");
+    await heading("Check your email");
+    await check("reset-code");
+    await fill("6 digit code", readFileSync(mailFile, "utf8").trim());
+    await press("Continue");
+    await heading("Use your recovery code");
+    await check("reset-words");
+    await fill("24 recovery words", a.words.join(" "));
+    await fill("New password", PW3);
+    await fill("Repeat new password", PW3);
+    await press("Set new password");
+    await heading("Password changed");
+    await press("Go to sign in");
+    await heading("Welcome back");
+    await fill("Email", email);
+    await fill("Password", PW3);
+    await press("Sign in");
+    await heading("Enter your code");
+    await fill("Code", code(a.secret));
+    await press("Verify");
+    await heading("You are signed in");
+    await press("Sign out");
+    await heading("Welcome back");
+  });
+
+  await step("signup in admin mode, then forgot password shows the waiting screen (AC-K4 start)", async () => {
+    await signUpAndSetup(emailB, "admin");
+    await press("Sign out");
+    await heading("Welcome back");
+    await link("Forgot password");
+    await fill("Registered email", emailB);
+    await press("Send code");
+    await heading("Check your email");
+    await fill("6 digit code", readFileSync(mailFile, "utf8").trim());
+    await press("Continue");
+    await heading("Waiting for approval");
+    await check("reset-waiting");
+  });
+
+  await step("dark theme renders the sign in screen", async () => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto(base + "/sign-in", { waitUntil: "networkidle" });
+    await heading("Welcome back");
+    await check("sign-in-dark");
+  });
+} catch {
+  // reported below
+}
+
+await browser.close();
+console.log(steps.join("\n"));
+console.log("external requests:", JSON.stringify([...external]));
+console.log("page errors:", JSON.stringify(problems));
+console.log("axe serious or critical:", JSON.stringify(axeFindings, null, 1));
+const failed = steps.some((s) => s.startsWith("FAIL")) || external.size || problems.length || axeFindings.length || steps.length < 9;
+process.exit(failed ? 1 : 0);
