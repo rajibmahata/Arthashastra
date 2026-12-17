@@ -5,7 +5,7 @@ import { accountList, maskUpi, type AccountItem } from "@arthashastra/core/src/v
 import { Card, EmptyState, FilterChips, FormError, InfoBanner, PrimaryButton, SecondaryButton, Sheet, SubScreen, Text, TextField } from "../components";
 import { useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
-import { formatDay, maskLast4 } from "../lib/format";
+import { formatDay, formatINR, maskLast4 } from "../lib/format";
 
 const KINDS = [
   { id: "bank", label: "Bank account" },
@@ -40,6 +40,26 @@ function UpiAdder({ accountId }: { accountId: string }) {
         />
       </View>
     </View>
+  );
+}
+
+/** The last balance a message gave, and money moved to or from your other accounts this month. */
+function Balances({ a }: { a: AccountItem }) {
+  return (
+    <>
+      {a.balancePaise !== null && a.balanceDay ? (
+        <Text variant="body-sm" className="mt-1 text-on-surface-variant">
+          Balance {formatINR(a.balancePaise)} as of {formatDay(a.balanceDay)}, from your last message
+        </Text>
+      ) : null}
+      {a.movedOutPaise > 0 || a.movedInPaise > 0 ? (
+        <Text variant="body-sm" className="text-on-surface-variant">
+          This month, between your accounts:{a.movedOutPaise > 0 ? ` ${formatINR(a.movedOutPaise)} sent` : ""}
+          {a.movedOutPaise > 0 && a.movedInPaise > 0 ? " and" : ""}
+          {a.movedInPaise > 0 ? ` ${formatINR(a.movedInPaise)} received` : ""}. Not spending
+        </Text>
+      ) : null}
+    </>
   );
 }
 
@@ -127,6 +147,7 @@ export default function Accounts() {
                 {KINDS.find((k) => k.id === a.kind)?.label ?? a.kind}
                 {a.last4 ? ` · ${maskLast4(a.last4)}` : ""} · {a.transactions} transactions
               </Text>
+              <Balances a={a} />
               <View className="mt-3 gap-3">
                 <PrimaryButton label="Keep" onPress={() => void run(async () => { await keepAccount({ db: device.db!, engine: device.engine! }, a.id); device.refresh(); })} />
                 <SecondaryButton label="Change or delete" onPress={() => setEditing(a)} />
@@ -145,6 +166,7 @@ export default function Accounts() {
               {KINDS.find((k) => k.id === a.kind)?.label ?? a.kind}
               {a.last4 ? ` · ${maskLast4(a.last4)}` : ""} · {a.transactions} transactions{a.lastDay ? ` · latest ${formatDay(a.lastDay, true)}` : ""}
             </Text>
+            <Balances a={a} />
             {a.upiIds.map((u) => (
               <Text key={u.id} variant="body-sm" className="text-on-surface-variant">
                 UPI ID {maskUpi(u.value)}
