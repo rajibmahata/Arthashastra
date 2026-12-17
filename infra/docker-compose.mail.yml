@@ -1,0 +1,9 @@
+# Added by deploy.sh only when SMTP_HOST is set. The default network of the stack is `internal: true`
+# (no DNS, no internet), so the API could never reach the mail server. This gives the API one extra
+# network with outbound access. The API only ever opens a connection to SMTP_HOST (account emails),
+# and to the LLM proxy if LLM_ENABLED is turned on. Everything else stays on the internal network.
+services:
+  api:
+    networks: !override [internal, egress]
+networks:
+  egress: {}

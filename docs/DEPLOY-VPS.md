@@ -74,6 +74,11 @@ cp infra/vps/vps.env.example infra/vps/vps.env
 # edit only if 8088 or the 10.89.47.0/24 subnet is taken
 ```
 
+Fill in `ADMIN_EMAILS` (your email, so you get the admin role when you sign up) and, for email, the `SMTP_*` lines.
+**Put any value that has a space or a symbol such as `$ & ( ) ;` in single quotes**, for example
+`SMTP_PASSWORD='p@ss$word'`. Without quotes the shell and docker compose read it wrongly, and `deploy.sh` refuses to start.
+Keep `ALLOW_SIGNUP=true` until the account you want exists, or signup shows an error once the first account is taken.
+
 ## 5. Host reverse proxy
 
 **If nginx owns 80/443** (most likely):
@@ -99,8 +104,36 @@ cd /opt/arthashastra
 sh infra/vps/deploy.sh
 ```
 
-It builds the image, starts every service in the compose file (removing ones that no longer exist), runs migrations and
-seeds, waits for health on `127.0.0.1:8088`, then tries `https://arthashastra.learnzzy.com`.
+It runs the preflight check, builds the image, starts every service (removing ones that no longer exist), runs
+migrations and seeds, waits for health on `127.0.0.1:8088`, then runs the postflight check. When `SMTP_HOST` is set it adds
+`infra/docker-compose.mail.yml`, which gives the API one outbound network: the stack network is `internal: true` (no
+internet), so without it the API could never reach the mail server.
+
+## 6b. Validate a deployment
+
+`sh infra/vps/check.sh pre` and `sh infra/vps/check.sh post` can be run at any time. Each line is PASS, WARN or FAIL and no
+secret value is printed.
+
+| Check | What it catches |
+| --- | --- |
+| pre: quoting of every value | a password with a space or symbol that breaks the shell and compose |
+| pre: `RP_ID`, `RP_ORIGIN`, `ALLOWED_ORIGINS` agree with `APP_DOMAIN` | the browser is refused (cross origin) or passkeys are bound to the wrong name |
+| pre: secrets present | the API refuses to start |
+| pre: the web app is in `WEB_ROOT`, not the placeholder page; an admin public key is built in | a blank or placeholder site, or the Admin can help me recover option disabled |
+| pre: `ADMIN_EMAILS`, `ALLOW_SIGNUP`, SMTP lines | no admin, signup closed, no email |
+| post: containers healthy, health, unknown login gives 401 | a stopped container, a missing server key (503) |
+| post: the app is served at `/` | the placeholder page, a wrong `WEB_ROOT` |
+| post: SMTP login from inside the API container | wrong password or port, blocked outbound port, no outbound network |
+| post: `https://APP_DOMAIN` answers | DNS, the host proxy, the certificate. Without HTTPS the browser also drops the sign in cookie |
+
+**`container arthashastra-web-1 is unhealthy`**: the web container checks its own home page, and gets 404 when the folder it
+serves (`WEB_ROOT`, normally `infra/web-dist`) has no `index.html`. Typical causes: the web build failed or was skipped
+(`WEB_BUILD=0` with nothing copied), or `WEB_ROOT` points at an empty folder. `deploy.sh` now prints the reason itself, and
+`sh infra/vps/check.sh why` prints it at any time (unhealthy services, their last health results and logs, and what the web
+container actually sees in `/srv`). On a server using SELinux, an unreadable bind mount gives the same symptom.
+
+If registration still fails, open the browser developer tools, Network tab, press the failing request, and note its status
+and the `type` in the answer; `docker compose ... logs api` shows the server side.
 
 ## 7. Create the owner account
 

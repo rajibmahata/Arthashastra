@@ -400,3 +400,15 @@ async def test_devices_list(
     await client.delete(f"/api/v1/devices/{pixel['id']}", headers=bearer(access))
     after = (await client.get("/api/v1/devices", headers=bearer(access))).json()
     assert [d["id"] for d in after] == [web["id"]]
+
+
+async def test_refresh_cookie_is_secure_unless_a_test_server_turns_it_off(
+    client: httpx.AsyncClient, user: AppUser, clock: Clock, app: FastAPI
+) -> None:
+    await login(client, user, clock)
+    r = await client.post("/api/v1/auth/refresh")
+    assert "secure" in r.headers["set-cookie"].lower()
+    app.state.settings = app.state.settings.model_copy(update={"cookie_secure": False})
+    r = await client.post("/api/v1/auth/refresh")
+    assert r.status_code == 200
+    assert "secure" not in r.headers["set-cookie"].lower()

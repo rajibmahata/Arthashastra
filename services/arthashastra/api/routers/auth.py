@@ -43,28 +43,28 @@ async def _failed(db: AsyncSession) -> HTTPException:
     return unauthorized(SIGN_IN_FAILED)
 
 
-def _set_refresh(response: Response, token: str) -> None:
+def _set_refresh(response: Response, token: str, *, secure: bool = True) -> None:
     response.set_cookie(
         REFRESH_COOKIE,
         token,
         max_age=int(auth_service.REFRESH_TTL.total_seconds()),
         path=COOKIE_PATH,
-        secure=True,
+        secure=secure,
         httponly=True,
         samesite="strict",
     )
 
 
-def _clear_refresh(response: Response) -> None:
+def _clear_refresh(response: Response, *, secure: bool = True) -> None:
     response.delete_cookie(
-        REFRESH_COOKIE, path=COOKIE_PATH, secure=True, httponly=True, samesite="strict"
+        REFRESH_COOKIE, path=COOKIE_PATH, secure=secure, httponly=True, samesite="strict"
     )
 
 
 async def _token_out(
     c: auth_service.Ctx, response: Response, issued: auth_service.IssuedSession
 ) -> TokenOut:
-    _set_refresh(response, issued.refresh_token)
+    _set_refresh(response, issued.refresh_token, secure=c.settings.cookie_secure)
     response.headers["Cache-Control"] = "no-store"
     session = await c.db.get_one(Session, issued.session_id)
     user = await c.db.get_one(User, session.user_id)
@@ -230,5 +230,5 @@ async def logout(c: Context, token: RefreshCookie = None) -> Response:
     await auth_service.logout(c, token)
     await c.db.commit()
     response = Response(status_code=204)
-    _clear_refresh(response)
+    _clear_refresh(response, secure=c.settings.cookie_secure)
     return response

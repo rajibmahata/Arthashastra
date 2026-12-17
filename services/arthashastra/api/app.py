@@ -32,6 +32,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     engine = make_engine(settings)
     keys = Keys.try_from_settings(settings)
     strict = settings.environment.lower() in _STRICT_ENVIRONMENTS
+    if strict and not settings.cookie_secure:
+        raise RuntimeError("COOKIE_SECURE=false is not allowed in prod or staging")
     if keys is None and strict:
         Keys.from_settings(settings)  # raises KeyConfigError naming the missing key
 
