@@ -61,6 +61,8 @@ Adopt `design/stitch/kosh_design_system.md` exactly.
 | AppHeader | all tabs | title?, showAlerts, alertCount, avatarInitials |
 | MonthSwitcher | Home | month, onPrev, onNext |
 | MoneyFlowBar + Legend | Home | segments [{flow, paise, pct}] |
+| DailyBars + BiggestDays | Home | DailySpend (one bar per day, average line; tap a bar or a row opens the day sheet) |
+| CategoryBars | Home | CategorySpend[] (biggest first, change on last month) |
 | StatTile | Home, Wealth | label, valuePaise, tone |
 | AgentCard | Home | insights [], onReview |
 | DueRow | Home | name, sub, amountPaise, dueDate, tone |

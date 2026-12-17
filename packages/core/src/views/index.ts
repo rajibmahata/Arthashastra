@@ -9,6 +9,7 @@ import { netWorth, type NetWorth } from "../agents/portfolio";
 export const MODULE = "views" as const;
 
 /** First instant of an IST month and of the next one, as ISO strings that compare as text. */
+// Compare times in SQL with datetime(): a time stored with +05:30 and one stored as UTC (Z) do not sort as plain text.
 export function monthRange(ym: string): { from: string; to: string } {
   const [y, m] = ym.split("-").map(Number) as [number, number];
   const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
@@ -111,7 +112,7 @@ export function homeView(db: SqlDb, month: string, now: number): HomeView {
   const { from, to } = monthRange(month);
   const rows = db.all<Row>(
     `SELECT direction, flow_type, category_id, sum(amount_paise) AS n FROM transactions
-      WHERE deleted = 0 AND status != 'excluded' AND occurred_at >= ? AND occurred_at < ?
+      WHERE deleted = 0 AND status != 'excluded' AND datetime(occurred_at) >= datetime(?) AND datetime(occurred_at) < datetime(?)
       GROUP BY direction, flow_type, category_id`,
     [from, to],
   );
@@ -179,7 +180,7 @@ export function activityList(db: SqlDb, opts: { filter?: ActivityFilter; query?:
   const params: (string | number)[] = [];
   if (opts.month) {
     const { from, to } = monthRange(opts.month);
-    where.push("t.occurred_at >= ? AND t.occurred_at < ?");
+    where.push("datetime(t.occurred_at) >= datetime(?) AND datetime(t.occurred_at) < datetime(?)");
     params.push(from, to);
   }
   const q = (opts.query ?? "").trim();

@@ -3,9 +3,10 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { reportMonthFor } from "@arthashastra/core/src/insights/index";
 import { homeView, monthOf, shiftMonth, type FlowGroup } from "@arthashastra/core/src/views/index";
-import { AgentCard, Card, DueRow, EmptyState, MoneyFlowBar, MonthSwitcher, PrimaryButton, TabScreen, Text, Money, type Segment, type SegmentTone } from "../../components";
+import { categorySpend, dailySpend, dayDetail } from "@arthashastra/core/src/views/spend";
+import { AgentCard, BiggestDays, CategoryBars, Card, DailyBars, DueRow, EmptyState, MoneyFlowBar, MonthSwitcher, PrimaryButton, SecondaryButton, Sheet, TabScreen, Text, Money, type Segment, type SegmentTone } from "../../components";
 import { useDevice, useView } from "../../lib/device";
-import { formatINR, percent } from "../../lib/format";
+import { formatDay, formatINR, percent } from "../../lib/format";
 import { splitPercent } from "../../lib/split";
 
 const LABEL: Record<FlowGroup, { flow: string; tone: SegmentTone }> = {
@@ -26,6 +27,10 @@ export default function Home() {
   const current = monthOf(new Date(device.now()).toISOString());
   const [month, setMonth] = useState(current);
   const { data: h } = useView((db, now) => homeView(db, month, now), [month]);
+  const { data: daily } = useView((db, now) => dailySpend(db, month, now), [month]);
+  const { data: cats } = useView((db) => categorySpend(db, month), [month]);
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
+  const { data: detail } = useView((db) => (pickedDay ? dayDetail(db, pickedDay) : null), [pickedDay]);
 
   const segments: Segment[] = [];
   if (h) {
@@ -79,6 +84,27 @@ export default function Home() {
               </View>
             ) : null}
           </Card>
+          {daily && daily.totalPaise > 0 ? (
+            <>
+              <Text variant="title-lg" accessibilityRole="header">
+                Daily spend
+              </Text>
+              <Card>
+                <DailyBars data={daily} onPick={setPickedDay} selected={pickedDay} />
+                <BiggestDays data={daily} onPick={setPickedDay} />
+              </Card>
+            </>
+          ) : null}
+          {cats && cats.length > 0 ? (
+            <>
+              <Text variant="title-lg" accessibilityRole="header">
+                Where it went
+              </Text>
+              <Card>
+                <CategoryBars items={cats} />
+              </Card>
+            </>
+          ) : null}
           {h.insights.length > 0 ? <AgentCard insights={h.insights} onReview={h.needsReview > 0 ? () => router.push({ pathname: "/activity", params: { filter: "review" } }) : undefined} /> : null}
           <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: "/report", params: { month: reportMonthFor(device.now()) } })} className="min-h-[44px] justify-center">
             <Text variant="label-lg" className="text-primary">
@@ -106,6 +132,55 @@ export default function Home() {
           </Card>
         </>
       ) : null}
+      <Sheet visible={pickedDay !== null} title={pickedDay ? formatDay(pickedDay, true) : ""} onClose={() => setPickedDay(null)}>
+        {detail ? (
+          <View className="gap-3">
+            <View className="flex-row items-center justify-between">
+              <Text variant="body-md" className="text-on-surface-variant">
+                Spent this day
+              </Text>
+              <Money text={formatINR(detail.totalPaise)} variant="title-lg" />
+            </View>
+            {detail.items.length === 0 ? (
+              <Text variant="body-md" className="text-on-surface-variant">
+                Nothing was spent on this day.
+              </Text>
+            ) : (
+              <>
+                {detail.categories.map((c) => (
+                  <View key={c.name} className="flex-row items-center justify-between">
+                    <Text variant="body-sm" className="text-on-surface-variant">
+                      {c.name}
+                    </Text>
+                    <Money text={formatINR(c.paise)} variant="body-md" />
+                  </View>
+                ))}
+                {detail.items.map((i) => (
+                  <Pressable
+                    key={i.id}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setPickedDay(null);
+                      router.push({ pathname: "/transaction", params: { id: i.id } });
+                    }}
+                    className="min-h-[44px] flex-row items-center justify-between border-t border-outline-variant pt-2"
+                  >
+                    <View className="flex-1 pr-2">
+                      <Text variant="body-md">{i.payee}</Text>
+                      <Text variant="body-sm" className="text-on-surface-variant">
+                        {i.time} · {i.categoryLabel}
+                        {i.accountLast4 ? ` · xx${i.accountLast4}` : ""}
+                      </Text>
+                    </View>
+                    <Money text={formatINR(i.amountPaise)} variant="title-md" />
+                  </Pressable>
+                ))}
+              </>
+            )}
+            <SecondaryButton label="Close" onPress={() => setPickedDay(null)} />
+          </View>
+        ) : null}
+      </Sheet>
     </TabScreen>
   );
 }
