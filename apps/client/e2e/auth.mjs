@@ -107,6 +107,20 @@ async function accountPages() {
   await back();
   await heading("Sources and security");
 
+  // S13: the iPhone Shortcut guide, and a key that is shown once (not in the demo build, which has no server)
+  await text("iPhone Shortcut");
+  await page.getByRole("button", { name: "Set up", exact: true }).click();
+  await heading("iPhone Shortcut");
+  await text("/api/v1/shortcut/sms");
+  await check("shortcut");
+  if (!demo) {
+    await press("Make a key for my iPhone");
+    await text("Your key. It is shown only now");
+    await check("shortcut-key");
+  }
+  await back();
+  await heading("Sources and security");
+
   await sourcesPage("Security", "Security");
   await text("(this session)");
   await text("sign in recovery codes left");

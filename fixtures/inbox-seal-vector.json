@@ -1,0 +1,26 @@
+{
+ "note": "Sealed by services/arthashastra/api/routers/inbox.py seal(); opened by packages/core/test/inbox.test.ts. Test key only.",
+ "private_key_b64": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+ "public_key_b64": "B6N8vBQgk8i3VdwbEOhstCY3StFqqFPtC9/AsrhtHHw=",
+ "payload": {
+  "v": 1,
+  "source_hash": "27de7a5b8d99704704251d8fc2fed69bc43da87e3600e54e406ab899ac963a7b",
+  "kind": "parsed",
+  "header": "HDFCBK",
+  "transaction": {
+   "amount_paise": 25000,
+   "direction": "debit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "swiggy@ybl",
+   "ref_no": "633512345678",
+   "balance_after_paise": 1234567,
+   "occurred_at": "2026-12-01T10:15:30+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ "ciphertext_b64": "AfGiv/5fClUBJKq9qqkaSClUirOlBxB7khdRK/VeYpRDsX/NoFG3kXSi+nLwWqU5SuINr0Ucady1l/d5hl4cjwQj96QuUBUF9sf1KVRFonfGy5YOLAxKCudbgj/XQfBdhTM02QMCWMOenqWwMQwSE1K/Ij0FqBD25w3FoM/6O3FcTgKeWzeSK78fqFQhmmzGRAEpcdcf59EH4OkamjdgVn4A56QnKUZxerVHXNlX48xckJ9Leyun97OAOEHeL/JBxkb6zXmipUWLnUHM1xbiCGXGj4LyKxWrB5i7QYH7weFhY4ur6i6Jfu5s+zFgG3hr0t2MYut5X9Wag7eouWSqZO8V0fPO29Byahdr5srrHhMJCurY97PJ1BZNlOql9Yo58sJuhyeZ0QIy+9Rj0w97gzOdKgfiDu6sinXM4mtntCNVb/x7Sc/FprYx9UlPb+yFkD8qghQUqA2mljDgkiv/twYm0BhKllBe+OUaWyJKTSfzvrwgK8vky2JjNEn1xHvIbMBJW8Edf5FmptijMXVtQ+1qP9NQcms6qXsoSIkb8ywqrjx7A2wJWy8ZyGBd7g=="
+}

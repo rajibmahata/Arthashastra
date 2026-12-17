@@ -63,6 +63,14 @@ Money fields are integer paise. Errors are problem+json. OpenAPI is the contract
 | GET | /reference/{categories,merchants,rules,codes} | | Versioned public reference data |
 | GET | /health | | Liveness, DB |
 
+## Inbox and iPhone Shortcut (M13)
+| Method | Path | Auth | Notes |
+| --- | --- | --- | --- |
+| PUT | /inbox/key | user | Registers the 32 byte inbox public key (base64). The private half is derived from the Data Key on the devices |
+| POST | /shortcut/sms | device token (platform ios or any) | Body sender, body, received_at. Parsed in memory like /process/sms, sealed to the inbox key, stored as ciphertext. Returns queued, duplicate, filtered, ignored or failed_queued. 409 if no inbox key yet. 16 KB cap. Nothing readable stored or logged |
+| GET | /inbox | user | Up to 100 sealed items, oldest first, and `more` |
+| POST | /inbox/ack | user | Deletes the listed ids (only the caller own). Items also expire after 14 days |
+
 ## Rate limits (slowapi)
 
 prelogin/login 5/min per IP; recovery 3/hour per email; process 60/min per device; sync 120/min per device; llm 30/hour per user.

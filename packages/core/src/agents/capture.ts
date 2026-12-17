@@ -44,7 +44,7 @@ export async function sourceHash(m: SmsMessage): Promise<string> {
   return sha256Hex(`sms\n${m.sender.toUpperCase()}\n${at}\n${m.body}`);
 }
 
-const isKnown = (db: SqlDb, hash: string): boolean =>
+export const isKnown = (db: SqlDb, hash: string): boolean =>
   db.all("SELECT 1 FROM sms_log WHERE source_hash = ?", [hash]).length > 0 ||
   db.all("SELECT 1 FROM transaction_sources WHERE deleted = 0 AND source_hash = ?", [hash]).length > 0;
 

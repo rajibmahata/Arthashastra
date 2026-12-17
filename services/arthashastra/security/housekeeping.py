@@ -13,11 +13,12 @@ import structlog
 from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from arthashastra.db.models import EmailCode, RecoveryRequest, Session
+from arthashastra.db.models import EmailCode, InboxItem, RecoveryRequest, Session
 from arthashastra.security.auth_service import utcnow
 
 log = structlog.get_logger()
 INTERVAL_S = 24 * 3600
+INBOX_DAYS = 14
 
 
 async def run_once(db: AsyncSession) -> dict[str, int]:
@@ -31,10 +32,14 @@ async def run_once(db: AsyncSession) -> dict[str, int]:
         )
         .values(status="expired")
     )
+    inbox = await db.execute(
+        delete(InboxItem).where(InboxItem.created_at < now - timedelta(days=INBOX_DAYS))
+    )
     await db.commit()
     return {
         "sessions": int(getattr(sessions, "rowcount", 0) or 0),
         "email_codes": int(getattr(codes, "rowcount", 0) or 0),
+        "inbox_expired": int(getattr(inbox, "rowcount", 0) or 0),
         "requests_expired": int(getattr(requests, "rowcount", 0) or 0),
     }
 

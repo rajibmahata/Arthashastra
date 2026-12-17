@@ -82,6 +82,9 @@ The same schema (docs/03-DATA-MODEL.md, device section) is used on both, via `pa
 - **Offline:** devices queue changes and push when online.
 - **Server view:** user_id, seq, size, timestamps. No content.
 
+## 5b. Inbox for the iPhone Shortcut (M13)
+An iPhone cannot read SMS, so a Shortcut posts each bank message to `/shortcut/sms` with a device token. The server parses it in memory (same code as `/process/sms`), seals the result with `crypto_box_seal` to the user inbox public key and keeps only that ciphertext. The key pair is derived from the Data Key (`subKey(dk, "inbox")`), so every device has it and the server only ever gets the public half. A device pulls `/inbox` on open, opens each item, records it with `source = shortcut` and the same `source_hash` as the Android path (one SMS, one hash, so it can never count twice), then acknowledges it. Items expire after 14 days. The server briefly sees the SMS text while it answers (the same as `/process/sms`) and never stores or logs it.
+
 ## 6. What runs where
 
 | Work | Where | Why |

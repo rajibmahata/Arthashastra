@@ -43,6 +43,8 @@ Seed data shipped with the app and refreshed from `GET /reference/*`: categories
 | devices | id, user_id, name, platform, last_seen_at, revoked | |
 | sync_records | user_id, seq BIGSERIAL, device_id, ciphertext BYTEA, size, created_at | Unreadable |
 | sync_snapshots | user_id, upto_seq, ciphertext BYTEA, created_at | Latest 2 kept |
+| inbox_keys | user_id PK, public_key BYTEA (32), updated_at | Public half of the inbox key pair; the private half exists only on devices (M13) |
+| inbox_items | id, user_id, dedupe_hash BYTEA (HMAC of the message hash), ciphertext BYTEA, created_at | Sealed to the inbox public key, unreadable; deleted on ack or after 14 days (M13) |
 | recovery_requests | id, user_id, status (pending, approved, done, rejected, expired), email_verified_at, approved_by, done_at | |
 | email_codes | user_id, purpose, code_hash, expires_at, attempts | |
 | llm_usage | user_id, input_tokens, output_tokens, cost_micro_usd, created_at | No prompt content |

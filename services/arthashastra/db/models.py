@@ -239,6 +239,41 @@ class SyncRecord(Base):
     created_at: Mapped[datetime] = _created()
 
 
+class InboxKey(Base):
+    """The public half of a user's inbox key pair. The private half is derived from the Data Key on
+    the devices and never reaches the server."""
+
+    __tablename__ = "inbox_keys"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    public_key: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    updated_at: Mapped[datetime] = _created()
+
+
+class InboxItem(Base):
+    """A result waiting for a device to collect it (iPhone Shortcut, docs/12). Sealed to the
+    user's inbox public key: the server cannot read it. Removed when a device acknowledges it,
+    or after 14 days."""
+
+    __tablename__ = "inbox_items"
+    __table_args__ = (
+        Index("ix_inbox_items_user_id_created_at", "user_id", "created_at"),
+        UniqueConstraint("user_id", "dedupe_hash", name="uq_inbox_items_user_id_dedupe_hash"),
+    )
+
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    # HMAC of the message hash under a server key: a resent message is stored once, and the value
+    # cannot be turned back into the message.
+    dedupe_hash: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    ciphertext: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[datetime] = _created()
+
+
 class SyncPush(Base):
     """Remembers an idempotency key so a retried push stores nothing twice."""
 

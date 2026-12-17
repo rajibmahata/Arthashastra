@@ -1,10 +1,19 @@
 import type { LabelEnv } from "@arthashastra/core/src/agents/label";
 import { runPipeline, type PipelineReport } from "@arthashastra/core/src/agents/pipeline";
+import { pullInbox, registerInboxKey, type InboxEnv } from "@arthashastra/core/src/inbox/index";
 import { importSms } from "./sms";
 import { notifier } from "./notifier";
 
 /** What runs when the app opens: new bank messages (Android), then label, check, find patterns, raise and show alerts. */
-export async function openingTick(env: LabelEnv, email: string, now: () => number): Promise<PipelineReport> {
+export async function openingTick(env: LabelEnv, email: string, now: () => number, inbox?: InboxEnv): Promise<PipelineReport> {
+  if (inbox) {
+    try {
+      await registerInboxKey(inbox.api, inbox.dk); // public half only; safe to repeat
+      await pullInbox(inbox); // messages an iPhone Shortcut forwarded
+    } catch {
+      // offline: collected next time (idempotent)
+    }
+  }
   try {
     await importSms(env, email, now());
   } catch {

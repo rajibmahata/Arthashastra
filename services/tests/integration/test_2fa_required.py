@@ -35,7 +35,9 @@ PUBLIC = {
     ("POST", "/recovery/reset"),
 }
 # Ingest routes take a device token and nothing else (plan M3).
-DEVICE_ROUTES: set[tuple[str, str]] = set()
+DEVICE_ROUTES: set[tuple[str, str]] = {
+    ("POST", "/api/v1/shortcut/sms")
+}  # device token, not a user session
 # Framework routes (not APIRoute). Disabled when ENVIRONMENT=prod.
 DOC_ROUTES = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
 
