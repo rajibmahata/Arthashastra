@@ -38,7 +38,11 @@ if [ "${WEB_BUILD:-1}" = "1" ]; then
   [ -n "${EXPO_PUBLIC_ADMIN_PUBLIC_KEY:-}" ] || echo "NOTE: EXPO_PUBLIC_ADMIN_PUBLIC_KEY is empty, admin recovery at signup is off"
 fi
 
-$COMPOSE up -d --build --wait --remove-orphans
+$COMPOSE up -d --build --wait --remove-orphans || {
+  echo "FAIL: a service did not become healthy. Details:"
+  sh infra/vps/check.sh why
+  exit 1
+}
 
 i=0
 until body="$(curl -sf -H "Host: ${APP_DOMAIN}" "http://127.0.0.1:${PORT}/api/v1/health")"; do

@@ -126,6 +126,12 @@ secret value is printed.
 | post: SMTP login from inside the API container | wrong password or port, blocked outbound port, no outbound network |
 | post: `https://APP_DOMAIN` answers | DNS, the host proxy, the certificate. Without HTTPS the browser also drops the sign in cookie |
 
+**`container arthashastra-web-1 is unhealthy`**: the web container checks its own home page, and gets 404 when the folder it
+serves (`WEB_ROOT`, normally `infra/web-dist`) has no `index.html`. Typical causes: the web build failed or was skipped
+(`WEB_BUILD=0` with nothing copied), or `WEB_ROOT` points at an empty folder. `deploy.sh` now prints the reason itself, and
+`sh infra/vps/check.sh why` prints it at any time (unhealthy services, their last health results and logs, and what the web
+container actually sees in `/srv`). On a server using SELinux, an unreadable bind mount gives the same symptom.
+
 If registration still fails, open the browser developer tools, Network tab, press the failing request, and note its status
 and the `type` in the answer; `docker compose ... logs api` shows the server side.
 

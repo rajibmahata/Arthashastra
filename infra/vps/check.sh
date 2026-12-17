@@ -103,5 +103,25 @@ except Exception as e:
   fi
 }
 
-case "$mode" in pre) pre ;; post) post ;; *) echo "usage: sh infra/vps/check.sh pre|post"; exit 2 ;; esac
+# Explains a failed start: which service is unhealthy, why, and what the web container actually serves.
+why() {
+  COMPOSE="docker compose --env-file $ENV_FILE -f infra/docker-compose.yml -f infra/docker-compose.vps.yml"
+  [ -n "${SMTP_HOST:-}" ] && COMPOSE="$COMPOSE -f infra/docker-compose.mail.yml"
+  echo "== services"; $COMPOSE ps 2>&1 | cut -c1-200
+  for svc in $($COMPOSE ps --format '{{.Service}}|{{.Health}}|{{.State}}' 2>/dev/null | awk -F'|' '$2=="unhealthy" || $3!="running" {print $1}'); do
+    echo "== $svc: last health check results"
+    cid="$($COMPOSE ps -q "$svc" 2>/dev/null | head -1)"
+    [ -n "$cid" ] && docker inspect "$cid" --format '{{range .State.Health.Log}}exit {{.ExitCode}}: {{.Output}}{{end}}' 2>&1 | tail -4 | cut -c1-300
+    echo "== $svc: last log lines"; $COMPOSE logs --no-color --tail 20 "$svc" 2>&1 | cut -c1-220
+  done
+  web="$($COMPOSE ps -q web 2>/dev/null | head -1)"
+  if [ -n "$web" ]; then
+    echo "== web: what the container serves from /srv"
+    docker exec "$web" sh -c 'ls -la /srv | head -12; echo "index.html: $( [ -f /srv/index.html ] && echo present || echo MISSING )"' 2>&1 | cut -c1-200
+    echo "(an empty /srv or a missing index.html makes the health check get 404 and the container unhealthy: check WEB_ROOT, WEB_BUILD and that infra/web-dist holds the built app)"
+  fi
+  echo "== web root on the host: infra/$(echo "${WEB_ROOT:-./web}" | sed 's#^\./##')"; ls -la "infra/$(echo "${WEB_ROOT:-./web}" | sed 's#^\./##')" 2>&1 | head -8
+}
+
+case "$mode" in pre) pre ;; post) post ;; why) why; exit 0 ;; *) echo "usage: sh infra/vps/check.sh pre|post|why"; exit 2 ;; esac
 [ "$FAILS" -eq 0 ] && echo "OK: $mode checks passed" || { echo "$FAILS check(s) failed"; exit 1; }
