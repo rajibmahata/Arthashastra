@@ -223,3 +223,37 @@ describe("privacy", () => {
     expect(text).not.toContain("SECRETSHOP");
   });
 });
+
+describe("file upload from raw bytes (Android cannot make a Blob from bytes)", () => {
+  it("sends a multipart body that carries the bytes, the filename and the fields", async () => {
+    const { buildMultipart } = await import("../src/agents/process-api");
+    const bytes = Uint8Array.from([0, 1, 2, 255, 13, 10, 45, 45]); // includes CR LF and dashes
+    const m = buildMultipart(bytes, 'a "b".pdf', { password_protected: "true", password: "pw é 1" });
+    const text = Array.from(m.body, (b) => String.fromCharCode(b)).join("");
+    const boundary = /boundary=(.+)$/.exec(m.contentType)![1]!;
+    expect(text.startsWith(`--${boundary}\r\n`)).toBe(true);
+    expect(text.endsWith(`\r\n--${boundary}--\r\n`)).toBe(true);
+    expect(text).toContain('name="password_protected"\r\n\r\ntrue');
+    expect(text).toContain('filename="a _b_.pdf"');
+    const start = text.indexOf("\r\n\r\n", text.indexOf('name="file"')) + 4;
+    expect(Array.from(m.body.slice(start, start + bytes.length))).toEqual(Array.from(bytes));
+  });
+
+  it("the client sends raw bytes as multipart with the right header and no Blob", async () => {
+    let seen: { headers: Record<string, string>; body: unknown } | null = null;
+    const client = httpProcessApi(
+      (async (_u: string, init: { headers: Record<string, string>; body?: unknown }) => {
+        seen = { headers: init.headers, body: init.body };
+        return { ok: true, status: 200, json: async () => ({}) };
+      }) as never,
+      "http://x",
+      async () => "tok",
+    );
+    await client.cas({ file: Uint8Array.from([37, 80, 68, 70]), filename: "cas.pdf", passwordProtected: true, password: "p" });
+    expect(seen!.body).toBeInstanceOf(Uint8Array);
+    expect(seen!.headers["Content-Type"]).toMatch(/^multipart\/form-data; boundary=/);
+    expect(seen!.headers["Authorization"]).toBe("Bearer tok");
+    const text = Array.from(seen!.body as Uint8Array, (b) => String.fromCharCode(b)).join("");
+    expect(text).toContain('name="password"\r\n\r\np');
+  });
+});
