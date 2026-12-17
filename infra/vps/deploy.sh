@@ -13,7 +13,10 @@ done
 # shellcheck disable=SC1090
 . "./$ENV_FILE"
 PORT="${PROXIED_PORT:-8088}"
+sh infra/vps/check.sh pre || { echo "FAIL: fix the items above, then run this again"; exit 1; }
 COMPOSE="docker compose --env-file $ENV_FILE -f infra/docker-compose.yml -f infra/docker-compose.vps.yml"
+# The stack network has no internet. With SMTP configured the API needs one outbound network to reach the mail server.
+[ -n "${SMTP_HOST:-}" ] && COMPOSE="$COMPOSE -f infra/docker-compose.mail.yml"
 
 # Web app: Expo web export built in a throwaway Node container (no Node needed on the host).
 # Built into apps/client/dist-web first; infra/web-dist is only replaced after a good build, and in place
@@ -44,9 +47,4 @@ until body="$(curl -sf -H "Host: ${APP_DOMAIN}" "http://127.0.0.1:${PORT}/api/v1
 done
 echo "$body" | grep -q '"status":"ok"' || { echo "FAIL: bad health body $body"; exit 1; }
 echo "local ok: $body"
-if curl -sf "https://${APP_DOMAIN}/api/v1/health" >/dev/null 2>&1; then
-  echo "public ok: https://${APP_DOMAIN}"
-  curl -sf "https://${APP_DOMAIN}/" | grep -q "The app arrives in milestone" && echo "NOTE: the placeholder page is still served (WEB_BUILD=0 and no WEB_ROOT?)" || true
-else
-  echo "NOTE: https://${APP_DOMAIN} not answering yet (DNS, host proxy or certificate step pending)"
-fi
+sh infra/vps/check.sh post
