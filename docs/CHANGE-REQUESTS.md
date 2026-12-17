@@ -32,6 +32,8 @@ https://github.com/rajibmahata/Arthashastra/pull/N. Secrets and personal data ne
 | CR-021 | 2026-12-18 | Sync automatically when a text arrives, without extra battery, using the same opt in | In progress | branch `sms-background-sync` (not pushed) | Receiver wakes only for bank senders, one batched job, no network unless a bank message arrived. Core logic and tests written; native receiver next |
 | CR-022 | 2026-12-18 | Scam message validation: no scam message may be tracked in the app, and explain how | In review | PR for branch `sms-scam-validation` | Signal based screen on phone and server, shared test cases, counted never stored |
 | CR-023 | 2026-12-18 | All change requests tracked in the application document | Done | this file | Rule added to `CLAUDE.md` |
+| CR-024 | 2026-12-18 | Home: monthly spend by category, daily spend with a graph, tap a date for that day, and suggestions on unnecessary expenses to cut, based on the personal goal and the app goal | Open | none | Design proposal sent to the owner first |
+| CR-025 | 2026-12-18 | Understand the account from each message and add it to the accounts list (owner can delete a wrong one); a move between own bank accounts is account balance management, not an expense; track all changes with the design | Open | `docs/decisions/009-accounts-from-sms-and-own-transfers.md` | Plan written, waiting for owner go. Do this before CR-024 so totals are right |
 
 ## Standing items the owner has to do
 
