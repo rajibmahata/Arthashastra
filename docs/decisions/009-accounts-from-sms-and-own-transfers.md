@@ -1,6 +1,6 @@
 # 009 - Accounts found from messages, and moves between own accounts
 
-Status: proposed (owner request CR-025). Nothing below is built yet.
+Status: accepted. Step 1 (pairing, section B) built on branch own-account-moves. Steps 2 and 3 not built yet.
 
 ## Problem
 1. Accounts are only matched today, never created from messages. `accountFor` in `packages/core/src/agents/ledger.ts` returns null when no registered account has the same last 4 digits and bank, so a message from a new account creates a transaction with no account.

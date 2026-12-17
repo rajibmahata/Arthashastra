@@ -61,3 +61,7 @@ A schema test fails if any server table gains a column for amounts, merchants, t
 | sync_records | Until superseded by a snapshot |
 | Account and keys | Until account deletion (DELETE /me removes everything) |
 | audit_log | 2 years |
+
+## Device migration 4 (CR-025)
+
+`transactions.paired_with` (text, synced): the id of the other leg of a move between two own accounts, or `-` when the owner said it is not an own move. Own moves never count in spending or income (V4).

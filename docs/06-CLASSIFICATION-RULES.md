@@ -72,7 +72,7 @@ Confidence: layers 1 to 3 = 1.0; layer 4 = 0.95; layer 5 = 0.9; layer 6 = model 
 | Broker funding | debit to broker (directory kind=broker) | investment / Stocks and ETFs |
 | PPF / NPS / RD / FD | contains PPF, NPS, PRAN, RD, FD, TERM DEPOSIT | investment / matching category |
 | Credit card bill | debit; payee is own card (payment_ids) OR text contains CC/CARD PAYMENT AND amount equals last card statement due | own_move / Credit card bill |
-| Self transfer | debit on own account A and credit on own account B, same amount, within 2 days | own_move / Self transfer (both legs) |
+| Self transfer | debit on own account A and credit on own account B, same amount, within 2 days | own_move / Self transfer (both legs). Built: `pairOwnMoves` (packages/core/src/agents/own-moves.ts), rule id `own_move.pair`, confidence 0.95. A debit with more than one possible credit (or the reverse) is not paired. A label set by hand is never changed. A leg already labelled card bill or wallet top-up keeps that label and the other leg takes it. "Not my own account" writes `-` in `paired_with` on both legs and they are never paired again |
 | Transfer to person | debit; mode in (upi, imps, neft); counterparty kind = person; no directory match | transfer_person / Other person; if monthly repeat -> ask Rent or Family |
 | Subscription | MANDATE/AUTOPAY OR recurring merchant same amount monthly/yearly | spending / Subscriptions, recurring |
 | Insurance | payee kind insurer OR contains PREMIUM | spending / Insurance |

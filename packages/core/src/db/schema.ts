@@ -47,10 +47,14 @@ const v2: string[] = [
 // v3 (M6): the permanent key of a system category (the id is cat:<key> on every device).
 const v3: string[] = [`ALTER TABLE categories ADD COLUMN key TEXT`];
 
+// v4 (CR-025): the other leg of a move between two own accounts. "-" means the owner said it is not an own move.
+const v4: string[] = [`ALTER TABLE transactions ADD COLUMN paired_with TEXT`];
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, statements: v1 },
   { version: 2, statements: v2 },
   { version: 3, statements: v3 },
+  { version: 4, statements: v4 },
 ];
 
 /** Tables whose rows travel in change records. sync_state and sync_outbox never do. */
