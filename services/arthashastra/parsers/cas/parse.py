@@ -16,6 +16,7 @@ from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
+from arthashastra.parsers.cas import nsdl_text
 from arthashastra.parsers.files import Document, FileError
 
 _PAISE = Decimal(100)
@@ -75,6 +76,15 @@ class InvTxn:
 
 
 @dataclass
+class CasCheck:
+    """One total the statement prints, against what was read. They must match to the paisa."""
+
+    label: str
+    printed_paise: int
+    read_paise: int
+
+
+@dataclass
 class CasResult:
     source: str
     cas_type: str | None
@@ -84,6 +94,7 @@ class CasResult:
     holdings: list[Holding] = field(default_factory=list)
     transactions: list[InvTxn] = field(default_factory=list)
     warning_count: int = 0
+    checks: list[CasCheck] = field(default_factory=list)
 
 
 def paise(value: Decimal | None) -> int | None:
@@ -207,6 +218,49 @@ def _from_depository(data: Any, result: CasResult) -> None:
             )
 
 
+_CHECK_LABELS = {
+    "Equities": "Shares",
+    "Mutual Funds": "Funds, ETFs and trusts in demat",
+    "Sovereign Gold Bonds": "Gold bonds",
+}
+
+
+def _add_nsdl_extras(document: Document, result: CasResult) -> None:
+    """Shares, ETFs, REITs, bonds and transactions that casparser leaves out of an NSDL CAS.
+
+    A section is kept only when it adds up to the sub total printed in the statement; each
+    comparison is returned as a check, and a mismatch counts as a warning."""
+    extras = nsdl_text.read_extras(document.data)
+    seen = {i.key: i for i in result.instruments}
+    have = {(h.instrument_key, h.folio_last4) for h in result.holdings}
+    for r in extras.rows:
+        if (r.isin, None) in have:
+            continue
+        _add(result, seen, Instrument(r.isin, r.isin, None, r.name, r.kind))
+        result.holdings.append(
+            Holding(r.isin, None, _text(r.units) or "0", _text(r.price) or "0", r.value_paise,
+                    result.period_to)
+        )  # fmt: skip
+    for t in extras.txns:
+        if t.isin not in seen:
+            continue
+        result.transactions.append(
+            InvTxn(t.isin, t.folio_last4, t.date, t.kind, _text(t.units),
+                   t.amount_paise, _text(t.nav))
+        )  # fmt: skip
+    for c in nsdl_text.checks_for(extras):
+        result.checks.append(
+            CasCheck(_CHECK_LABELS.get(c.label, c.label), c.printed_paise, c.read_paise)
+        )
+    folios = extras.printed.get("Mutual Fund Folios")
+    if folios is not None:
+        read = sum(h.value_paise for h in result.holdings if h.folio_last4 is not None)
+        result.checks.append(CasCheck("Mutual fund folios", folios, read))
+    result.warning_count += extras.unread + sum(
+        1 for c in result.checks if c.printed_paise != c.read_paise
+    )
+
+
 def parse_cas(document: Document) -> CasResult:
     """Read a CAS held in memory. The PDF must already be opened (no password)."""
     if document.kind != "pdf":
@@ -234,9 +288,13 @@ def parse_cas(document: Document) -> CasResult:
         _from_rta(data, result)
     else:
         _from_depository(data, result)
+        try:
+            _add_nsdl_extras(document, result)
+        except Exception:
+            result.warning_count += 1
     if not result.holdings and not result.transactions:
         raise CasError("unreadable-cas")
     return result
 
 
-__all__ = ["CasError", "CasResult", "FileError", "parse_cas"]
+__all__ = ["CasCheck", "CasError", "CasResult", "FileError", "parse_cas"]

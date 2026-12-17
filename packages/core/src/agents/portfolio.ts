@@ -30,7 +30,17 @@ export interface CasReport {
   newTransactions: number;
   knownTransactions: number;
   warnings: number;
+  /** Each total the statement prints against what was read: they must match to the paisa. */
+  checks: { label: string; printedPaise: number; readPaise: number; ok: boolean }[];
+  /** Value of all holdings read from statements, before and after this one. */
+  valueBeforePaise: number;
+  valueAfterPaise: number;
+  /** Holdings from earlier statements that this one does not list (sold, moved, or another statement). */
+  holdingsNotListed: number;
 }
+
+const holdingsValue = (env: PortfolioEnv): number =>
+  Number(env.db.all<{ v: number | null }>("SELECT SUM(value_paise) AS v FROM holdings WHERE deleted = 0 AND source = 'cas'")[0]?.v ?? 0);
 
 /** Upload a CAS and record it. Holdings only move forward in time: an older statement does not
  * overwrite a newer one. */
@@ -40,7 +50,19 @@ export async function importCas(env: PortfolioEnv, req: FileRequest): Promise<Ca
 }
 
 export async function recordCas(env: PortfolioEnv, cas: CasResult): Promise<CasReport> {
-  const report: CasReport = { instruments: 0, holdingsUpdated: 0, holdingsOlder: 0, newTransactions: 0, knownTransactions: 0, warnings: cas.warning_count };
+  const report: CasReport = {
+    instruments: 0,
+    holdingsUpdated: 0,
+    holdingsOlder: 0,
+    newTransactions: 0,
+    knownTransactions: 0,
+    warnings: cas.warning_count,
+    checks: (cas.checks ?? []).map((c) => ({ label: c.label, printedPaise: c.printed_paise, readPaise: c.read_paise, ok: c.printed_paise === c.read_paise })),
+    valueBeforePaise: holdingsValue(env),
+    valueAfterPaise: 0,
+    holdingsNotListed: 0,
+  };
+  const listed = new Set(cas.holdings.map((h) => `hold:${h.instrument_key}:${h.folio_last4 ?? ""}`));
   for (const i of cas.instruments) {
     const id = instrumentId(i.key);
     const have = env.engine.get("instruments", id);
@@ -85,6 +107,8 @@ export async function recordCas(env: PortfolioEnv, cas: CasResult): Promise<CasR
     report.newTransactions += 1;
   }
   await rememberCasPeriod(env, cas.period_to);
+  report.valueAfterPaise = holdingsValue(env);
+  report.holdingsNotListed = env.db.all<{ id: string }>("SELECT id FROM holdings WHERE deleted = 0 AND source = 'cas'").filter((r) => !listed.has(r.id)).length;
   return report;
 }
 

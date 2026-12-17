@@ -108,6 +108,38 @@ describe("CAS import (AC10.1, AC10.2)", () => {
     expect(env.db.all<{ units: string }>("SELECT units FROM holdings")[0]!.units).toBe("200");
   });
 
+  it("a monthly statement updates the value, reports the checks and flags holdings it no longer lists", async () => {
+    const first = await recordCas(env, cas({ checks: [{ label: "Shares", printed_paise: 1495935, read_paise: 1495935 }] }));
+    expect(first.valueBeforePaise).toBe(0);
+    expect(first.valueAfterPaise).toBe(1495935);
+    expect(first.checks).toEqual([{ label: "Shares", printedPaise: 1495935, readPaise: 1495935, ok: true }]);
+    const next = cas({
+      period_to: "2027-01-15",
+      holdings: [{ instrument_key: "INF000A01AB1", folio_last4: "7890", units: "160", nav: "100", value_paise: 1600000, as_of: "2027-01-15" }],
+      checks: [{ label: "Shares", printed_paise: 1600000, read_paise: 1500000 }],
+    });
+    const report = await recordCas(env, next);
+    expect(report.valueBeforePaise).toBe(1495935);
+    expect(report.valueAfterPaise).toBe(1600000);
+    expect(report.checks[0]!.ok).toBe(false);
+    expect(report.holdingsNotListed).toBe(0);
+    // A later statement that lists only a new holding leaves the first one in place and says so.
+    const other = cas({
+      period_to: "2027-02-15",
+      instruments: [{ key: "INE999Z01019", isin: "INE999Z01019", amfi: null, name: "Some Share", kind: "equity" }],
+      holdings: [{ instrument_key: "INE999Z01019", folio_last4: null, units: "10", nav: "100", value_paise: 100000, as_of: "2027-02-15" }],
+      transactions: [],
+    });
+    const third = await recordCas(env, other);
+    expect(third.holdingsNotListed).toBe(1);
+    expect(third.valueAfterPaise).toBe(1700000);
+  });
+
+  it("an older server that sends no checks still imports", async () => {
+    const report = await recordCas(env, cas());
+    expect(report.checks).toEqual([]);
+  });
+
   it("demat holdings (equity, NPS) are recorded the same way", async () => {
     await recordCas(env, cas({
       source: "NSDL",
