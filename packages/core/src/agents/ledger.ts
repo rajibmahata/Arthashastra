@@ -11,7 +11,7 @@
  */
 import type { SqlDb, SqlValue } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
-import { isInstitution } from "./sms-headers";
+import { institutionName, isInstitution } from "./sms-headers";
 import type { ParsedTxn } from "./process-api";
 
 export const MERGE_WINDOW_MS = 3 * 60 * 1000;
@@ -28,7 +28,7 @@ export function normalizeName(name: string): string {
   return name.toUpperCase().split(/\s+/).filter(Boolean).join(" ");
 }
 
-function accountFor(ctx: Ctx, p: ParsedTxn, header: string | null): string | null {
+async function accountFor(ctx: Ctx, p: ParsedTxn, header: string | null): Promise<string | null> {
   if (p.account_last4 === null) return null;
   const kinds = p.account_kind === "card" ? ["card"] : ["bank", "wallet"];
   const rows = ctx.db.all<{ id: string; institution: string }>(
@@ -44,7 +44,22 @@ function accountFor(ctx: Ctx, p: ParsedTxn, header: string | null): string | nul
     );
     if (card.length === 1) return card[0]!.account_id;
   }
+  if (matches.length === 0) return suggestAccount(ctx, p, header);
   return null;
+}
+
+/** A message from a bank sender for an account the app does not know yet: add it for the owner to keep or delete
+ * (docs/decisions/009). Only the bank name and the last 4 digits. Not added if the owner deleted it before. */
+async function suggestAccount(ctx: Ctx, p: ParsedTxn, header: string | null): Promise<string | null> {
+  const institution = header === null ? null : institutionName(header);
+  if (institution === null || p.account_last4 === null) return null;
+  const kind = p.account_kind === "card" ? "card" : "bank";
+  const refused = ctx.db.all(
+    "SELECT 1 FROM ignored_accounts WHERE deleted = 0 AND institution = ? AND last4 = ? AND kind = ?",
+    [institution, p.account_last4, kind],
+  );
+  if (refused.length > 0) return null;
+  return ctx.engine.upsert("accounts", { kind, institution, last4: p.account_last4, is_own: 1, source: "sms", needs_review: 1 });
 }
 
 async function counterpartyFor(ctx: Ctx, name: string | null): Promise<string | null> {
@@ -95,7 +110,7 @@ export async function recordParsed(
   source: { source: string; sourceHash: string; header: string | null; accountId?: string },
 ): Promise<Recorded> {
   // A statement is uploaded for one chosen account; an SMS finds its account by last 4.
-  const accountId = source.accountId ?? accountFor(ctx, p, source.header);
+  const accountId = source.accountId ?? (await accountFor(ctx, p, source.header));
   // Statements pad references with zeros.
   const ref = (p.ref_no ?? "").replace(/^0+/, "") || null;
   const common: Record<string, SqlValue> = {

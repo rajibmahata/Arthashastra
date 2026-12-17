@@ -13,3 +13,8 @@ android {
     versionName '0.1.0'
   }
 }
+
+dependencies {
+  // Same version as expo-background-task, whose repeating job the receiver brings forward.
+  implementation 'androidx.work:work-runtime-ktx:2.10.5'
+}

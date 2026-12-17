@@ -1,6 +1,6 @@
 // Read models for the tab screens: pure queries over the device database. Nothing here writes.
 // Money is integer paise. Months are IST calendar months (docs/05 agent 11).
-import type { Row, SqlDb } from "../db/types";
+import type { Row, SqlDb, SqlValue } from "../db/types";
 import { addDays, addMonths, dayDiff } from "../agents/days";
 import { istDay } from "../agents/ledger";
 import { lastBalance, openAlerts, textFor } from "../agents/alerts";
@@ -65,6 +65,8 @@ export interface HomeView {
   incomePaise: number;
   spentPaise: number;
   leftPaise: number;
+  /** Money moved between your own accounts this month. Not spending and not income. */
+  movedPaise: number;
   groups: Record<FlowGroup, number>;
   needsReview: number;
   dues: DueItem[];
@@ -115,9 +117,11 @@ export function homeView(db: SqlDb, month: string, now: number): HomeView {
   );
   const groups: Record<FlowGroup, number> = { fixed: 0, investments: 0, daily: 0, lifestyle: 0, transfers: 0, other: 0 };
   let incomePaise = 0;
+  let movedPaise = 0;
   for (const r of rows) {
     const flow = typeof r["flow_type"] === "string" ? r["flow_type"] : null;
     const n = num(r["n"]);
+    if (flow === "own_move" && r["direction"] === "debit") movedPaise += n; // count each move once, on the sending side
     if (r["direction"] === "credit") {
       if (flow === "income") incomePaise += n;
       continue; // refunds and own moves are neither income nor spending
@@ -135,6 +139,7 @@ export function homeView(db: SqlDb, month: string, now: number): HomeView {
     incomePaise,
     spentPaise,
     leftPaise: incomePaise - spentPaise,
+    movedPaise,
     groups,
     needsReview: review,
     dues: dues.slice(0, 5),
@@ -310,6 +315,38 @@ export function wealthView(db: SqlDb): WealthView {
   return { ...nw, loansPaise, netPaise: nw.totalPaise - loansPaise, items, accounts, empty: items.length === 0 && accounts.length === 0 };
 }
 
+export interface HoldingGroup {
+  key: string;
+  title: string;
+  totalPaise: number;
+  items: HoldingItem[];
+}
+
+const GROUP_TITLE: [string, string][] = [
+  ["mutual_fund", "Mutual funds and ETFs"],
+  ["equity", "Shares and trusts"],
+  ["bond", "Bonds and gold bonds"],
+  ["nps", "NPS"],
+  ["fd", "Fixed deposits"],
+  ["ppf", "PPF"],
+  ["epf", "EPF"],
+];
+
+/** Holdings grouped by what they are, biggest group first, biggest holding first inside it. A long CAS (dozens of
+ * shares) stays readable with a subtotal per group. */
+export function groupHoldings(items: HoldingItem[]): HoldingGroup[] {
+  const titles = new Map(GROUP_TITLE);
+  const groups = new Map<string, HoldingGroup>();
+  for (const i of items) {
+    const key = titles.has(i.kind) ? i.kind : "other";
+    const g = groups.get(key) ?? { key, title: titles.get(key) ?? "Other assets", totalPaise: 0, items: [] };
+    g.items.push(i);
+    g.totalPaise += i.valuePaise;
+    groups.set(key, g);
+  }
+  return [...groups.values()].map((g) => ({ ...g, items: [...g.items].sort((a, b) => b.valuePaise - a.valuePaise) })).sort((a, b) => b.totalPaise - a.totalPaise);
+}
+
 // ------------------------------------------------------------------ alerts
 
 /** The same words as the notification, with the rupee sign the screens use. */
@@ -343,6 +380,8 @@ export interface AccountItem {
   kind: string;
   institution: string;
   last4: string | null;
+  /** Found from a message and not yet kept by the owner. */
+  needsReview: boolean;
   name: string;
   transactions: number;
   lastDay: string | null;
@@ -351,7 +390,7 @@ export interface AccountItem {
 
 export function accountList(db: SqlDb): AccountItem[] {
   const rows = db.all<Row>(
-    `SELECT a.id, a.kind, a.institution, a.last4, a.display_name,
+    `SELECT a.id, a.kind, a.institution, a.last4, a.display_name, a.needs_review,
             (SELECT count(*) FROM transactions t WHERE t.account_id = a.id AND t.deleted = 0) AS n,
             (SELECT max(t.occurred_at) FROM transactions t WHERE t.account_id = a.id AND t.deleted = 0) AS last
        FROM accounts a WHERE a.deleted = 0 AND a.is_own = 1 ORDER BY a.institution, a.id`,
@@ -362,6 +401,7 @@ export function accountList(db: SqlDb): AccountItem[] {
     institution: str(a["institution"]),
     last4: typeof a["last4"] === "string" ? a["last4"] : null,
     name: str(a["display_name"]) || str(a["institution"]),
+    needsReview: num(a["needs_review"]) === 1,
     transactions: num(a["n"]),
     lastDay: typeof a["last"] === "string" ? istDay(a["last"]) : null,
     upiIds: db
@@ -427,6 +467,8 @@ export interface TransactionDetail {
   sources: string[];
   notes: string;
   balancePaise: number | null;
+  /** The other leg of a move between your own accounts, or null. */
+  pairedWith: { id: string; account: string | null; day: string } | null;
 }
 
 export function transactionDetail(db: SqlDb, id: string): TransactionDetail | null {
@@ -462,7 +504,19 @@ export function transactionDetail(db: SqlDb, id: string): TransactionDetail | nu
     sources,
     notes: str(t["notes"]),
     balancePaise: typeof t["balance_after_paise"] === "number" ? t["balance_after_paise"] : null,
+    pairedWith: pairedLeg(db, t["paired_with"]),
   };
+}
+
+function pairedLeg(db: SqlDb, id: SqlValue | undefined): TransactionDetail["pairedWith"] {
+  if (typeof id !== "string" || id === "-") return null;
+  const o = db.all<Row>(
+    `SELECT t.occurred_at, a.last4, a.display_name, a.institution FROM transactions t LEFT JOIN accounts a ON a.id = t.account_id
+      WHERE t.id = ? AND t.deleted = 0`,
+    [id],
+  )[0];
+  if (!o) return null;
+  return { id, account: o["last4"] ? `${str(o["display_name"]) || str(o["institution"])} xx${str(o["last4"])}` : null, day: istDay(str(o["occurred_at"])) };
 }
 
 // ------------------------------------------------------------------ recurring calendar (S4)

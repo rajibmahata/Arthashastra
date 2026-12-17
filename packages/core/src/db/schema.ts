@@ -47,15 +47,28 @@ const v2: string[] = [
 // v3 (M6): the permanent key of a system category (the id is cat:<key> on every device).
 const v3: string[] = [`ALTER TABLE categories ADD COLUMN key TEXT`];
 
+// v4 (CR-025): the other leg of a move between two own accounts. "-" means the owner said it is not an own move.
+const v4: string[] = [`ALTER TABLE transactions ADD COLUMN paired_with TEXT`];
+
+// v5 (CR-025 step 2): accounts found from messages wait for the owner to keep or delete them. A deleted one is
+// remembered here (bank name, last 4, kind: never a full number) so the next message does not bring it back.
+const v5: string[] = [
+  `ALTER TABLE accounts ADD COLUMN source TEXT`,
+  `ALTER TABLE accounts ADD COLUMN needs_review INTEGER NOT NULL DEFAULT 0`,
+  `CREATE TABLE ignored_accounts (${base}, institution TEXT NOT NULL, last4 TEXT NOT NULL, kind TEXT NOT NULL)`,
+];
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, statements: v1 },
   { version: 2, statements: v2 },
   { version: 3, statements: v3 },
+  { version: 4, statements: v4 },
+  { version: 5, statements: v5 },
 ];
 
 /** Tables whose rows travel in change records. sync_state and sync_outbox never do. */
 export const SYNCED_TABLES = [
-  "accounts", "payment_ids", "counterparties", "categories", "rules", "recurring_series",
+  "accounts", "ignored_accounts", "payment_ids", "counterparties", "categories", "rules", "recurring_series",
   "transactions", "transaction_sources", "ml_models", "loans", "instruments", "holdings",
   "investment_txns", "other_assets", "alerts", "chat_messages", "settings", "local_audit",
 ] as const;

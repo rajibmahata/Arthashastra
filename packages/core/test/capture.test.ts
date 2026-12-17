@@ -212,8 +212,8 @@ describe("dedup", () => {
   });
 
   it("never merges when the account is unknown", async () => {
-    api.parse("x", parsed({ account_last4: "9999" }));
-    api.parse("y", parsed({ account_last4: "9999", ref_no: null, occurred_at: iso(30) }));
+    api.parse("x", parsed({ account_last4: null }));
+    api.parse("y", parsed({ account_last4: null, ref_no: null, occurred_at: iso(30) }));
     await captureSms(env, [msg("x"), msg("y", 30)]);
     expect(txns()).toHaveLength(2);
   });
@@ -232,13 +232,17 @@ describe("dedup", () => {
 });
 
 describe("accounts and payees", () => {
-  it("links the registered account by last 4 and institution; unknown last 4 gives no account", async () => {
+  it("links the registered account by last 4 and institution; an unknown last 4 adds an account to keep or delete", async () => {
     api.parse("known", parsed());
     api.parse("other", parsed({ account_last4: "7777", ref_no: "999999999999" }));
     await captureSms(env, [msg("known"), msg("other", 5)]);
     const [known, other] = txns();
     expect(known!["account_id"]).not.toBeNull();
-    expect(other!["account_id"]).toBeNull();
+    const found = env.db.all("SELECT * FROM accounts WHERE deleted = 0 AND last4 = '7777'");
+    expect(found).toHaveLength(1);
+    expect(other!["account_id"]).toBe(found[0]!["id"]);
+    expect(found[0]!["needs_review"]).toBe(1);
+    expect(found[0]!["institution"]).toBe("HDFC Bank");
   });
 
   it("one counterparty row per payee, whatever the spacing and case", async () => {

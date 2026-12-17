@@ -128,3 +128,22 @@ describe("copy rules (house style)", () => {
     }
   });
 });
+
+describe("Android system bars", () => {
+  const chrome = readFileSync(join(__dirname, "..", "components", "Chrome.tsx"), "utf8");
+  const theme = readFileSync(join(__dirname, "..", "design", "theme.tsx"), "utf8");
+  const body = (name: string): string => chrome.slice(chrome.indexOf(`export function ${name}`));
+  it("the bottom tab bar keeps its tabs above the home and back buttons", () => {
+    const fn = body("BottomTabBar").slice(0, body("BottomTabBar").indexOf("\nexport ") === -1 ? undefined : body("BottomTabBar").indexOf("\nexport "));
+    expect(fn).toContain("useSafeAreaInsets()");
+    expect(fn).toMatch(/paddingBottom:\s*Math\.max\(insets\.bottom/);
+  });
+  it("a bottom sheet pads for the bottom inset and draws edge to edge", () => {
+    const fn = body("Sheet");
+    expect(fn).toContain("navigationBarTranslucent");
+    expect(fn).toMatch(/paddingBottom:\s*16 \+ insets\.bottom/);
+  });
+  it("the status bar icons follow the theme, so they stay readable behind an edge to edge bar", () => {
+    expect(theme).toContain('<StatusBar style={scheme === "dark" ? "light" : "dark"} />');
+  });
+});
