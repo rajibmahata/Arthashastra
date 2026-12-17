@@ -308,3 +308,39 @@ def test_cross_language_vector_matches_the_server() -> None:
     assert vec["payload"]["source_hash"] == SOURCE_HASH
     resealed = base64.b64encode(seal(bytes(private.public_key), vec["payload"])).decode()
     assert open_item(private, resealed) == vec["payload"]
+
+
+async def test_keep_failed_can_be_switched_off(
+    client: httpx.AsyncClient, user: AppUser, clock: Clock, app: object
+) -> None:
+    """INBOX_KEEP_FAILED=false: a message the server cannot read is dropped, nothing waits."""
+    token, access = await ios_token(client, user, clock)
+    _private, public = keypair()
+    await put_key(client, access, public)
+    st = app.state  # type: ignore[attr-defined]
+    st.settings = st.settings.model_copy(update={"inbox_keep_failed": False})
+    r = await forward(client, token, "Rs 500 debited from your account")  # type: ignore[misc]
+    assert r.json() == {"status": "failed", "reason": "no_account"}
+    assert (await client.get(f"{API}/inbox", headers=bearer(access))).json()["items"] == []
+    ok = await forward(client, token)  # type: ignore[misc]  # readable messages still queue
+    assert ok.json()["status"] == "queued"
+
+
+async def test_retention_days_come_from_settings(
+    client: httpx.AsyncClient, user: AppUser, clock: Clock, settings: Settings
+) -> None:
+    token, access = await ios_token(client, user, clock)
+    _private, public = keypair()
+    await put_key(client, access, public)
+    assert (await forward(client, token)).status_code == 200  # type: ignore[attr-defined]
+    with psycopg.connect(settings.conninfo, autocommit=True) as conn:
+        conn.execute(
+            "update inbox_items set created_at = %s", (datetime.now(UTC) - timedelta(days=5),)
+        )
+    engine = make_engine(settings)
+    try:
+        async with make_session_factory(engine)() as db:
+            assert (await run_once(db, inbox_days=14))["inbox_expired"] == 0
+            assert (await run_once(db, inbox_days=3))["inbox_expired"] >= 1
+    finally:
+        await engine.dispose()

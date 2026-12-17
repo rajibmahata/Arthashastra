@@ -102,6 +102,11 @@ async function accountPages() {
   await check("sources");
   for (const must of ["Android app", "Bank statement", "Accounts and UPI IDs", "Devices and sync", "Delete account"]) await text(must);
 
+  await sourcesPage("How this app works", "How this app works");
+  await text("1. Start");
+  await back();
+  await heading("Sources and security");
+
   await sourcesPage("Devices and sync", "Devices and sync");
   await text(demo ? "No devices yet" : "(this device)");
   await back();

@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
 from urllib.parse import quote
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -48,6 +49,8 @@ class Settings(BaseSettings):
     smtp_user: str | None = None
     smtp_password: SecretStr | None = None
     smtp_from: str = "no-reply@localhost"
+    # auto: implicit TLS on port 465, STARTTLS on any other port. ssl or starttls force one.
+    smtp_security: Literal["auto", "ssl", "starttls"] = "auto"
     # Comma separated emails that get the admin role at signup.
     admin_emails: str = ""
     # Phase 1 has one user: signup closes after the first account unless this is true.
@@ -55,6 +58,12 @@ class Settings(BaseSettings):
     # Only read when llm_enabled is true. The compose network blocks egress by default.
     openai_api_key: SecretStr | None = None
     allowed_origins: str = ""
+
+    # iPhone Shortcut inbox (M13). How long sealed items wait for a device, in days.
+    inbox_retention_days: int = Field(default=14, ge=1, le=90)
+    # Keep a message the server could not parse (sealed, unreadable) so a device can retry it after
+    # a parser update. False drops it at once: the Shortcut then answers "failed" and nothing waits.
+    inbox_keep_failed: bool = True
 
     @field_validator("allowed_origins")
     @classmethod

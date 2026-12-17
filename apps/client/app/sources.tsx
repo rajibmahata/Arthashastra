@@ -43,6 +43,9 @@ export default function Sources() {
   const go = (path: string) => () => router.push(path as never);
   return (
     <SubScreen title="Sources and security" back="/">
+      <Card>
+        <NavRow icon="help" title="How this app works" sub="Step by step, in plain words" onPress={go("/how-it-works")} />
+      </Card>
       <Text variant="title-lg" accessibilityRole="header">
         Data sources
       </Text>

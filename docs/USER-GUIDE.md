@@ -1,0 +1,47 @@
+# How Arthashastra works, step by step
+
+Arthashastra keeps track of your money on your own phone. Follow these steps in order. The same text is in the app under Sources, then How this app works.
+
+## 1. Start
+
+- Create your account with your email and a strong password. Your password never leaves your device.
+- Set up an authenticator app (the app that shows a 6 digit code). You type that code when you sign in.
+- Save your recovery codes. Choose how to recover if you forget your password: with the admin, or with a 24 word code that only you hold.
+
+## 2. Add your money
+
+- Android phone: allow Arthashastra to read bank messages. It looks only at messages from banks. One time codes and personal messages are dropped on the phone.
+- Bank statement: Sources, then Upload. A PDF, CSV or Excel file works. If the PDF has a password you type it each time. It is never saved.
+- Investments: upload your CAS (mutual funds and demat) or your Excel tracker for FD, PPF, EPF and loans.
+- iPhone: forward bank messages with a Shortcut. Open Sources, then iPhone Shortcut, and follow the steps.
+
+## 3. See where it goes
+
+- Home shows what came in, what went out and what is left this month.
+- Activity lists every transaction. Tap one to see what it is and change it. Every label says how it was decided.
+- Recurring shows bills, EMIs and subscriptions that repeat, and what is due soon.
+- Wealth shows what you own and what you owe.
+- Ask answers plain questions, such as how much did I spend on food in November. Every number comes from your own transactions.
+- Monthly report on Home explains the month in a few sentences.
+
+## 4. Keep it right
+
+- Check lists items the app was not sure about. Confirm or fix them and the app learns your rules.
+- Alerts (the bell) reminds you about bills, a low balance or anything odd. They are made on your device.
+
+## 5. More than one device
+
+- Sign in on a second device with the same email and password. Your data syncs in locked form.
+- Devices and sync shows each device and lets you remove one.
+
+## 6. If you forget your password
+
+- With the 24 word code: choose Forgot password and type the words.
+- With admin help: send a request. The admin checks it is you, then gives you a temporary password. You choose a new one at once.
+- If you lose both the password and the recovery option, the data cannot be opened by anyone. That is what keeps it private.
+
+## 7. Your privacy
+
+- Your money details are stored only on your devices. The server holds locked copies it cannot read.
+- Nothing is sent to anyone else. There are no ads and no tracking.
+- The app gives budgeting help only. It does not tell you what to invest in.

@@ -37,7 +37,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        task = asyncio.create_task(housekeeping_loop(app.state.session_factory))
+        task = asyncio.create_task(
+            housekeeping_loop(app.state.session_factory, settings.inbox_retention_days)
+        )
         try:
             yield
         finally:
