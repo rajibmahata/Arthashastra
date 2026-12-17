@@ -55,7 +55,12 @@
         "POST_NOTIFICATIONS",
         "USE_BIOMETRIC"
       ],
-      "allowBackup": false
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "monochromeImage": "./assets/adaptive-monochrome.png",
+        "backgroundColor": "#003A3E"
+      }
     },
     "web": {
       "bundler": "metro",
@@ -63,10 +68,12 @@
       "name": "Arthashastra",
       "shortName": "Arthashastra",
       "themeColor": "#003A3E",
-      "backgroundColor": "#F7F9FB"
+      "backgroundColor": "#F7F9FB",
+      "favicon": "./assets/favicon.png"
     },
     "experiments": {
       "typedRoutes": false
-    }
+    },
+    "icon": "./assets/icon.png"
   }
 }

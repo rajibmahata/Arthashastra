@@ -20,6 +20,17 @@ The server address and the admin public key are built into the app, so set both 
 
 `ABIS=arm64-v8a` builds for phones only (smaller, faster). The default also builds x86_64 for the emulator.
 
+## Test build over a USB cable (no server address needed)
+For trying the app on a phone before there is a public server. **Never share this build**: it allows plain HTTP to `localhost`.
+1. Start a database and the API on the computer (port 8765), with `ALLOW_SIGNUP=true`.
+2. Build: `EXPO_PUBLIC_API_URL=http://localhost:8765 ARTHA_DEV_CLEARTEXT=1 ABIS=arm64-v8a bash apps/client/scripts/build-android-release.sh`
+3. Turn on USB debugging on the phone (Developer options) and accept the prompt.
+4. `adb reverse tcp:8765 tcp:8765`, then `adb install -r app-release.apk`. Redo the `adb reverse` after reconnecting the cable.
+Limit: the sign-in cookie is `Secure`, so after a full app restart the session does not refresh over HTTP. A build against an HTTPS server does not have this limit. A phone that refuses a hand-copied file ("App not installed") usually installs fine this way.
+
+## App icon
+`apps/client/scripts/make-icons.mjs` draws the icon (a rupee sign in a ring on the app teal) as SVG and renders the PNGs in `apps/client/assets/` with headless Chrome. Run `node scripts/make-icons.mjs` after changing it, then rebuild (icons are native resources, so a JS-only rebuild will not pick them up). Files: `icon.png`, `adaptive-foreground.png` and `adaptive-monochrome.png` (Android adaptive and themed icons), `favicon.png`, `splash-icon.png`.
+
 ## Check before you share it
 1. The build script prints the signer certificate (`CN=Arthashastra`); it must not say "Android Debug".
 2. Install on a phone, sign up, allow SMS, send yourself a test bank style message, see it in Activity.
