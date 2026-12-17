@@ -11,7 +11,7 @@ import type { SqlDb } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 import { recordParsed } from "./ledger";
 import { SMS_BATCH, type ProcessApi, type SmsResult } from "./process-api";
-import { bankHeader, headerCode, isOtp } from "./sms-filter";
+import { bankHeader, headerCode, isOtp, isScam } from "./sms-filter";
 
 export interface SmsMessage {
   sender: string;
@@ -29,6 +29,8 @@ export interface CaptureEnv {
 export interface CaptureReport {
   /** Dropped on the phone: not a bank sender, or a one time code. */
   dropped: number;
+  /** Messages from a bank sender that look like a scam or phishing attempt: counted, never kept. */
+  scam: number;
   /** Seen before (same source_hash). */
   known: number;
   created: number;
@@ -37,7 +39,7 @@ export interface CaptureReport {
   failed: number;
 }
 
-export const emptyReport = (): CaptureReport => ({ dropped: 0, known: 0, created: 0, merged: 0, ignored: 0, failed: 0 });
+export const emptyReport = (): CaptureReport => ({ dropped: 0, scam: 0, known: 0, created: 0, merged: 0, ignored: 0, failed: 0 });
 
 export async function sourceHash(m: SmsMessage): Promise<string> {
   const at = new Date(m.receivedAt).toISOString();
@@ -104,6 +106,10 @@ export async function captureSms(env: CaptureEnv, messages: SmsMessage[]): Promi
     const header = bankHeader(message.sender);
     if (header === null || isOtp(message.body)) {
       report.dropped += 1;
+      continue;
+    }
+    if (isScam(message.body)) {
+      report.scam += 1; // never stored, never sent: only counted
       continue;
     }
     const hash = await sourceHash(message);

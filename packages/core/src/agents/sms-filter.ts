@@ -101,3 +101,48 @@ export function isOtp(body: string): boolean {
   const stripped = body.replace(WARNING, (w) => (/\bthis\b/i.test(w) ? w : " "));
   return CODE_WORD.test(stripped) && runs.some((r) => !YEAR.test(r.text));
 }
+
+// ------------------------------------------------------------------ scam and phishing messages
+// A message that passes the sender list can still be a scam: a spoofed header, or a look-alike alert with a link.
+// It must never become a transaction. Rules are signals, not a blacklist of banks, and a guard keeps real
+// bank alerts: a message with a debit or credit, an amount and an account or reference mask is only dropped for
+// the strongest signals (a link to a shortener or odd domain, remote access apps, an APK, asking for secrets).
+// Same rules as services/arthashastra/parsers/sms/filter.py; both run fixtures/sms-scam-cases.json.
+
+const LINK = re(
+  String.raw`(?:https?://|\bwww\.|\b[a-z0-9-]+\.(?:xyz|top|click|info|online|site|icu|live|link|vip|cc|buzz|work|club|cyou|rest|monster|support)\b` +
+    String.raw`|\b(?:bit\.ly|tinyurl\.com|t\.co|cutt\.ly|rb\.gy|is\.gd|shorturl\.at|wa\.me|t\.me|goo\.gl)/|https?://\d{1,3}(?:\.\d{1,3}){3})`,
+  "i",
+);
+const BAD_LINK = re(
+  String.raw`(?:\b[a-z0-9-]+\.(?:xyz|top|click|info|online|site|icu|live|link|vip|cc|buzz|work|club|cyou|rest|monster|support)\b` +
+    String.raw`|\b(?:bit\.ly|tinyurl\.com|t\.co|cutt\.ly|rb\.gy|is\.gd|shorturl\.at|wa\.me|t\.me|goo\.gl)/|https?://\d{1,3}(?:\.\d{1,3}){3})`,
+  "i",
+);
+const LURE = re(
+  String.raw`\b(?:blocked|suspend(?:ed)?|deactivat\w+|expir(?:e[sd]?|ing)|e-?kyc|kyc|(?:pan|aadhaar)\s+(?:card\s+)?(?:update|verif\w*|link\w*)` +
+    String.raw`|immediately|urgent(?:ly)?|within\s+\d+\s*(?:hours?|hrs?|mins?|minutes?)|claim|redeem|lottery|prize|you\s+(?:have\s+)?won|gift` +
+    String.raw`|refund\s+(?:is\s+)?(?:pending|waiting)|verify\s+(?:now|your)|update\s+(?:now|your)|last\s+(?:chance|day)|act\s+now|limited\s+time)\b`,
+  "i",
+);
+const REMOTE = re(String.raw`(?:\b(?:anydesk|team\s*viewer|quick\s*support|airdroid|rustdesk)\b|\.apk\b|\b(?:install|download)\s+(?:the\s+)?(?:app|apk|application)\b)`, "i");
+const ASKS = re(
+  String.raw`\b(?:send|share|enter|provide|submit|reply\s+with|confirm)\b[^.!?\n]{0,40}?\b(?:card\s*(?:number|no)|cvv|atm\s*pin|upi\s*pin|password|net\s*banking\s*(?:id|password)|aadhaar|pan\s*(?:card\s*)?(?:number|no))\b`,
+  "i",
+);
+const TXN_AMOUNT = re(String.raw`(?:\b(?:rs|inr)\.?|₹)\s*[\d,]+(?:\.\d{1,2})?`, "i");
+const TXN_VERB = re(String.raw`\b(?:debited|credited|spent|withdrawn|paid|received|sent|transferred|purchase)\b`, "i");
+const TXN_MASK = re(String.raw`(?:\b(?:a/c|ac|acct|account|card|upi)\b[^\n]{0,40}?(?:x{1,}|\*{1,}|\d)[x*\d]{2,}|\b(?:ref|refno|rrn|utr)\b[^\n]{0,12}?\d{6,})`, "i");
+
+/** True if the message looks like a debit or credit alert (amount, verb and an account or reference). */
+function looksLikeTransaction(body: string): boolean {
+  return TXN_AMOUNT.test(body) && TXN_VERB.test(body) && TXN_MASK.test(body);
+}
+
+/** True if the message looks like a scam or phishing attempt. Such a message is never recorded or sent anywhere. */
+export function isScam(body: string): boolean {
+  const text = body.replace(WARNING, " "); // "never share your OTP, CVV or PIN" is a warning, not a request
+  if (REMOTE.test(text) || ASKS.test(text)) return true;
+  if (looksLikeTransaction(text)) return BAD_LINK.test(text);
+  return LINK.test(text) && LURE.test(text);
+}

@@ -1,0 +1,98 @@
+[
+ {
+  "body": "Rs.500.00 debited from A/c XX1234 on 11-12-26 to VPA shop@ybl (UPI Ref 412345678901). Not you? Call 18002586161.",
+  "scam": false
+ },
+ {
+  "body": "INR 2,000.00 spent on card XX4321 at BIGBASKET on 12-12-26. Do not share OTP/CVV with anyone. Not you? Call 18002586161.",
+  "scam": false
+ },
+ {
+  "body": "Rs 15,000.00 credited to A/c XX1234 on 10-12-26 by NEFT Ref 6123456789. Avl Bal Rs 80,000.00",
+  "scam": false
+ },
+ {
+  "body": "Rs.1,200.00 debited from A/c XX1234 for UPI Ref 412345678901. If not done by you, report unauthorised transaction at https://hdfcbk.io/x or call 18002586161.",
+  "scam": false
+ },
+ {
+  "body": "INR 749.00 debited A/c XX1234 on 09-12-26 (Ref 987654321012). View details at https://www.examplebank.com/txn",
+  "scam": false
+ },
+ {
+  "body": "Your statement for card XX4321 is ready. Total due Rs 5,210.00 by 25-12-26. Pay at examplebank.com",
+  "scam": false
+ },
+ {
+  "body": "Reward points worth Rs 300 will expire on 31-12-26. Redeem at examplebank.com",
+  "scam": false
+ },
+ {
+  "body": "Dear customer, your cheque 123456 has been cleared.",
+  "scam": false
+ },
+ {
+  "body": "Rs 99.00 paid from card XX4321 to NETFLIX. Do not share your OTP, CVV or PIN with anyone, the bank never asks.",
+  "scam": false
+ },
+ {
+  "body": "Dear customer your SBI account will be blocked today. Complete KYC now http://bit.ly/3xYkyc",
+  "scam": true
+ },
+ {
+  "body": "Your account is suspended. Verify your PAN immediately: https://secure-kyc-update.xyz/login",
+  "scam": true
+ },
+ {
+  "body": "Dear user, your electricity will be disconnected tonight. Download the app http://pay-now.top/app.apk and update",
+  "scam": true
+ },
+ {
+  "body": "Install AnyDesk and share the 9 digit code to receive your refund",
+  "scam": true
+ },
+ {
+  "body": "Your bank needs you to download the QuickSupport app to resolve the issue",
+  "scam": true
+ },
+ {
+  "body": "Congratulations, you have won a prize of Rs 25,00,000. Click https://claim-prize.click to claim",
+  "scam": true
+ },
+ {
+  "body": "Rs.49,999.00 debited from A/c XX1234 on 11-12-26 (Ref 123456789012). If not you click http://bit.ly/cancel99 to cancel",
+  "scam": true
+ },
+ {
+  "body": "Rs 5,000 credited to A/c XX1234 Ref 998877665544. Claim your cashback http://tinyurl.com/abc",
+  "scam": true
+ },
+ {
+  "body": "Please share your card number and CVV to continue with the refund",
+  "scam": true
+ },
+ {
+  "body": "To unblock your account enter your ATM PIN and password at the link",
+  "scam": true
+ },
+ {
+  "body": "Refund pending of Rs 4,850. Verify now https://refund-sbi.info/claim",
+  "scam": true
+ },
+ {
+  "body": "Your KYC will expire within 24 hours. Update now www.kyc-verify-india.live",
+  "scam": true
+ },
+ {
+  "body": "Rs 2,000 debited from A/c XX4455 Ref 112233445566. Reply with your Aadhaar number to stop the payment",
+  "scam": true
+ },
+ {
+  "body": "Last chance to claim your reward: https://rb.gy/abc123",
+  "scam": true
+ },
+ {
+  "body": "Get your loan approved instantly, install the app http://10.20.30.40/loan.apk",
+  "scam": true
+ }
+]

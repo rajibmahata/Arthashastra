@@ -1,0 +1,40 @@
+# Change requests
+
+Every change the owner asks for is recorded here, in the order asked, with what was done and where to find it.
+Add a row when a request arrives, not when it is finished, and update the status as it moves.
+
+How to read it: **Done** means merged to main. **In review** means a pull request is open. **In progress** means work started on a branch.
+**Open** means asked, not started. **Parked** means decided to wait, with the reason. Pull requests are on
+https://github.com/rajibmahata/Arthashastra/pull/N. Secrets and personal data never go in this file.
+
+| ID | Date | Request (owner's words, shortened) | Status | Where | Notes |
+| --- | --- | --- | --- | --- | --- |
+| CR-001 | 2026-12-17 | Skip the iPhone pass for now and complete Android | Done | PR 22, 23 | Android release signing, install notes, USB test build |
+| CR-002 | 2026-12-17 | Use the owner SMTP server for account email; update the details later | Done | PR 23 | Implicit SSL on port 465. Password lives only in a git ignored file, never in the repo |
+| CR-003 | 2026-12-17 | Admin recovery key set for now, to be replaced later | Parked | `docs/runbooks/recovery-drill.md` | Replace the key pair and passphrase before real users |
+| CR-004 | 2026-12-17 | A step by step page anyone can understand | Done | PR 23 | Screen "How this app works", `docs/USER-GUIDE.md` |
+| CR-005 | 2026-12-17 | How long an unreadable message waits encrypted (14 days) must be a setting | Done | PR 23 | `INBOX_RETENTION_DAYS`, 1 to 90 days, and `INBOX_KEEP_FAILED` |
+| CR-006 | 2026-12-17 | Send a test email, and send the APK by email | Done | none | Test email sent. The APK was not attached; a note was sent instead |
+| CR-007 | 2026-12-17 | App not installed on the phone (Android 17) | Done | PR 25 | APK is valid; install over USB works. Cause on manual copy not found |
+| CR-008 | 2026-12-17 | Test directly on the phone over USB | Done | PR 25 | USB test build with a local test server, runbook added |
+| CR-009 | 2026-12-17 | Error on the recovery page (admin can help me recover) | Done | none | Placeholder server address in the build; fixed by the USB test build |
+| CR-010 | 2026-12-17 | A good app icon for the purpose of the app | Done | PR 25 | Rupee in a ring, adaptive and themed icons, generator script |
+| CR-011 | 2026-12-17 | CAS upload fails on the phone ("check your connection") | Done | PR 26, 27 | Hermes cannot build a Blob from bytes: raw multipart. Session cookie setting `COOKIE_SECURE` for test servers |
+| CR-012 | 2026-12-17 | Registration fails on the VPS; validate the deploy script | Done | PR 27 | `infra/vps/check.sh pre`, `post`, `why`. The API could never send email (network). `ADMIN_EMAILS` added to the example |
+| CR-013 | 2026-12-17 | Web container unhealthy on the VPS | Open | PR 27 | Diagnostics added. Waiting for `check.sh why` output from the server (web folder empty or no `index.html`) |
+| CR-014 | 2026-12-17 | CI is red on main | Done | PR 28 | Test key allowlisted, node packages for the interop test, backup test permissions |
+| CR-015 | 2026-12-17 | Build the APK for the VPS address | In review | none | Built for `arthashastra.learnzzy.com` (the `.example` name given is reserved and never resolves). Install on the phone pending |
+| CR-016 | 2026-12-17 | CAS reader must import everything: shares, ETFs, REITs, gold bonds, SIPs, and show how to use it | Done | PR 30 | Reads what casparser skips and checks itself against every printed Sub Total |
+| CR-017 | 2026-12-18 | Every monthly CAS upload must validate and update the values | Done | PR 30 | Checks against printed totals, value before and after, holdings no longer listed |
+| CR-018 | 2026-12-18 | Invested cost and gain per fund from the CAS | Open | none | Needs a new column in the device database. Not started |
+| CR-019 | 2026-12-18 | Web home page with the Android download, lab product note (no Play Store budget), data protection in short | In review | PR 31 | `/welcome` for signed out web visitors. Owner to read the data promises once |
+| CR-020 | 2026-12-18 | Android bottom menu hidden by the home and back buttons; make the screens professional | In review | PR 32 | Tab bar and sheets keep clear of the system bars, readable status bar, Wealth grouped by type. Owner to name any screen that still feels wrong |
+| CR-021 | 2026-12-18 | Sync automatically when a text arrives, without extra battery, using the same opt in | In progress | branch `sms-background-sync` (not pushed) | Receiver wakes only for bank senders, one batched job, no network unless a bank message arrived. Core logic and tests written; native receiver next |
+| CR-022 | 2026-12-18 | Scam message validation: no scam message may be tracked in the app, and explain how | In review | PR for branch `sms-scam-validation` | Signal based screen on phone and server, shared test cases, counted never stored |
+| CR-023 | 2026-12-18 | All change requests tracked in the application document | Done | this file | Rule added to `CLAUDE.md` |
+
+## Standing items the owner has to do
+
+Before real users: replace the admin recovery key pair and passphrase; back up the Android signing key folder and the admin key folder in two
+offline places; decide whether signup reads as open (`ALLOW_SIGNUP`); real iPhone pass; offsite backup; accuracy gate needs 200 or more
+labelled transactions.

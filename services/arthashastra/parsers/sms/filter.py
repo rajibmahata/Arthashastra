@@ -156,3 +156,63 @@ def is_otp(body: str) -> bool:
         _CODE_WORD.search(_WARNING.sub(_generic_warning, body))
         and any(not _YEAR.fullmatch(run.group()) for run in runs)
     )
+
+
+# --- scam and phishing messages -------------------------------------------------------------
+# A message that passes the sender list can still be a scam (a spoofed header, a look-alike alert
+# with a link). It must never become a transaction. Signals, not a bank blacklist. A guard keeps
+# real bank alerts: a message with a debit or credit, an amount and an account or reference mask
+# is only dropped for the strongest signals (shortener or odd domain, remote access app, APK,
+# asking for secrets). Same rules as packages/core/src/agents/sms-filter.ts; both run
+# fixtures/sms-scam-cases.json.
+
+_ODD_TLD = (
+    r"xyz|top|click|info|online|site|icu|live|link|vip|cc|buzz|work|club|cyou|rest|monster|support"
+)
+_SHORTENER = r"bit\.ly|tinyurl\.com|t\.co|cutt\.ly|rb\.gy|is\.gd|shorturl\.at|wa\.me|t\.me|goo\.gl"
+_BAD_LINK_SRC = rf"(?:\b[a-z0-9-]+\.(?:{_ODD_TLD})\b|\b(?:{_SHORTENER})/|https?://\d{{1,3}}(?:\.\d{{1,3}}){{3}})"
+_BAD_LINK = re.compile(_BAD_LINK_SRC, re.IGNORECASE)
+_LINK = re.compile(rf"(?:https?://|\bwww\.|{_BAD_LINK_SRC[3:-1]})", re.IGNORECASE)
+_LURE = re.compile(
+    r"\b(?:blocked|suspend(?:ed)?|deactivat\w+|expir(?:e[sd]?|ing)|e-?kyc|kyc"
+    r"|(?:pan|aadhaar)\s+(?:card\s+)?(?:update|verif\w*|link\w*)"
+    r"|immediately|urgent(?:ly)?|within\s+\d+\s*(?:hours?|hrs?|mins?|minutes?)|claim|redeem|lottery"
+    r"|prize|you\s+(?:have\s+)?won|gift|refund\s+(?:is\s+)?(?:pending|waiting)"
+    r"|verify\s+(?:now|your)|update\s+(?:now|your)|last\s+(?:chance|day)|act\s+now|limited\s+time)\b",
+    re.IGNORECASE,
+)
+_REMOTE = re.compile(
+    r"(?:\b(?:anydesk|team\s*viewer|quick\s*support|airdroid|rustdesk)\b|\.apk\b"
+    r"|\b(?:install|download)\s+(?:the\s+)?(?:app|apk|application)\b)",
+    re.IGNORECASE,
+)
+_ASKS = re.compile(
+    r"\b(?:send|share|enter|provide|submit|reply\s+with|confirm)\b[^.!?\n]{0,40}?\b"
+    r"(?:card\s*(?:number|no)|cvv|atm\s*pin|upi\s*pin|password|net\s*banking\s*(?:id|password)"
+    r"|aadhaar|pan\s*(?:card\s*)?(?:number|no))\b",
+    re.IGNORECASE,
+)
+_TXN_AMOUNT = re.compile(r"(?:\b(?:rs|inr)\.?|₹)\s*[\d,]+(?:\.\d{1,2})?", re.IGNORECASE)
+_TXN_VERB = re.compile(
+    r"\b(?:debited|credited|spent|withdrawn|paid|received|sent|transferred|purchase)\b",
+    re.IGNORECASE,
+)
+_TXN_MASK = re.compile(
+    r"(?:\b(?:a/c|ac|acct|account|card|upi)\b[^\n]{0,40}?(?:x{1,}|\*{1,}|\d)[x*\d]{2,}"
+    r"|\b(?:ref|refno|rrn|utr)\b[^\n]{0,12}?\d{6,})",
+    re.IGNORECASE,
+)
+
+
+def _looks_like_transaction(body: str) -> bool:
+    return bool(_TXN_AMOUNT.search(body) and _TXN_VERB.search(body) and _TXN_MASK.search(body))
+
+
+def is_scam(body: str) -> bool:
+    """True if the message looks like a scam or phishing attempt (never recorded or sent on)."""
+    text = _WARNING.sub(" ", body)  # "never share your OTP, CVV or PIN" is a warning, not a request
+    if _REMOTE.search(text) or _ASKS.search(text):
+        return True
+    if _looks_like_transaction(text):
+        return bool(_BAD_LINK.search(text))
+    return bool(_LINK.search(text) and _LURE.search(text))

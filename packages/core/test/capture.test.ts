@@ -90,6 +90,19 @@ describe("phone filter (AC2.1)", () => {
     expect(api.sent.every((m) => m.body.includes("debited"))).toBe(true);
   });
 
+  it("a scam from a bank looking sender is counted, never sent to the server and never stored", async () => {
+    const scam = msg("Your SBI account will be blocked today. Complete KYC now http://bit.ly/3xYkyc", 1);
+    const fake = msg("Rs.49,999.00 debited from A/c XX1234 (Ref 123456789012). If not you click http://bit.ly/cancel99 to cancel", 2);
+    const real = msg("Rs.250.00 debited from A/c XX1234 on 01-12-26 to VPA shop@ybl (UPI Ref 412345678901). Not you? Call 18002586161.", 3);
+    api.parse(real.body, parsed());
+    const report = await captureSms(env, [scam, fake, real]);
+    expect(report.scam).toBe(2);
+    expect(report.created).toBe(1);
+    expect(api.sent.map((m) => m.body)).toEqual([real.body]);
+    expect(env.db.all("SELECT 1 FROM sms_log WHERE body LIKE '%bit.ly%'")).toHaveLength(0);
+    expect(txns()).toHaveLength(1);
+  });
+
   it("sends at most 500 messages per call", async () => {
     const batch = Array.from({ length: 1100 }, (_, i) => msg(`Rs ${i}.00 debited from A/c XX1234`, i));
     await captureSms(env, batch);

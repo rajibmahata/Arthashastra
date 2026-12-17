@@ -103,6 +103,29 @@ async def test_filtered_and_failed_messages(
     assert out == [("failed", "no_direction"), ("filtered", "not_bank"), ("filtered", "otp")]
 
 
+async def test_scam_messages_are_refused_even_from_a_bank_sender(
+    client: httpx.AsyncClient, user: AppUser, clock: Clock
+) -> None:
+    """Second line of defence: an old or faulty companion app cannot get a scam recorded."""
+    headers = bearer(await login(client, user, clock))
+    at = "2026-12-01T10:15:30+05:30"
+    scam = (
+        "Rs.49,999.00 debited from A/c XX1234 (Ref 123456789012). "
+        "If not you click http://bit.ly/x1 to cancel"
+    )
+    real = "Rs 500.00 debited from A/c XX1234 on 01-12-26 to VPA shop@ybl (UPI Ref 412345678901)."
+    body = {
+        "messages": [
+            {"sender": "VM-HDFCBK", "body": scam, "received_at": at},
+            {"sender": "VM-HDFCBK", "body": real, "received_at": at},
+        ]
+    }
+    r = await client.post(f"{API}/process/sms", json=body, headers=headers)
+    out = [(x["status"], x["reason"]) for x in r.json()["results"]]
+    assert out[0] == ("filtered", "scam")
+    assert out[1][0] == "parsed"
+
+
 @pytest.mark.parametrize("count", [0, 501])
 async def test_batch_size_is_limited(
     client: httpx.AsyncClient, user: AppUser, clock: Clock, count: int
