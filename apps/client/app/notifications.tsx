@@ -39,8 +39,8 @@ export default function Notifications() {
         <Card>
           <ToggleRow
             icon="notifications"
-            title="Check alerts when the app is closed"
-            sub="Keeps a copy of your data key in this phone's secure Keystore so alerts can appear at 08:00 without opening the app. Off by default. Turn it off to remove the copy"
+            title="Check alerts and bank messages when the app is closed"
+            sub="Keeps a copy of your data key in the secure Keystore of this phone, so alerts can appear at 08:00 and new bank messages can be recorded and synced without opening the app. It wakes only when a bank message arrives, and uses the network only then. Off by default. Turn it off to remove the copy"
             value={bg}
             onChange={(on) =>
               void run(async () => {

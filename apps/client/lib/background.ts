@@ -2,30 +2,45 @@ import * as BackgroundTask from "expo-background-task";
 import * as SecureStore from "expo-secure-store";
 import * as TaskManager from "expo-task-manager";
 import { raiseDueAlerts, notifyDue } from "@arthashastra/core/src/agents/alerts";
-import { fromBase64, toBase64 } from "@arthashastra/core/src/crypto/index";
+import type { LabelEnv } from "@arthashastra/core/src/agents/label";
+import { httpProcessApi } from "@arthashastra/core/src/agents/process-api";
+import { backgroundSms, lazyToken } from "@arthashastra/core/src/agents/sms-background";
+import { httpAuthApi, refreshSession } from "@arthashastra/core/src/auth/index";
+import { fromBase64, searchHasher, toBase64 } from "@arthashastra/core/src/crypto/index";
 import { migrate } from "@arthashastra/core/src/db/migrate";
 import { SyncEngine } from "@arthashastra/core/src/sync/engine";
+import { httpSyncApi } from "@arthashastra/core/src/sync/http";
+import { API_URL } from "./config";
 import { requestNotificationPermission, ensureNotificationChannel, notifier } from "./notifier";
 import { kv } from "./kv";
 import { openDeviceDb } from "./open-db";
+import { hasSmsPermission, importSms, requestSmsReceivePermission } from "./sms";
 import { vaultStore } from "./vault-store";
 
 const TASK = "arthashastra-alerts";
 const BG_KEY = "arthashastra.bg.dk";
 const OPTIONS = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY } as const;
-const refuse = async (): Promise<never> => {
-  throw new Error("offline in the background");
-};
+/** A run that has not finished by now is not worth more battery. The next run carries on (everything is idempotent). */
+const RUN_LIMIT_MS = 90_000;
+const within = <T>(work: Promise<T>, ms: number): Promise<T | null> =>
+  Promise.race([work, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
 
 export const backgroundSupported = true;
 /** Set while the app is open and unlocked: the open app does this work itself. */
 export const foreground = { active: false };
 
 /**
- * Runs about every 15 minutes or more (WorkManager decides). It needs the Data Key to open the database, and the key
- * is not in memory while the app is locked. So, only if the person opts in, a copy of the key is kept in the Android
- * Keystore (this device only, available when the phone is unlocked). It only checks dates and shows local notifications:
- * no network, no SMS, no server call. Changes it makes sync the next time the app opens.
+ * Runs about every 15 minutes (WorkManager decides), and sooner, a couple of minutes after a bank text arrives
+ * (the receiver in modules/arthashastra-sms brings it forward). It needs the Data Key to open the database, and the
+ * key is not in memory while the app is locked. So, only if the person opts in, a copy of the key is kept in the
+ * Android Keystore (this device only, available when the phone is unlocked).
+ *
+ * What it does, in order of cost:
+ * 1. Checks dates and shows local notifications. No network.
+ * 2. Reads the phone inbox since the last position. A local lookup. No network.
+ * 3. Only if a bank message (not a one time code, not a scam, not personal) is found: asks the server to read it,
+ *    records it and syncs once. This is the only time the network is used, and the session token is asked for
+ *    only then. Nothing is sent for messages that are not from a bank.
  */
 TaskManager.defineTask(TASK, async () => {
   if (foreground.active) return BackgroundTask.BackgroundTaskResult.Success;
@@ -38,10 +53,14 @@ TaskManager.defineTask(TASK, async () => {
     const dk = await fromBase64(stored);
     const db = await openDeviceDb(dk, vault.email);
     migrate(db);
-    const engine = new SyncEngine({ db, dk, userId, deviceId, api: { push: refuse, pull: refuse, putSnapshot: refuse, getSnapshot: refuse }, now: () => Date.now() });
-    const env = { db, engine };
+    const token = lazyToken(() => refreshSession(httpAuthApi(fetch as never, API_URL)));
+    const engine = new SyncEngine({ db, dk, userId, deviceId, api: httpSyncApi(fetch as never, API_URL, token), now: () => Date.now() });
+    const env: LabelEnv = { db, engine, api: httpProcessApi(fetch as never, API_URL, token), hash: await searchHasher(dk), now: () => Date.now() };
     await raiseDueAlerts(env, Date.now());
     await notifyDue(env, notifier, Date.now());
+    if (await hasSmsPermission()) {
+      await within(backgroundSms(env, { importSms: (e, now) => importSms(e, vault.email, now), notifier }, Date.now()), RUN_LIMIT_MS);
+    }
     return BackgroundTask.BackgroundTaskResult.Success;
   } catch {
     return BackgroundTask.BackgroundTaskResult.Failed;
@@ -55,6 +74,8 @@ export async function backgroundEnabled(): Promise<boolean> {
 export async function enableBackground(dk: Uint8Array): Promise<boolean> {
   if (!(await requestNotificationPermission())) return false;
   await ensureNotificationChannel();
+  // Lets Android start the text receiver. Not required: without it new bank texts are picked up at the next run.
+  if (await hasSmsPermission()) await requestSmsReceivePermission().catch(() => false);
   await SecureStore.setItemAsync(BG_KEY, await toBase64(dk), OPTIONS);
   await BackgroundTask.registerTaskAsync(TASK, { minimumInterval: 15 });
   return true;
