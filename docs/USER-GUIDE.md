@@ -13,6 +13,7 @@ Arthashastra keeps track of your money on your own phone. Follow these steps in 
 - Android phone: allow Arthashastra to read bank messages. It looks only at messages from banks. One time codes and personal messages are dropped on the phone.
 - Bank statement: Sources, then Upload. A PDF, CSV or Excel file works. If the PDF has a password you type it each time. It is never saved.
 - The web address opens a public front page: what Arthashastra is, a Download for Android button with a QR code and the file fingerprint, why it is not on Google Play yet, and the data protection promises in short. Sign in is one tap away.
+- Scam messages: a message that looks like a scam or phishing attempt (a block or KYC threat with a link, a request for your card number, CVV or PIN, an app or remote access tool to install, or a fake debit with a link to cancel) is never saved and never sent to the server. It is only counted, and the Sources screen tells you how many were skipped.
 - Investments: upload your CAS (mutual funds and demat) or your Excel tracker for FD, PPF, EPF and loans.
   - Upload a new CAS every month. It reads mutual fund folios, and from an NSDL statement also the shares, ETFs, REITs and gold bonds in your demat account, plus SIP purchases.
   - Each upload checks what it read against the totals printed in the statement and tells you if one does not match. It then shows your holdings value before and after, so you can see the month change.

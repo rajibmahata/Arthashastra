@@ -31,7 +31,7 @@ export async function syncInbox(env: CaptureEnv, reader: InboxReader, cursor: Cu
       page.map((m) => ({ sender: m.sender, body: m.body, receivedAt: new Date(m.receivedAtMs).toISOString() })),
     );
     total.read += page.length;
-    for (const k of ["dropped", "known", "created", "merged", "ignored", "failed"] as const) total[k] += r[k];
+    for (const k of ["dropped", "scam", "known", "created", "merged", "ignored", "failed"] as const) total[k] += r[k];
     since = Math.max(...page.map((m) => m.receivedAtMs));
     await cursor.set(since);
     if (page.length < PAGE) break;

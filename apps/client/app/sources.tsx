@@ -25,7 +25,7 @@ export default function Sources() {
       const r = await importSms(device.env, auth.vault.email, device.now());
       await openingTick(device.env, auth.vault.email, device.now);
       device.refresh();
-      setNote(r ? `${r.read} messages looked at: ${r.created + r.merged} new transactions, ${r.dropped} ignored, ${r.failed} could not be read` : "Messages are not allowed yet");
+      setNote(r ? `${r.read} messages looked at: ${r.created + r.merged} new transactions, ${r.dropped} ignored, ${r.scam > 0 ? `${r.scam} look like scams and were skipped, never saved, ` : ""}${r.failed} could not be read` : "Messages are not allowed yet");
     } catch {
       setNote("Could not read messages. Check your connection and try again");
     }

@@ -55,7 +55,7 @@ from arthashastra.parsers.cas.parse import CasError, parse_cas
 from arthashastra.parsers.excel.parse import ExcelError, propose, read_assets
 from arthashastra.parsers.files import Document, FileError, open_document
 from arthashastra.parsers.sms.codes import extract_codes, mode_for
-from arthashastra.parsers.sms.filter import bank_header, is_otp
+from arthashastra.parsers.sms.filter import bank_header, is_otp, is_scam
 from arthashastra.parsers.sms.parse import Ignored, ParsedSms, parse_sms
 from arthashastra.parsers.statements.counterparty import counterparty_of
 from arthashastra.parsers.statements.parse import StatementError, StatementLine, parse_statement
@@ -85,6 +85,8 @@ def sms_result(index: int, sender: str, body: str, received_at: datetime) -> Sms
         return SmsResult(index=index, status="filtered", reason="not_bank")
     if is_otp(body):
         return SmsResult(index=index, status="filtered", reason="otp")
+    if is_scam(body):
+        return SmsResult(index=index, status="filtered", reason="scam")
     result = parse_sms(body, received_at)
     if isinstance(result, ParsedSms):
         return SmsResult(

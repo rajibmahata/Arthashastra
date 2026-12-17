@@ -84,3 +84,4 @@ make qa         # all of the above; must pass before a task is done
 - Build in the milestone order of docs/10-BUILD-PLAN.md, one branch per milestone.
 - For each task: plan, tests first, implement, `make qa`, code-reviewer, docs.
 - Decisions in `docs/decisions/NNN-title.md`; progress in `docs/progress.md`.
+- Every change request from the owner goes in `docs/CHANGE-REQUESTS.md` the moment it is asked (ID, date, request, status, pull request) and is updated as it moves. Never put secrets or personal data in it.

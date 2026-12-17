@@ -47,3 +47,15 @@ Plain-language notice at signup covering: data stays on your devices, what the s
 ## Security tests (CI)
 
 bandit, pip-audit, semgrep, gitleaks, OWASP ZAP baseline; crypto test vectors shared by Python and TypeScript (same inputs give same outputs); tests that /process/* leaves no rows, files or log lines containing input; schema test that the server has no financial columns; recovery flow end to end with a test admin key; password change keeps data readable on all devices.
+
+
+## Scam and phishing messages
+
+A message from a listed bank sender can still be a scam (a spoofed header, or a look alike alert with a link). It must never become a transaction.
+
+- Layer 1, sender list: only bank headers are read (`sms-headers.ts`, `senders.py`).
+- Layer 2, one time codes are dropped.
+- Layer 3, scam screen (`isScam` on the phone, `is_scam` on the server, same cases in `fixtures/sms-scam-cases.json`): a link with threat or lure words, a remote access app or an APK, a request for a card number, CVV, PIN or password, or a debit or credit alert that carries a shortener, odd domain or IP address link. A real alert (amount, debit or credit verb, account or reference mask) is only dropped for the strongest of these, so real alerts pass.
+- Layer 4, the server refuses the same messages in `/process/sms` and the Shortcut inbox, so an old or faulty app cannot get one recorded.
+- A screened message is counted (`scam`), never stored in the sms log, never sent. The owner sees only the count.
+- Limit: these are signals, not a guarantee. A scam with no link, no threat words and no request cannot be told from a plain message by its text. A transaction that does get through still passes the parser (an amount, direction and account or reference are required) and the validate agent.
