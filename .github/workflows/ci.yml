@@ -35,6 +35,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+      # test_client_interop runs the TypeScript client code (vitest) against the real API
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: uv sync --project services --python 3.12
       - run: cd services && uv run pytest --cov --cov-report=term-missing:skip-covered
 
