@@ -63,3 +63,17 @@ def test_totp_rejects_non_codes() -> None:
     secret = totp.new_secret()
     assert totp.match_step(secret, "12345a", now=0, last_step=None) is None
     assert totp.normalise_recovery_code(" AbCde-FGhij ") == "abcdefghij"
+
+
+def test_prod_refuses_an_insecure_refresh_cookie() -> None:
+    with pytest.raises(RuntimeError, match="COOKIE_SECURE"):
+        create_app(
+            Settings(
+                database_url=DB,
+                environment="prod",
+                master_key=_k(),
+                hmac_key=_k(),
+                jwt_key=_k(),
+                cookie_secure=False,
+            )
+        )

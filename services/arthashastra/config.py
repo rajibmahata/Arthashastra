@@ -40,6 +40,10 @@ class Settings(BaseSettings):
 
     rate_limit_enabled: bool = True
 
+    # The refresh cookie is Secure (HTTPS only). Turn this off ONLY for a test server reached over
+    # plain HTTP (a phone on a USB cable). The app refuses to start in prod or staging with it off.
+    cookie_secure: bool = True
+
     llm_enabled: bool = False
     llm_monthly_token_cap: int = 200_000
 
