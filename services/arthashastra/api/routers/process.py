@@ -77,7 +77,7 @@ sms_router = APIRouter(
 )
 
 
-def _one(index: int, sender: str, body: str, received_at: datetime) -> SmsResult:
+def sms_result(index: int, sender: str, body: str, received_at: datetime) -> SmsResult:
     # Second line of defence: the phone filters first, so an old or faulty companion cannot
     # put personal messages through.
     if bank_header(sender) is None:
@@ -111,7 +111,9 @@ def _one(index: int, sender: str, body: str, received_at: datetime) -> SmsResult
 @limiter.limit(PROCESS_LIMIT)
 async def process_sms(request: Request, body: SmsBatchIn, p: CurrentPrincipal) -> SmsBatchOut:
     return SmsBatchOut(
-        results=[_one(i, m.sender, m.body, m.received_at) for i, m in enumerate(body.messages)]
+        results=[
+            sms_result(i, m.sender, m.body, m.received_at) for i, m in enumerate(body.messages)
+        ]
     )
 
 

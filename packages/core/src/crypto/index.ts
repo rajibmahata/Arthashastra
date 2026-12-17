@@ -150,3 +150,28 @@ export async function fromBase64(text: string): Promise<Uint8Array> {
   const s = await ready();
   return s.from_base64(text, s.base64_variants.ORIGINAL);
 }
+
+// ---- inbox (M13): results the server sealed for this user while no device was open
+
+export interface InboxKeyPair {
+  publicKey: Uint8Array;
+  privateKey: Uint8Array;
+}
+
+/** The inbox key pair is derived from the Data Key, so every device of the user has the same one and the server never has the private half. */
+export async function inboxKeyPair(dk: Uint8Array): Promise<InboxKeyPair> {
+  const s = await ready();
+  const k = s.crypto_box_seed_keypair(await subKey(dk, "inbox"));
+  return { publicKey: k.publicKey, privateKey: k.privateKey };
+}
+
+/** Opens what the server sealed with `crypto_box_seal`: version byte, then the sealed box. */
+export async function openInbox(blob: Uint8Array, keys: InboxKeyPair): Promise<Uint8Array> {
+  const s = await ready();
+  if (blob.length < 2 || blob[0] !== VERSION) throw new CryptoError("cannot open");
+  try {
+    return s.crypto_box_seal_open(blob.slice(1), keys.publicKey, keys.privateKey);
+  } catch {
+    throw new CryptoError("cannot open");
+  }
+}

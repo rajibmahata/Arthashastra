@@ -156,6 +156,36 @@ describe("AC14.2 every number in an answer comes from a tool result", () => {
   });
 });
 
+describe("grounding check, harder cases", () => {
+  it("digits inside a payee name are not figures, so such answers are shown", () => {
+    db.run("INSERT INTO accounts (id, hlc, deleted, kind, institution, is_own) VALUES ('acc-jio', '0', 0, 'bank', 'Test', 1)");
+    db.run("INSERT INTO counterparties (id, hlc, deleted, kind, name, normalized) VALUES ('cp-jio', '0', 0, 'merchant', 'Jio 5G Recharge', 'jio 5g recharge')");
+    db.run("INSERT INTO transactions (id, hlc, deleted, account_id, occurred_at, amount_paise, direction, counterparty_id, status, source, source_hash) VALUES ('t-jio', '0', 0, 'acc-jio', '2020-03-05T10:00:00+05:30', 29900, 'debit', 'cp-jio', 'auto', 'manual', 'h-jio')");
+    const a = answer(db, "how much did I spend on Jio 5G Recharge in March 2020", NOW);
+    expect(a.text).not.toMatch(/could not check/);
+    expect(a.text).toContain("Jio 5G Recharge");
+    expect(a.text).toContain("₹299");
+    const l = answer(db, "list my payments in March 2020", NOW);
+    expect(l.text).not.toMatch(/could not check/);
+    db.run("DELETE FROM transactions WHERE id = 't-jio'");
+  });
+
+  it("a minus sign needs a negative fact", () => {
+    expect(ungrounded("You are -₹500 short.", [paise(50000)])).toEqual(["-₹500"]);
+    expect(ungrounded("You are -₹500 short.", [paise(-50000)])).toEqual([]);
+    expect(ungrounded("That is ₹500 more.", [paise(-50000)])).toEqual([]);
+  });
+
+  it("a bare year is a number that needs a fact", () => {
+    expect(ungrounded("Up since 2024.", [])).toEqual(["2024"]);
+    expect(ungrounded("In December 2026 and on 3 Dec 2026.", [])).toEqual([]);
+  });
+
+  it("labels only hide their own text", () => {
+    expect(ungrounded("Jio 5G Recharge, ₹299 and 7 more", [paise(29900)], ["Jio 5G Recharge"])).toEqual(["7"]);
+  });
+});
+
 describe("AC13.1 report numbers equal dashboard numbers", () => {
   it("the report for each month carries the Home numbers exactly", () => {
     for (const month of ["2026-09", "2026-10", "2026-11", "2026-12"]) {

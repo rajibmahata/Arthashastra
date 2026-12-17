@@ -145,7 +145,7 @@ class SessionOut(BaseModel):
 
 class DeviceIn(_In):
     name: str = Field(min_length=1, max_length=64)
-    platform: Literal["android", "web"] = "android"
+    platform: Literal["android", "web", "ios"] = "android"
 
 
 class DeviceListOut(BaseModel):

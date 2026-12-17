@@ -38,6 +38,12 @@ COLUMNS: dict[str, tuple[str, str]] = {
     "recovery_codes.code_hash": ("hash", "HMAC of recovery code"),
     "devices.name_enc": ("enc", ""),
     "devices.token_hash": ("hash", "HMAC of device token"),
+    "inbox_keys.public_key": ("safe", "public key; the private half exists only on the devices"),
+    "inbox_items.dedupe_hash": ("hash", "HMAC of the message hash, not reversible"),
+    "inbox_items.ciphertext": (
+        "opaque",
+        "sealed to the user inbox public key; the server cannot open it",
+    ),
     "audit_log.actor": ("safe", "enum"),
     "audit_log.action": ("safe", "enum"),
     "audit_log.entity": ("safe", "table name"),

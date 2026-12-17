@@ -27,6 +27,8 @@ NEW = (
     "sync_snapshots",
     "recovery_requests",
     "email_codes",
+    "inbox_keys",
+    "inbox_items",
 )
 GONE = (
     "accounts",
@@ -73,7 +75,7 @@ def test_head_is_local_first(pg_url: str) -> None:
     s = Settings(database_url=pg_url)
     upgrade_alembic(s)
     upgrade_alembic(s)  # running it again is a no-op
-    assert _query(s.conninfo, "SELECT version_num FROM alembic_version") == "0010"
+    assert _query(s.conninfo, "SELECT version_num FROM alembic_version") == "0011"
     assert _count(s.conninfo, KEPT + NEW) == len(KEPT + NEW)
     assert _count(s.conninfo, GONE) == 0
     assert (

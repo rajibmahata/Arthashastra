@@ -11,6 +11,7 @@ import { API_URL, DEMO, DEMO_NOW } from "./config";
 import { connectSync, type SyncLink } from "./sync-link";
 import { foreground } from "./background";
 import { openDeviceDb } from "./open-db";
+import { httpInboxApi } from "@arthashastra/core/src/inbox/index";
 import { openingTick } from "./tick";
 
 type Phase = "opening" | "ready" | "error";
@@ -79,7 +80,7 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
         setPhase("ready");
         setVersion((v) => v + 1);
         if (!DEMO)
-          void openingTick(env, session.vault.email, now)
+          void openingTick(env, session.vault.email, now, link ? { db, engine, dk: session.dk, api: httpInboxApi(fetch as never, API_URL, async () => token.current) } : undefined)
             .catch(() => undefined)
             .then(() => !cancelled && setVersion((v) => v + 1));
         if (!link) setSync(DEMO ? "local" : "offline");
