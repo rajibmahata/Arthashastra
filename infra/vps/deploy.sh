@@ -38,6 +38,9 @@ if [ "${WEB_BUILD:-1}" = "1" ]; then
   [ -n "${EXPO_PUBLIC_ADMIN_PUBLIC_KEY:-}" ] || echo "NOTE: EXPO_PUBLIC_ADMIN_PUBLIC_KEY is empty, admin recovery at signup is off"
 fi
 
+# Always start web fresh: if infra/web-dist was ever deleted and re-created (instead of replaced in place),
+# a running container keeps serving the old, empty directory and fails its health check. It only serves static files.
+$COMPOSE rm -sf web >/dev/null 2>&1 || true
 $COMPOSE up -d --build --wait --remove-orphans || {
   echo "FAIL: a service did not become healthy. Details:"
   sh infra/vps/check.sh why
