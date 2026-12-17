@@ -109,16 +109,14 @@ export function isOtp(body: string): boolean {
 // the strongest signals (a link to a shortener or odd domain, remote access apps, an APK, asking for secrets).
 // Same rules as services/arthashastra/parsers/sms/filter.py; both run fixtures/sms-scam-cases.json.
 
-const LINK = re(
-  String.raw`(?:https?://|\bwww\.|\b[a-z0-9-]+\.(?:xyz|top|click|info|online|site|icu|live|link|vip|cc|buzz|work|club|cyou|rest|monster|support)\b` +
-    String.raw`|\b(?:bit\.ly|tinyurl\.com|t\.co|cutt\.ly|rb\.gy|is\.gd|shorturl\.at|wa\.me|t\.me|goo\.gl)/|https?://\d{1,3}(?:\.\d{1,3}){3})`,
-  "i",
-);
-const BAD_LINK = re(
-  String.raw`(?:\b[a-z0-9-]+\.(?:xyz|top|click|info|online|site|icu|live|link|vip|cc|buzz|work|club|cyou|rest|monster|support)\b` +
-    String.raw`|\b(?:bit\.ly|tinyurl\.com|t\.co|cutt\.ly|rb\.gy|is\.gd|shorturl\.at|wa\.me|t\.me|goo\.gl)/|https?://\d{1,3}(?:\.\d{1,3}){3})`,
-  "i",
-);
+// A domain on an odd ending is matched in lower case only: "UTR:123.Click here" is a sentence, not a link.
+const ODD = String.raw`\b[a-z0-9-]+\.(?:xyz|top|click|info|online|site|icu|live|link|vip|cc|buzz|work|club|cyou|rest|monster|support)\b`;
+const SHORT = String.raw`\b(?:bit\.ly|tinyurl\.com|t\.co|cutt\.ly|rb\.gy|is\.gd|shorturl\.at|wa\.me|t\.me|goo\.gl)/|https?://\d{1,3}(?:\.\d{1,3}){3}`;
+const BAD_LINK_ODD = re(ODD, "");
+const BAD_LINK_SHORT = re(SHORT, "i");
+const LINK_PLAIN = re(String.raw`https?://|\bwww\.`, "i");
+const badLink = (text: string): boolean => BAD_LINK_ODD.test(text) || BAD_LINK_SHORT.test(text);
+const anyLink = (text: string): boolean => LINK_PLAIN.test(text) || badLink(text);
 const LURE = re(
   String.raw`\b(?:blocked|suspend(?:ed)?|deactivat\w+|expir(?:e[sd]?|ing)|e-?kyc|kyc|(?:pan|aadhaar)\s+(?:card\s+)?(?:update|verif\w*|link\w*)` +
     String.raw`|immediately|urgent(?:ly)?|within\s+\d+\s*(?:hours?|hrs?|mins?|minutes?)|claim|redeem|lottery|prize|you\s+(?:have\s+)?won|gift` +
@@ -143,6 +141,6 @@ function looksLikeTransaction(body: string): boolean {
 export function isScam(body: string): boolean {
   const text = body.replace(WARNING, " "); // "never share your OTP, CVV or PIN" is a warning, not a request
   if (REMOTE.test(text) || ASKS.test(text)) return true;
-  if (looksLikeTransaction(text)) return BAD_LINK.test(text);
-  return LINK.test(text) && LURE.test(text);
+  if (looksLikeTransaction(text)) return badLink(text);
+  return anyLink(text) && LURE.test(text);
 }

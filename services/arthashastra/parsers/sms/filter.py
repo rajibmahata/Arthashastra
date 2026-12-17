@@ -170,9 +170,22 @@ _ODD_TLD = (
     r"xyz|top|click|info|online|site|icu|live|link|vip|cc|buzz|work|club|cyou|rest|monster|support"
 )
 _SHORTENER = r"bit\.ly|tinyurl\.com|t\.co|cutt\.ly|rb\.gy|is\.gd|shorturl\.at|wa\.me|t\.me|goo\.gl"
-_BAD_LINK_SRC = rf"(?:\b[a-z0-9-]+\.(?:{_ODD_TLD})\b|\b(?:{_SHORTENER})/|https?://\d{{1,3}}(?:\.\d{{1,3}}){{3}})"
-_BAD_LINK = re.compile(_BAD_LINK_SRC, re.IGNORECASE)
-_LINK = re.compile(rf"(?:https?://|\bwww\.|{_BAD_LINK_SRC[3:-1]})", re.IGNORECASE)
+# An odd ending is matched in lower case only: "UTR:123.Click here" is a sentence, not a link.
+_BAD_LINK_ODD = re.compile(rf"\b[a-z0-9-]+\.(?:{_ODD_TLD})\b")
+_BAD_LINK_SHORT = re.compile(
+    rf"\b(?:{_SHORTENER})/|https?://\d{{1,3}}(?:\.\d{{1,3}}){{3}}", re.IGNORECASE
+)
+_LINK_PLAIN = re.compile(r"https?://|\bwww\.", re.IGNORECASE)
+
+
+def _bad_link(text: str) -> bool:
+    return bool(_BAD_LINK_ODD.search(text) or _BAD_LINK_SHORT.search(text))
+
+
+def _any_link(text: str) -> bool:
+    return bool(_LINK_PLAIN.search(text) or _bad_link(text))
+
+
 _LURE = re.compile(
     r"\b(?:blocked|suspend(?:ed)?|deactivat\w+|expir(?:e[sd]?|ing)|e-?kyc|kyc"
     r"|(?:pan|aadhaar)\s+(?:card\s+)?(?:update|verif\w*|link\w*)"
@@ -214,5 +227,5 @@ def is_scam(body: str) -> bool:
     if _REMOTE.search(text) or _ASKS.search(text):
         return True
     if _looks_like_transaction(text):
-        return bool(_BAD_LINK.search(text))
-    return bool(_LINK.search(text) and _LURE.search(text))
+        return _bad_link(text)
+    return bool(_any_link(text) and _LURE.search(text))
