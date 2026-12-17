@@ -1,18 +1,26 @@
+import { useEffect, useRef } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import type { CategorySpend, DailySpend } from "@arthashastra/core/src/views/spend";
 import { formatDay, formatINR } from "../lib/format";
 import { Money, Text } from "./Text";
 
 const BAR_AREA = 96;
-const COLUMN = 22;
+const COLUMN = 44; // the smallest comfortable touch target
 
 /** One bar for each day of the month. Tap a bar to see that day. Bars are in rupees of that day, tallest is the peak day. */
 export function DailyBars({ data, onPick, selected }: { data: DailySpend; onPick: (day: string) => void; selected?: string | null }) {
   const peak = Math.max(1, ...data.days.map((d) => d.paise));
   const avgHeight = Math.round((Math.min(data.averagePaise, peak) / peak) * BAR_AREA);
+  const scroller = useRef<{ scrollTo: (o: { x: number; animated: boolean }) => void } | null>(null);
+  const focus = lastActive(data);
+  useEffect(() => {
+    // contentOffset only works on iOS: scroll so the latest day with spending is in view on Android too.
+    const t = setTimeout(() => scroller.current?.scrollTo({ x: Math.max(0, focus * COLUMN - 150), animated: false }), 0);
+    return () => clearTimeout(t);
+  }, [focus, data.month]);
   return (
     <View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentOffset={{ x: Math.max(0, (data.days.filter((d) => d.paise > 0).length ? lastActive(data) : 0) * COLUMN - 220), y: 0 }}>
+      <ScrollView ref={(r) => { scroller.current = r as unknown as typeof scroller.current; }} horizontal showsHorizontalScrollIndicator={false}>
         <View style={{ height: BAR_AREA + 28 }}>
           <View className="flex-row items-end" style={{ height: BAR_AREA }}>
             {data.days.map((d) => {
@@ -27,7 +35,7 @@ export function DailyBars({ data, onPick, selected }: { data: DailySpend; onPick
                   style={{ width: COLUMN, height: BAR_AREA }}
                   className="items-center justify-end"
                 >
-                  <View style={{ height: h, width: 10 }} className={`rounded-t-sm ${d.paise === 0 ? "bg-outline-variant" : on ? "bg-tertiary" : "bg-primary"}`} />
+                  <View style={{ height: h, width: 14 }} className={`rounded-t-sm ${d.paise === 0 ? "bg-outline-variant" : on ? "bg-tertiary" : "bg-primary"}`} />
                 </Pressable>
               );
             })}
@@ -36,11 +44,9 @@ export function DailyBars({ data, onPick, selected }: { data: DailySpend; onPick
           <View className="flex-row" style={{ height: 28 }}>
             {data.days.map((d) => (
               <View key={d.day} style={{ width: COLUMN }} className="items-center pt-1">
-                {d.dayOfMonth === 1 || d.dayOfMonth % 5 === 0 ? (
-                  <Text variant="label-sm" className="text-on-surface-variant">
+                <Text variant="label-sm" className="text-on-surface-variant">
                     {d.dayOfMonth}
                   </Text>
-                ) : null}
               </View>
             ))}
           </View>
@@ -63,12 +69,12 @@ function lastActive(data: DailySpend): number {
 
 /** Biggest days as plain rows: easy to tap and easy for a screen reader. */
 export function BiggestDays({ data, onPick }: { data: DailySpend; onPick: (day: string) => void }) {
-  const top = [...data.days].filter((d) => d.paise > 0).sort((a, b) => b.paise - a.paise).slice(0, 3);
+  const top = [...data.days].filter((d) => d.paise > 0).sort((a, b) => b.paise - a.paise).slice(0, 5);
   if (top.length === 0) return null;
   return (
     <View className="mt-3">
       <Text variant="label-md" className="text-on-surface-variant">
-        Biggest days
+        Biggest days (or tap a bar)
       </Text>
       {top.map((d) => (
         <Pressable key={d.day} accessibilityRole="button" onPress={() => onPick(d.day)} className="min-h-[44px] flex-row items-center justify-between">
@@ -111,7 +117,7 @@ export function CategoryBars({ items }: { items: CategorySpend[] }) {
 export interface SplitPart {
   label: string;
   pct: number;
-  tone: "bg-primary" | "bg-warning" | "bg-tertiary" | "bg-success";
+  tone: "bg-primary" | "bg-warning" | "bg-tertiary" | "bg-success" | "bg-secondary" | "bg-outline";
 }
 
 /** Needs, wants, investing and what is left, as shares of income. */

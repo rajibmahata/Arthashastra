@@ -112,7 +112,7 @@ export default function Home() {
               </Card>
             </>
           ) : null}
-          {nw && nw.incomePaise > 0 ? (
+          {nw && (nw.incomePaise > 0 || nw.wantsPaise > 0) ? (
             <>
               <Text variant="title-lg" accessibilityRole="header">
                 Needs and wants
@@ -122,10 +122,21 @@ export default function Home() {
                   parts={[
                     { label: "Needs", pct: nw.needsPct, tone: "bg-primary" },
                     { label: "Wants", pct: nw.wantsPct, tone: "bg-warning" },
+                    { label: "Sent to people", pct: nw.peoplePct, tone: "bg-secondary" },
+                    { label: "Other", pct: nw.otherPct, tone: "bg-outline" },
                     { label: "Investing", pct: nw.investingPct, tone: "bg-tertiary" },
                     { label: "Left", pct: nw.leftPct, tone: "bg-success" },
                   ]}
                 />
+                {nw.incomePaise === 0 ? (
+                  <Text variant="body-sm" className="mt-2 text-on-surface-variant">
+                    No income is recorded this month yet, so shares are not shown. Amounts: wants {formatINR(nw.wantsPaise)}, needs {formatINR(nw.needsPaise)}.
+                  </Text>
+                ) : nw.overspent ? (
+                  <Text variant="body-sm" className="mt-2 text-error">
+                    You spent {formatINR(Math.abs(nw.leftPaise))} more than you earned this month.
+                  </Text>
+                ) : null}
                 <View className="mt-4 gap-2">
                   {nw.targetPaise !== null && nw.targetUsedPct !== null ? (
                     <>
@@ -140,7 +151,7 @@ export default function Home() {
                     </>
                   ) : (
                     <Text variant="body-sm" className="text-on-surface-variant">
-                      Set a monthly limit for wants (eating out, shopping, fun) and watch it here.
+                      Set a monthly limit for wants (eating out, shopping, travel, fun and subscriptions) and watch it here.
                     </Text>
                   )}
                   <View className="self-start">
@@ -172,7 +183,7 @@ export default function Home() {
                     Worked out from {t.basedOn} {t.basedOn === 1 ? "payment" : "payments"} this month
                   </Text>
                   <View className="mt-2 self-start">
-                    <SecondaryButton label="Not unnecessary" onPress={() => void run(async () => { await dismissSuggestion({ db: device.db!, engine: device.engine! }, t.id); device.refresh(); })} />
+                    <SecondaryButton label="I need this, hide it" onPress={() => void run(async () => { await dismissSuggestion({ db: device.db!, engine: device.engine! }, t.id); device.refresh(); })} />
                   </View>
                 </Card>
               ))}
@@ -208,7 +219,7 @@ export default function Home() {
       <Sheet visible={settingTarget} title="Monthly limit for wants" onClose={() => setSettingTarget(false)}>
         <View className="gap-3">
           <Text variant="body-md" className="text-on-surface-variant">
-            Wants are eating out, shopping, travel and fun. Needs such as rent, bills, EMIs and groceries do not count against it.
+            Wants are eating out, shopping, travel, fun and subscriptions. Needs such as rent, bills, EMIs and groceries do not count against it, and neither does money sent to people.
           </Text>
           <TextField label="Amount in rupees" value={targetText} onChangeText={(v) => setTargetText(v.replace(/\D/g, "").slice(0, 9))} keyboardType="number-pad" placeholder="15000" />
           <FormError message={targetError} />

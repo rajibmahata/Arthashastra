@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { deleteAccount, keepAccount, updateAccount } from "@arthashastra/core/src/agents/accounts";
-import { accountList, maskUpi, type AccountItem } from "@arthashastra/core/src/views/index";
+import { accountList, maskUpi, monthOf, type AccountItem } from "@arthashastra/core/src/views/index";
 import { Card, EmptyState, FilterChips, FormError, InfoBanner, PrimaryButton, SecondaryButton, Sheet, SubScreen, Text, TextField } from "../components";
 import { useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
@@ -49,7 +49,7 @@ function Balances({ a }: { a: AccountItem }) {
     <>
       {a.balancePaise !== null && a.balanceDay ? (
         <Text variant="body-sm" className="mt-1 text-on-surface-variant">
-          Balance {formatINR(a.balancePaise)} as of {formatDay(a.balanceDay)}, from your last message
+          Balance {formatINR(a.balancePaise)} as of {formatDay(a.balanceDay)}, the last one in your messages or statements
         </Text>
       ) : null}
       {a.movedOutPaise > 0 || a.movedInPaise > 0 ? (
@@ -104,7 +104,7 @@ function AccountEditor({ account, onClose }: { account: AccountItem; onClose: ()
 /** S8: the accounts the app knows. Only the last 4 digits are ever typed or stored (CLAUDE.md rule 4). */
 export default function Accounts() {
   const device = useDevice();
-  const { data: accounts } = useView((db) => accountList(db));
+  const { data: accounts } = useView((db, now) => accountList(db, monthOf(new Date(now).toISOString())));
   const [adding, setAdding] = useState(false);
   const [kind, setKind] = useState<"bank" | "card" | "wallet">("bank");
   const [institution, setInstitution] = useState("");

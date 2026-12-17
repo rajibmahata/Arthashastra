@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { Animated, Modal, Pressable, View } from "react-native";
+import { Animated, Modal, Pressable, View, KeyboardAvoidingView, ScrollView, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MOTION } from "../design/tokens";
 import { formatMonth } from "../lib/format";
@@ -71,6 +71,7 @@ const EXIT_MS = parseInt(MOTION["surface-exit"].duration, 10);
 /** A bottom sheet: enters in 220 ms, leaves in 150 ms. Tap outside or the close button to dismiss. */
 export function Sheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const y = useRef(new Animated.Value(40)).current;
   const o = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -81,19 +82,23 @@ export function Sheet({ visible, title, onClose, children }: { visible: boolean;
   }, [visible, y, o]);
   return (
     <Modal visible={visible} transparent statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={onClose}>
-      <Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={onClose} className="flex-1 justify-end bg-black/40">
-        <Animated.View style={{ opacity: o, transform: [{ translateY: y }] }}>
-          <Pressable accessible={false} className="gap-3 rounded-t-xl bg-surface-container-lowest p-4" style={{ elevation: 16, paddingBottom: 16 + insets.bottom }}>
-            <View className="flex-row items-center justify-between">
-              <Text variant="title-lg" accessibilityRole="header">
-                {title}
-              </Text>
-              <IconButton icon="close" label="Close" onPress={onClose} />
-            </View>
-            {children}
-          </Pressable>
-        </Animated.View>
-      </Pressable>
+      <KeyboardAvoidingView behavior="padding" className="flex-1">
+        <Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={onClose} className="flex-1 justify-end bg-black/40">
+          <Animated.View style={{ opacity: o, transform: [{ translateY: y }] }}>
+            <Pressable accessible={false} className="rounded-t-xl bg-surface-container-lowest p-4" style={{ elevation: 16, paddingBottom: 16 + insets.bottom, maxHeight: Math.round(height * 0.9) }}>
+              <View className="flex-row items-center justify-between pb-3">
+                <Text variant="title-lg" accessibilityRole="header">
+                  {title}
+                </Text>
+                <IconButton icon="close" label="Close" onPress={onClose} />
+              </View>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
+                {children}
+              </ScrollView>
+            </Pressable>
+          </Animated.View>
+        </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

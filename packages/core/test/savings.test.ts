@@ -84,7 +84,7 @@ describe("what you could cut (CR-024 step 2)", () => {
     expect(s.find((x) => x.kind === "subscriptions")?.savingPaise).toBe(69800);
   });
 
-  it("puts the biggest saving first, shows at most 5, and Not unnecessary hides one for good", async () => {
+  it("puts the biggest saving first, shows at most 5, and I need this, hide it hides one for good", async () => {
     for (let i = 1; i <= 8; i += 1) await pay(day(i), 40000, "food_and_dining", "Swiggy");
     await pay(day(2), 11800, "fees_and_charges", "Card annual fee");
     const first = suggestionsFor(db, "2026-12", NOW);
@@ -113,9 +113,28 @@ describe("needs, wants and a monthly target (CR-024 step 3)", () => {
     await pay(day(5), 500000, "food_and_dining", "Cafe");
     await pay(day(6), 1000000, "other", "SIP", { flow_type: "investment", category_id: "cat:investment.mutual_fund" });
     const r = needsAndWants(db, "2026-12");
-    expect(r).toMatchObject({ incomePaise: 10000000, needsPaise: 3000000, wantsPaise: 2000000, investingPaise: 1000000, leftPaise: 4000000 });
+    expect(r).toMatchObject({ incomePaise: 10000000, needsPaise: 3000000, wantsPaise: 2000000, peoplePaise: 0, otherPaise: 0, investingPaise: 1000000, leftPaise: 4000000, overspent: false });
     expect([r.needsPct, r.wantsPct, r.investingPct, r.leftPct]).toEqual([30, 20, 10, 40]);
     expect(r.targetPaise).toBeNull();
+  });
+
+  it("money sent to people, cash, charges and unlabelled payments are not wants", async () => {
+    await engine.upsert("transactions", { id: "inc", ...txn({ occurred_at: day(1), amount_paise: 10000000, source_hash: "hi", direction: "credit" }), flow_type: "income", category_id: "cat:income.salary" });
+    await pay(day(2), 300000, "shopping", "Mall");
+    await pay(day(3), 700000, "other", "Mother", { flow_type: "transfer_person", category_id: "cat:transfer_person.family" });
+    await pay(day(4), 200000, "cash", "ATM");
+    await pay(day(5), 100000, "x", "Mystery", { flow_type: null, category_id: null, label_source: null });
+    const r = needsAndWants(db, "2026-12");
+    expect(r).toMatchObject({ wantsPaise: 300000, peoplePaise: 700000, otherPaise: 300000 });
+    expect([r.wantsPct, r.peoplePct, r.otherPct]).toEqual([3, 7, 3]);
+    await setWantsTarget({ db, engine }, 300000);
+    expect(needsAndWants(db, "2026-12")).toMatchObject({ targetUsedPct: 100, overTargetPaise: 0 });
+  });
+
+  it("says so when more went out than came in", async () => {
+    await engine.upsert("transactions", { id: "inc", ...txn({ occurred_at: day(1), amount_paise: 1000000, source_hash: "hi", direction: "credit" }), flow_type: "income", category_id: "cat:income.salary" });
+    await pay(day(2), 1500000, "shopping", "Mall");
+    expect(needsAndWants(db, "2026-12")).toMatchObject({ overspent: true, leftPaise: -500000, leftPct: 0 });
   });
 
   it("tracks a monthly target for wants, and clearing it works", async () => {

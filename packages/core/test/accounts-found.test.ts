@@ -116,6 +116,18 @@ describe("accounts found from messages (CR-025 step 2)", () => {
     }
   });
 
+  it("Delete keeps a label you set by hand on the other leg", async () => {
+    await engine.upsert("accounts", { id: "acc-b", kind: "bank", institution: "ICICI Bank", last4: "9999", is_own: 1 });
+    const d = await record(parsed({ amount_paise: 500000 }));
+    await engine.upsert("transactions", { id: "c1", account_id: "acc-b", occurred_at: "2026-12-01T10:05:00+05:30", amount_paise: 500000, direction: "credit", source: "sms", source_hash: "hc1", flow_type: "own_move", category_id: "cat:own_move.self_transfer", label_source: "user", rule_id: "user.manual", confidence: 1, status: "confirmed" });
+    await engine.upsert("transactions", { id: d.id, flow_type: "own_move", category_id: "cat:own_move.self_transfer", label_source: "rule", rule_id: "own_move.pair", confidence: 0.95 });
+    expect((await pairOwnMoves({ db, engine })).paired).toBe(1);
+    await deleteAccount({ db, engine }, String(accounts().find((a) => a["last4"] === "1234")!["id"]));
+    expect(engine.get("transactions", "c1")?.["paired_with"]).toBeNull();
+    expect(engine.get("transactions", "c1")?.["flow_type"]).toBe("own_move");
+    expect(engine.get("transactions", "c1")?.["label_source"]).toBe("user");
+  });
+
   it("Update changes the name, bank, kind and last 4 and checks them", async () => {
     await record(parsed());
     const id = String(accounts()[0]!["id"]);

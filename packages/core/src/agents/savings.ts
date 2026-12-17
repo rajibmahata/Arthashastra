@@ -3,7 +3,7 @@
  *
  * Budgeting and cash flow only (hard rule 8): nothing here says what to invest in. Everything is worked out on the
  * device from your own labelled payments; nothing is sent anywhere. A suggestion is a rule over your numbers with
- * the count it is based on, and "Not unnecessary" hides it for good. Rent, bills, EMIs, insurance, groceries,
+ * the count it is based on, and "I need this, hide it" hides it for good. Rent, bills, EMIs, insurance, groceries,
  * health, tax and school costs are needs and are never suggested for cutting.
  */
 import type { SqlDb } from "../db/types";
@@ -27,6 +27,9 @@ const NEED_KEYS = new Set([
   "spending.tax",
 ]);
 const CHOICE_KEYS = new Set(["spending.food_and_dining", "spending.shopping", "spending.entertainment", "spending.travel", "spending.personal_care", "spending.gifts_and_donations"]);
+// What counts against the limit for wants: the choices above and subscriptions. Money sent to people, cash, charges,
+// "other" and anything not yet labelled are shown on their own, so the limit is never pushed up by money that is not a want.
+const WANT_KEYS = new Set([...CHOICE_KEYS, "spending.subscriptions"]);
 const key = (id: string | null): string => (id ?? "").replace(/^cat:/, "");
 
 const REPEAT_MIN = 6;
@@ -165,10 +168,18 @@ export interface NeedsAndWants {
   incomePaise: number;
   needsPaise: number;
   wantsPaise: number;
+  /** Money sent to people (family, friends). Not a need and not a want, so it has its own share. */
+  peoplePaise: number;
+  /** Cash, charges, other and anything not labelled yet. */
+  otherPaise: number;
   investingPaise: number;
   leftPaise: number;
+  /** True when more went out than came in. */
+  overspent: boolean;
   needsPct: number;
   wantsPct: number;
+  peoplePct: number;
+  otherPct: number;
   investingPct: number;
   leftPct: number;
   /** Your monthly limit for wants, or null when you have not set one. */
@@ -183,12 +194,16 @@ export function needsAndWants(db: SqlDb, month: string): NeedsAndWants {
   const { from, to } = monthRange(month);
   let needs = 0;
   let wants = 0;
+  let people = 0;
+  let other = 0;
   let investing = 0;
   for (const l of lines(db, from, to)) {
     if (l.flow === "investment") investing += l.paise;
     else if (l.flow === "emi") needs += l.paise;
     else if (l.flow === "spending" && l.categoryId !== null && NEED_KEYS.has(key(l.categoryId))) needs += l.paise;
-    else wants += l.paise;
+    else if (l.flow === "spending" && l.categoryId !== null && WANT_KEYS.has(key(l.categoryId))) wants += l.paise;
+    else if (l.flow === "transfer_person") people += l.paise;
+    else other += l.paise;
   }
   const income = db
     .all<{ n: number }>(
@@ -196,7 +211,7 @@ export function needsAndWants(db: SqlDb, month: string): NeedsAndWants {
       [from, to],
     )
     .reduce((a, r) => a + r.n, 0);
-  const left = income - needs - wants - investing;
+  const left = income - needs - wants - people - other - investing;
   const raw = setting(db, TARGET);
   const target = raw && Number.isInteger(Number(raw.value)) && Number(raw.value) > 0 ? Number(raw.value) : null;
   return {
@@ -204,10 +219,15 @@ export function needsAndWants(db: SqlDb, month: string): NeedsAndWants {
     incomePaise: income,
     needsPaise: needs,
     wantsPaise: wants,
+    peoplePaise: people,
+    otherPaise: other,
     investingPaise: investing,
     leftPaise: left,
+    overspent: left < 0,
     needsPct: pct(needs, income),
     wantsPct: pct(wants, income),
+    peoplePct: pct(people, income),
+    otherPct: pct(other, income),
     investingPct: pct(investing, income),
     leftPct: pct(left, income),
     targetPaise: target,

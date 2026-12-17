@@ -78,6 +78,21 @@ describe("moves between own accounts (CR-025)", () => {
     expect(row("d1")["paired_with"]).toBeNull();
   });
 
+  it("never pairs a credit that is labelled as income", async () => {
+    await put("d1", { account_id: "acc-aaaa", direction: "debit", amount_paise: 8000000 });
+    await put("c1", { account_id: "acc-bbbb", direction: "credit", amount_paise: 8000000, flow_type: "income", category_id: "cat:income.salary", label_source: "rule", rule_id: "x", confidence: 0.9 });
+    expect((await pairOwnMoves({ db, engine })).paired).toBe(0);
+    expect(row("c1")["flow_type"]).toBe("income");
+  });
+
+  it("puts an ambiguous debit in the review queue", async () => {
+    await put("d1", { account_id: "acc-aaaa", direction: "debit", amount_paise: 500000 });
+    await put("c1", { account_id: "acc-bbbb", direction: "credit", amount_paise: 500000 });
+    await put("c2", { account_id: "acc-cccc", direction: "credit", amount_paise: 500000 });
+    await pairOwnMoves({ db, engine });
+    expect(row("d1")["status"]).toBe("needs_review");
+  });
+
   it("is safe to run again and never re-pairs", async () => {
     await put("d1", { account_id: "acc-aaaa", direction: "debit", amount_paise: 500000 });
     await put("c1", { account_id: "acc-bbbb", direction: "credit", amount_paise: 500000 });

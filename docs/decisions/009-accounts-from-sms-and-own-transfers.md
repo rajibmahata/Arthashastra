@@ -35,3 +35,12 @@ Status: accepted. Steps 1 (pairing, section B) and 2 (section A, with change and
 
 ## Limits
 Last 4 digits can collide (two banks, same digits): the sender bank breaks the tie, and an unclear one is left for review. Amounts equal by chance (two 5,000 moves a day apart) can pair wrongly: the owner can unpair, and ambiguous cases are not paired.
+
+## Changes after the product owner review (2026-12-18)
+- A credit labelled as income is never paired automatically (a salary must not vanish into a move). Decided by the product owner as the safe default; the owner can say otherwise.
+- An ambiguous debit (more than one possible credit) is put in the review queue (`status = needs_review`).
+- Unpair writes `-` on the legs it touches. It blocks that leg from being paired again, not only that pair; it does not set a user label. Known limit: a leg wrongly paired cannot later be paired with its true other side until the owner labels it by hand.
+- Delete account keeps a label the owner set by hand on the other leg of a pairing (only the link is removed).
+- Money sent to people is its own share ("Sent to people"), not a need and not a want. Cash, charges, other and unlabelled payments are shown as "Other". Wants are food and dining, shopping, entertainment, travel, personal care, gifts, subscriptions.
+- Not built from the plan, with the reason: the fixture of invented messages for found accounts (the 10 tests in accounts-found.test.ts use inline invented messages instead), and the property test "spending unchanged when an own move is added" (covered by the own-moves test that checks spending drops to zero and returns on unpair).
+- Known limit with several devices: each device runs pairing and account suggestion on what it has synced so far, so a one sided pairing or a duplicate found account is possible for a short time. The dismissed suggestions and the wants limit are single settings rows created per device, so two devices that set them before syncing can lose one choice. Low risk with one phone (Phase 1).

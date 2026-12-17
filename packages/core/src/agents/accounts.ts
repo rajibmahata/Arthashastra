@@ -65,6 +65,11 @@ export async function deleteAccount(env: AccountEnv, id: string): Promise<void> 
   );
   for (const t of moved) {
     for (const leg of [t.id, t.paired_with!]) {
+      const row = env.engine.get("transactions", leg);
+      if (row && row["label_source"] === "user") {
+        await env.engine.upsert("transactions", { id: leg, paired_with: null }); // your own label stays
+        continue;
+      }
       await env.engine.upsert("transactions", {
         id: leg,
         paired_with: null,

@@ -4,7 +4,8 @@
  * A debit on one own account and a credit on another own account, for exactly the same amount, within two
  * days (docs/06 "Self transfer"), become one move: both legs get flow own_move and point at each other
  * (`paired_with`). Only a clear match is paired: if a debit could match more than one credit (or the other
- * way round) nothing is guessed and the legs stay as they were. A label you set by hand is never changed.
+ * way round) nothing is guessed: the debit goes to the review queue so you can look at it. A credit labelled as income
+ * is never paired (a salary must not vanish into a move). A label you set by hand is never changed.
  * Unpairing a wrong match writes "-" on both legs, so it is never made again.
  */
 import type { SqlDb, SqlValue } from "../db/types";
@@ -44,6 +45,7 @@ function legs(db: SqlDb, direction: "debit" | "credit"): Leg[] {
        FROM transactions t JOIN accounts a ON a.id = t.account_id AND a.deleted = 0 AND a.is_own = 1
       WHERE t.deleted = 0 AND t.direction = ? AND t.paired_with IS NULL AND t.status != 'excluded'
         AND (t.label_source IS NOT 'user' OR t.flow_type = 'own_move')
+        AND NOT (t.direction = 'credit' AND COALESCE(t.flow_type, '') = 'income')
       ORDER BY t.occurred_at, t.id`,
     [direction],
   );
@@ -92,6 +94,8 @@ export async function pairOwnMoves(env: OwnMoveEnv): Promise<OwnMoveReport> {
     const c = matches[0]!;
     if (matches.length > 1 || debits.filter((x) => near(x, c)).length > 1) {
       report.ambiguous += 1;
+      const row = env.engine.get("transactions", d.id);
+      if (row && row["status"] === "auto") await env.engine.upsert("transactions", { id: d.id, status: "needs_review" });
       continue;
     }
     await link(env, d, c);
