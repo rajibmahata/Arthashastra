@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Animated, Modal, Pressable, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MOTION } from "../design/tokens";
 import { formatMonth } from "../lib/format";
 import { IconButton } from "./Buttons";
@@ -43,8 +44,10 @@ export interface TabDef {
 }
 
 export function BottomTabBar({ tabs, active, onSelect }: { tabs: readonly TabDef[]; active: string; onSelect: (id: string) => void }) {
+  // Android draws the app behind its home and back buttons or gesture bar: keep the tabs above them.
+  const insets = useSafeAreaInsets();
   return (
-    <View accessibilityRole="tablist" className="flex-row bg-surface-container-lowest pb-2 pt-1" style={{ elevation: 8 }}>
+    <View accessibilityRole="tablist" className="flex-row bg-surface-container-lowest pt-1" style={{ elevation: 8, paddingBottom: Math.max(insets.bottom, 8) }}>
       {tabs.map((t) => {
         const on = t.id === active;
         return (
@@ -67,6 +70,7 @@ const EXIT_MS = parseInt(MOTION["surface-exit"].duration, 10);
 
 /** A bottom sheet: enters in 220 ms, leaves in 150 ms. Tap outside or the close button to dismiss. */
 export function Sheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
+  const insets = useSafeAreaInsets();
   const y = useRef(new Animated.Value(40)).current;
   const o = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -76,10 +80,10 @@ export function Sheet({ visible, title, onClose, children }: { visible: boolean;
     ]).start();
   }, [visible, y, o]);
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
+    <Modal visible={visible} transparent statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={onClose}>
       <Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={onClose} className="flex-1 justify-end bg-black/40">
         <Animated.View style={{ opacity: o, transform: [{ translateY: y }] }}>
-          <Pressable accessible={false} className="gap-3 rounded-t-xl bg-surface-container-lowest p-4" style={{ elevation: 16 }}>
+          <Pressable accessible={false} className="gap-3 rounded-t-xl bg-surface-container-lowest p-4" style={{ elevation: 16, paddingBottom: 16 + insets.bottom }}>
             <View className="flex-row items-center justify-between">
               <Text variant="title-lg" accessibilityRole="header">
                 {title}
