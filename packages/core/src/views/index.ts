@@ -316,6 +316,38 @@ export function wealthView(db: SqlDb): WealthView {
   return { ...nw, loansPaise, netPaise: nw.totalPaise - loansPaise, items, accounts, empty: items.length === 0 && accounts.length === 0 };
 }
 
+export interface HoldingGroup {
+  key: string;
+  title: string;
+  totalPaise: number;
+  items: HoldingItem[];
+}
+
+const GROUP_TITLE: [string, string][] = [
+  ["mutual_fund", "Mutual funds and ETFs"],
+  ["equity", "Shares and trusts"],
+  ["bond", "Bonds and gold bonds"],
+  ["nps", "NPS"],
+  ["fd", "Fixed deposits"],
+  ["ppf", "PPF"],
+  ["epf", "EPF"],
+];
+
+/** Holdings grouped by what they are, biggest group first, biggest holding first inside it. A long CAS (dozens of
+ * shares) stays readable with a subtotal per group. */
+export function groupHoldings(items: HoldingItem[]): HoldingGroup[] {
+  const titles = new Map(GROUP_TITLE);
+  const groups = new Map<string, HoldingGroup>();
+  for (const i of items) {
+    const key = titles.has(i.kind) ? i.kind : "other";
+    const g = groups.get(key) ?? { key, title: titles.get(key) ?? "Other assets", totalPaise: 0, items: [] };
+    g.items.push(i);
+    g.totalPaise += i.valuePaise;
+    groups.set(key, g);
+  }
+  return [...groups.values()].map((g) => ({ ...g, items: [...g.items].sort((a, b) => b.valuePaise - a.valuePaise) })).sort((a, b) => b.totalPaise - a.totalPaise);
+}
+
 // ------------------------------------------------------------------ alerts
 
 /** The same words as the notification, with the rupee sign the screens use. */
