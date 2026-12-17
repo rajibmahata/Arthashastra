@@ -1,8 +1,8 @@
 import { View } from "react-native";
 import { alertList } from "@arthashastra/core/src/views/index";
 import { dismissAlert, snoozeAlert } from "@arthashastra/core/src/agents/alerts";
-import { Card, EmptyState, SecondaryButton, TabScreen, Text } from "../../components";
-import { useDevice, useView } from "../../lib/device";
+import { Card, EmptyState, SecondaryButton, SubScreen, Text } from "../components";
+import { useDevice, useView } from "../lib/device";
 
 const DAY_MS = 86_400_000;
 
@@ -14,7 +14,7 @@ export default function Alerts() {
     device.refresh();
   };
   return (
-    <TabScreen title="Alerts">
+    <SubScreen title="Alerts" back="/(tabs)">
       {alerts && alerts.length === 0 ? (
         <EmptyState icon="notifications" title="No alerts" text="Due dates, price changes and low balances show up here." />
       ) : alerts ? (
@@ -33,6 +33,6 @@ export default function Alerts() {
           </Card>
         ))
       ) : null}
-    </TabScreen>
+    </SubScreen>
   );
 }
