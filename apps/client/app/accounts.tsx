@@ -13,6 +13,9 @@ const KINDS = [
   { id: "wallet", label: "Wallet" },
 ] as const;
 const UPI = /^[a-z0-9._-]{2,}@[a-z0-9]{2,}$/i;
+/** A run of 6 or more digits in a name looks like a full account number, which must never be kept (CLAUDE.md rule 4). */
+const LONG_NUMBER = /\d[\s-]?\d[\s-]?\d[\s-]?\d[\s-]?\d[\s-]?\d/;
+const NUMBER_WARNING = "Do not type an account number here. Use a name and the last 4 digits only";
 
 function UpiAdder({ accountId }: { accountId: string }) {
   const device = useDevice();
@@ -71,7 +74,7 @@ function AccountEditor({ account, onClose }: { account: AccountItem; onClose: ()
   const [last4, setLast4] = useState(account.last4 ?? "");
   const [kind, setKind] = useState<"bank" | "card" | "wallet">(account.kind === "card" || account.kind === "wallet" ? account.kind : "bank");
   const [confirm, setConfirm] = useState(false);
-  const { error, run } = useAction();
+  const { error, setError, run } = useAction();
   const env = () => ({ db: device.db!, engine: device.engine! });
   return (
     <View className="gap-3">
@@ -82,7 +85,12 @@ function AccountEditor({ account, onClose }: { account: AccountItem; onClose: ()
       <FormError message={error} />
       <PrimaryButton
         label="Save changes"
-        onPress={() => void run(async () => { await updateAccount(env(), account.id, { institution, last4, kind, displayName: name }); device.refresh(); onClose(); })}
+        onPress={() => void run(async () => {
+          if (LONG_NUMBER.test(institution) || LONG_NUMBER.test(name)) return void setError(NUMBER_WARNING);
+          await updateAccount(env(), account.id, { institution, last4, kind, displayName: name });
+          device.refresh();
+          onClose();
+        })}
       />
       {confirm ? (
         <Card>
@@ -118,6 +126,7 @@ export default function Accounts() {
   const save = () =>
     run(async () => {
       if (institution.trim().length < 2) return void setError("Enter the bank or wallet name");
+      if (LONG_NUMBER.test(institution) || LONG_NUMBER.test(name)) return void setError(NUMBER_WARNING);
       if (!/^\d{4}$/.test(last4)) return void setError("Enter only the last 4 digits");
       const same = accounts?.some((a) => a.kind === kind && a.last4 === last4 && a.institution.toLowerCase() === institution.trim().toLowerCase());
       if (same) return void setError("This account is already added");

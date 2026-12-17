@@ -112,12 +112,13 @@ export default function Home() {
               </Card>
             </>
           ) : null}
-          {nw && (nw.incomePaise > 0 || nw.wantsPaise > 0) ? (
+          {nw ? (
             <>
               <Text variant="title-lg" accessibilityRole="header">
                 Needs and wants
               </Text>
               <Card>
+                {nw.incomePaise > 0 ? (
                 <NeedsWantsBar
                   parts={[
                     { label: "Needs", pct: nw.needsPct, tone: "bg-primary" },
@@ -128,6 +129,7 @@ export default function Home() {
                     { label: "Left", pct: nw.leftPct, tone: "bg-success" },
                   ]}
                 />
+                ) : null}
                 {nw.incomePaise === 0 ? (
                   <Text variant="body-sm" className="mt-2 text-on-surface-variant">
                     No income is recorded this month yet, so shares are not shown. Amounts: wants {formatINR(nw.wantsPaise)}, needs {formatINR(nw.needsPaise)}.

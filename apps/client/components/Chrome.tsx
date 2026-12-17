@@ -83,9 +83,10 @@ export function Sheet({ visible, title, onClose, children }: { visible: boolean;
   return (
     <Modal visible={visible} transparent statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" className="flex-1">
-        <Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={onClose} className="flex-1 justify-end bg-black/40">
+        <View className="flex-1 justify-end bg-black/40">
+          <Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={onClose} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
           <Animated.View style={{ opacity: o, transform: [{ translateY: y }] }}>
-            <Pressable accessible={false} className="rounded-t-xl bg-surface-container-lowest p-4" style={{ elevation: 16, paddingBottom: 16 + insets.bottom, maxHeight: Math.round(height * 0.9) }}>
+            <View className="rounded-t-xl bg-surface-container-lowest p-4" style={{ elevation: 16, paddingBottom: 16 + insets.bottom, maxHeight: Math.round(height * 0.9) }}>
               <View className="flex-row items-center justify-between pb-3">
                 <Text variant="title-lg" accessibilityRole="header">
                   {title}
@@ -95,9 +96,9 @@ export function Sheet({ visible, title, onClose, children }: { visible: boolean;
               <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 12 }}>
                 {children}
               </ScrollView>
-            </Pressable>
+            </View>
           </Animated.View>
-        </Pressable>
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   );

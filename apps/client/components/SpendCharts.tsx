@@ -13,14 +13,13 @@ export function DailyBars({ data, onPick, selected }: { data: DailySpend; onPick
   const avgHeight = Math.round((Math.min(data.averagePaise, peak) / peak) * BAR_AREA);
   const scroller = useRef<{ scrollTo: (o: { x: number; animated: boolean }) => void } | null>(null);
   const focus = lastActive(data);
+  const toLatest = () => scroller.current?.scrollTo({ x: Math.max(0, focus * COLUMN - 150), animated: false });
   useEffect(() => {
-    // contentOffset only works on iOS: scroll so the latest day with spending is in view on Android too.
-    const t = setTimeout(() => scroller.current?.scrollTo({ x: Math.max(0, focus * COLUMN - 150), animated: false }), 0);
-    return () => clearTimeout(t);
+    toLatest();
   }, [focus, data.month]);
   return (
     <View>
-      <ScrollView ref={(r) => { scroller.current = r as unknown as typeof scroller.current; }} horizontal showsHorizontalScrollIndicator={false}>
+      <ScrollView ref={(r) => { scroller.current = r as unknown as typeof scroller.current; }} horizontal showsHorizontalScrollIndicator={false} onContentSizeChange={toLatest}>
         <View style={{ height: BAR_AREA + 28 }}>
           <View className="flex-row items-end" style={{ height: BAR_AREA }}>
             {data.days.map((d) => {
