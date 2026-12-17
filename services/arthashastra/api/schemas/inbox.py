@@ -60,5 +60,5 @@ class ShortcutOut(BaseModel):
     # queued: sealed and waiting for a device. duplicate: this message was already forwarded.
     # filtered, ignored: nothing to record (not a bank sender, a one time code, not a payment).
     # failed: could not be read; the text is sealed too, so a device can try again after an update.
-    status: Literal["queued", "duplicate", "filtered", "ignored", "failed_queued"]
+    status: Literal["queued", "duplicate", "filtered", "ignored", "failed_queued", "failed"]
     reason: str | None = None

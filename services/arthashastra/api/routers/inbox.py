@@ -87,6 +87,9 @@ async def shortcut_sms(
             "transaction": result.transaction.model_dump(mode="json"),
         }
     else:
+        if not c.settings.inbox_keep_failed:
+            log.info("shortcut", status="failed", kept=False)
+            return ShortcutOut(status="failed", reason=result.reason)
         payload = {
             **base,
             "kind": "failed",

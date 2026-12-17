@@ -43,7 +43,8 @@
         }
       ],
       "./plugins/network-security.cjs",
-      "./plugins/short-native-build-dir.cjs"
+      "./plugins/short-native-build-dir.cjs",
+      "./plugins/release-signing.cjs"
     ],
     "android": {
       "package": "in.rajiblabs.arthashastra",

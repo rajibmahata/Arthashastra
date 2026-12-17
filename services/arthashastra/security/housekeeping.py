@@ -18,10 +18,9 @@ from arthashastra.security.auth_service import utcnow
 
 log = structlog.get_logger()
 INTERVAL_S = 24 * 3600
-INBOX_DAYS = 14
 
 
-async def run_once(db: AsyncSession) -> dict[str, int]:
+async def run_once(db: AsyncSession, inbox_days: int = 14) -> dict[str, int]:
     now = utcnow()
     sessions = await db.execute(delete(Session).where(Session.expires_at < now - timedelta(days=7)))
     codes = await db.execute(delete(EmailCode).where(EmailCode.expires_at < now))
@@ -33,7 +32,7 @@ async def run_once(db: AsyncSession) -> dict[str, int]:
         .values(status="expired")
     )
     inbox = await db.execute(
-        delete(InboxItem).where(InboxItem.created_at < now - timedelta(days=INBOX_DAYS))
+        delete(InboxItem).where(InboxItem.created_at < now - timedelta(days=inbox_days))
     )
     await db.commit()
     return {
@@ -44,11 +43,13 @@ async def run_once(db: AsyncSession) -> dict[str, int]:
     }
 
 
-async def housekeeping_loop(factory: async_sessionmaker[AsyncSession]) -> None:
+async def housekeeping_loop(
+    factory: async_sessionmaker[AsyncSession], inbox_days: int = 14
+) -> None:
     while True:
         try:
             async with factory() as db:
-                log.info("housekeeping", **await run_once(db))
+                log.info("housekeeping", **await run_once(db, inbox_days))
         except Exception as exc:  # keep the loop alive; the next run tries again
             log.error("housekeeping_failed", error_type=type(exc).__name__)
         await asyncio.sleep(INTERVAL_S)
