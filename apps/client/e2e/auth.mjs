@@ -75,7 +75,7 @@ const tab = async (name, title) => {
   await page.getByRole("tab", { name, exact: true }).click();
   await heading(title);
 };
-const TABS = [["Home", "Home"], ["Activity", "Activity"], ["Recurring", "Recurring radar"], ["Wealth", "Wealth"], ["Alerts", "Alerts"]];
+const TABS = [["Home", "Home"], ["Activity", "Activity"], ["Recurring", "Recurring radar"], ["Wealth", "Wealth"], ["Ask", "Ask"]];
 const text = (t) => page.getByText(t).first().waitFor({ timeout: 30000 });
 const slug = (n) => n.toLowerCase().replace(/\W+/g, "-");
 
@@ -327,7 +327,7 @@ try {
     await tabsTour("light");
     // Tabs that are not showing must not be in the page for a screen reader either.
     for (const other of ["Home", "Activity", "Recurring radar", "Wealth"]) {
-      if (await page.getByRole("heading", { name: other }).count()) throw new Error(`the ${other} tab is still in the page behind Alerts`);
+      if (await page.getByRole("heading", { name: other }).count()) throw new Error(`the ${other} tab is still in the page behind Ask`);
     }
     await tab("Home", "Home");
     await page.emulateMedia({ colorScheme: "light" });
@@ -363,8 +363,33 @@ try {
     await page.getByRole("radio", { name: "List", exact: true }).click();
     await tab("Wealth", "Wealth");
     await text("Net worth");
-    await tab("Alerts", "Alerts");
+    // Alerts is opened from the bell in the header, not from a tab.
+    await page.getByRole("button", { name: /^Alerts/ }).first().click();
+    await heading("Alerts");
+    await check("alerts");
     await page.getByRole("button", { name: "Dismiss", exact: true }).first().click();
+    await back();
+    // Ask: answers are worked out on the device from the demo data.
+    await tab("Ask", "Ask");
+    await text("Ask about your money");
+    await check("ask-empty");
+    await page.getByRole("button", { name: "How much did I spend this month?" }).first().click();
+    await text("You spent");
+    await text("From your transactions");
+    await check("ask-answer");
+    await fill("Your question", "how much did I spend on Aarav Stores in November");
+    await press("Send");
+    await text("Aarav Stores, ");
+    await fill("Your question", "tell me a joke");
+    await press("Send");
+    await text("I can answer questions about your spending");
+    // The report opens from Home and carries the same numbers.
+    await tab("Home", "Home");
+    await page.getByRole("link", { name: "See your monthly report" }).click();
+    await heading("Monthly report");
+    await text("In November 2026 you earned");
+    await check("report");
+    await page.getByRole("button", { name: "Back", exact: true }).click();
     await tabsTour("dark");
     await page.emulateMedia({ colorScheme: "light" });
   });

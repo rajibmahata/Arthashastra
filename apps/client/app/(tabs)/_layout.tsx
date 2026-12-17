@@ -6,7 +6,7 @@ const TABS: readonly TabDef[] = [
   { id: "activity", label: "Activity", icon: "receipt_long" },
   { id: "recurring", label: "Recurring", icon: "event_repeat" },
   { id: "wealth", label: "Wealth", icon: "trending_up" },
-  { id: "alerts", label: "Alerts", icon: "notifications" },
+  { id: "ask", label: "Ask", icon: "auto_awesome" },
 ];
 
 export default function TabsLayout() {

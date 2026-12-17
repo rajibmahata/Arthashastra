@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
+import { reportMonthFor } from "@arthashastra/core/src/insights/index";
 import { homeView, monthOf, shiftMonth, type FlowGroup } from "@arthashastra/core/src/views/index";
 import { AgentCard, Card, DueRow, EmptyState, MoneyFlowBar, MonthSwitcher, PrimaryButton, TabScreen, Text, Money, type Segment, type SegmentTone } from "../../components";
 import { useDevice, useView } from "../../lib/device";
@@ -71,6 +72,11 @@ export default function Home() {
             </View>
           </Card>
           {h.insights.length > 0 ? <AgentCard insights={h.insights} onReview={h.needsReview > 0 ? () => router.push({ pathname: "/activity", params: { filter: "review" } }) : undefined} /> : null}
+          <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: "/report", params: { month: reportMonthFor(device.now()) } })} className="min-h-[44px] justify-center">
+            <Text variant="label-lg" className="text-primary">
+              See your monthly report
+            </Text>
+          </Pressable>
           <View className="flex-row items-center justify-between">
             <Text variant="title-lg" accessibilityRole="header">
               Due soon
