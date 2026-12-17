@@ -133,6 +133,13 @@ export interface CasTxn {
   nav: string | null;
 }
 
+/** A total the statement prints, against what was read from it (integer paise). */
+export interface CasCheck {
+  label: string;
+  printed_paise: number;
+  read_paise: number;
+}
+
 export interface CasResult {
   source: string;
   cas_type: string | null;
@@ -142,6 +149,8 @@ export interface CasResult {
   holdings: CasHolding[];
   transactions: CasTxn[];
   warning_count: number;
+  /** Older servers send none. */
+  checks?: CasCheck[];
 }
 
 export interface FileRequest {

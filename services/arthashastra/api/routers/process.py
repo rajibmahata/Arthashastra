@@ -22,6 +22,7 @@ from arthashastra.api.deps import CurrentPrincipal, current_principal, server_ke
 from arthashastra.api.errors import ProblemError
 from arthashastra.api.schemas.process import (
     AssetOut,
+    CasCheckOut,
     CasOut,
     ClassifyIn,
     ClassifyOut,
@@ -316,6 +317,7 @@ def _cas(data: bytes, protected: bool, password: str | None) -> CasOut:
         holdings=[HoldingOut(**vars(h)) for h in result.holdings],
         transactions=[InvestmentTxnOut(**vars(t)) for t in result.transactions],
         warning_count=result.warning_count,
+        checks=[CasCheckOut(**vars(c)) for c in result.checks],
     )
 
 

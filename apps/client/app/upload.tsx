@@ -9,7 +9,7 @@ import { accountList } from "@arthashastra/core/src/views/index";
 import { Card, FilterChips, FormError, InfoBanner, PrimaryButton, SecondaryButton, SubScreen, Text, TextField, ToggleRow } from "../components";
 import { pickNamedFile, useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
-import { formatDay } from "../lib/format";
+import { formatDay, formatINR } from "../lib/format";
 
 type Kind = "statement" | "cas" | "excel";
 const TITLE: Record<Kind, string> = { statement: "Upload a bank statement", cas: "Upload a CAS", excel: "Import your Excel tracker" };
@@ -87,10 +87,20 @@ export default function Upload() {
           ]);
         } else if (kind === "cas") {
           const r = await importCas(env, request());
+          const bad = r.checks.filter((c) => !c.ok);
           await finish([
-            `${r.instruments} funds or shares found, ${r.holdingsUpdated} holdings updated`,
+            `${r.instruments} new funds or shares found, ${r.holdingsUpdated} holdings updated`,
             `${r.newTransactions} new transactions, ${r.knownTransactions} were already here`,
+            ...(r.valueAfterPaise !== r.valueBeforePaise || r.valueBeforePaise > 0
+              ? [`Holdings are now worth ${formatINR(r.valueAfterPaise, { paise: true })}${r.valueBeforePaise > 0 ? `, before this statement ${formatINR(r.valueBeforePaise, { paise: true })}` : ""}`]
+              : []),
+            ...(r.checks.length === 0
+              ? []
+              : bad.length === 0
+                ? [`Checked against the totals printed in the statement: all ${r.checks.length} match`]
+                : [`Check the statement: ${bad.map((c) => c.label).join(", ")} did not match the printed total. Do not rely on those numbers yet`]),
             ...(r.holdingsOlder > 0 ? [`${r.holdingsOlder} holdings were older than what you have and were left alone`] : []),
+            ...(r.holdingsNotListed > 0 ? [`${r.holdingsNotListed} holdings from earlier statements are not in this one. They are kept until you remove them`] : []),
           ]);
         } else if (savedMapping(device.db) || proposal) {
           if (proposal) await saveMapping(env, proposal);

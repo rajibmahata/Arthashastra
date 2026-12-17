@@ -187,6 +187,14 @@ class InvestmentTxnOut(BaseModel):
     nav: str | None
 
 
+class CasCheckOut(BaseModel):
+    """A total printed in the statement against what was read (integer paise)."""
+
+    label: str
+    printed_paise: int
+    read_paise: int
+
+
 class CasOut(BaseModel):
     source: str
     cas_type: str | None
@@ -197,6 +205,8 @@ class CasOut(BaseModel):
     transactions: list[InvestmentTxnOut]
     # Rows the parser could not confirm; the owner is asked to check the statement.
     warning_count: int
+    # Totals the statement prints, each against what was read. Empty when it prints none.
+    checks: list[CasCheckOut] = []
 
 
 class SheetOut(BaseModel):
