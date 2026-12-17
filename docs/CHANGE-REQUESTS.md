@@ -32,6 +32,7 @@ https://github.com/rajibmahata/Arthashastra/pull/N. Secrets and personal data ne
 | CR-021 | 2026-12-18 | Sync automatically when a text arrives, without extra battery, using the same opt in | In progress | branch `sms-background-sync` (not pushed) | Receiver wakes only for bank senders, one batched job, no network unless a bank message arrived. Core logic and tests written; native receiver next |
 | CR-022 | 2026-12-18 | Scam message validation: no scam message may be tracked in the app, and explain how | In review | PR for branch `sms-scam-validation` | Signal based screen on phone and server, shared test cases, counted never stored |
 | CR-023 | 2026-12-18 | All change requests tracked in the application document | Done | this file | Rule added to `CLAUDE.md` |
+| CR-026 | 2026-12-18 | Read the phone messages, label them, and fix the many unknown payees; use Python libraries where they help | In review | this branch | Checked against the owner's own inbox (counts only, nothing from it stored in the repo): real bank alerts wrongly flagged as scam fixed (a sentence ending in .Click looked like a link), unknown payees cut by about two thirds with new wordings (NACH, IMPS names, account tails, unnamed NEFT). Bank loan and card offers still count as scam-like |
 
 ## Standing items the owner has to do
 
