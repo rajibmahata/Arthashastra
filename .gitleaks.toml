@@ -1,4 +1,4 @@
-# Extends the default rules. Only the two known false positives are allowed; everything else still fails make security.
+# Extends the default rules. Only the known false positives are allowed; everything else still fails make security.
 [extend]
 useDefault = true
 
@@ -7,6 +7,8 @@ description = "Known false positives"
 paths = [
   # Published crypto test vectors: a made-up password, fixed salt and the keys derived from them. Shared by the Python and TypeScript tests.
   '''fixtures/crypto-vectors\.json''',
+  # Cross language sealing vector (M13): a throwaway test key pair and a message sealed to it. Test only.
+  '''fixtures/inbox-seal-vector\.json''',
 ]
 regexTarget = "line"
 regexes = [

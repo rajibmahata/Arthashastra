@@ -7,6 +7,7 @@ account data and that the wrong key restores nothing. Needs Docker.
 
 from __future__ import annotations
 
+import os
 import subprocess
 import uuid
 from pathlib import Path
@@ -86,6 +87,9 @@ async def test_backup_then_restore_matches(
     identity, recipient = keypair(image)
     run_id = uuid.uuid4().hex[:8]
     volume = f"arthashastra-backups-{run_id}"
+    # pytest makes tmp_path private (0700). The backup container runs as another user (postgres) and
+    # must read what is mounted from here, or Linux refuses it (Docker Desktop on Windows does not).
+    os.chmod(tmp_path, 0o755)  # noqa: S103 - a test folder holding throwaway keys
     secrets = tmp_path / "secrets"
     secrets.mkdir()
     (secrets / "db_password").write_text(url.password)
