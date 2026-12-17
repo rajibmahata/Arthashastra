@@ -1,0 +1,132 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { deleteAccount, ensureCategories, institutionName, keepAccount, pairOwnMoves, recordParsed, updateAccount } from "../src/agents/index";
+import { BANK_HEADERS } from "../src/agents/sms-headers";
+import type { ParsedTxn } from "../src/agents/process-api";
+import type { SqlDb } from "../src/db/types";
+import type { SyncEngine } from "../src/sync/engine";
+import { accountList } from "../src/views/index";
+import { FakeServer, device, newKey } from "./helpers";
+
+const START = Date.parse("2026-12-01T10:00:00+05:30");
+let db: SqlDb;
+let engine: SyncEngine;
+let n = 0;
+
+function parsed(over: Partial<ParsedTxn> = {}): ParsedTxn {
+  return {
+    amount_paise: 25000,
+    direction: "debit",
+    mode: "upi",
+    account_last4: "1234",
+    account_kind: "bank",
+    counterparty_raw: "SWIGGY",
+    ref_no: null,
+    balance_after_paise: null,
+    occurred_at: "2026-12-01T10:00:00+05:30",
+    codes: [],
+    ...over,
+  };
+}
+const record = (p: ParsedTxn, header: string | null = "HDFCBK") =>
+  recordParsed({ db, engine }, p, { source: "sms", sourceHash: `h${(n += 1)}`, header });
+const accounts = (): Record<string, unknown>[] => db.all("SELECT * FROM accounts WHERE deleted = 0");
+
+beforeEach(async () => {
+  n = 0;
+  const d = await device(new FakeServer(), await newKey(), "dev-a", () => START);
+  db = d.db;
+  engine = d.engine;
+  await ensureCategories({ db, engine });
+});
+
+describe("accounts found from messages (CR-025 step 2)", () => {
+  it("adds the account a message came from, once, and links the transaction", async () => {
+    const a = await record(parsed());
+    await record(parsed({ amount_paise: 30000 }));
+    expect(accounts()).toHaveLength(1);
+    const acc = accounts()[0]!;
+    expect(acc["institution"]).toBe("HDFC Bank");
+    expect(acc["last4"]).toBe("1234");
+    expect(acc["kind"]).toBe("bank");
+    expect(acc["source"]).toBe("sms");
+    expect(acc["needs_review"]).toBe(1);
+    expect(acc["is_own"]).toBe(1);
+    expect(engine.get("transactions", a.id)?.["account_id"]).toBe(acc["id"]);
+  });
+
+  it("tells a card from a bank account, and two banks with the same digits apart", async () => {
+    await record(parsed({ account_kind: "card" }));
+    await record(parsed(), "ICICIB");
+    await record(parsed(), "HDFCBK");
+    expect(accounts().map((a) => `${a["institution"]}|${a["kind"]}`).sort()).toEqual(["HDFC Bank|bank", "HDFC Bank|card", "ICICI Bank|bank"]);
+  });
+
+  it("uses an account you already added instead of adding another", async () => {
+    await engine.upsert("accounts", { kind: "bank", institution: "HDFC Bank", last4: "1234", is_own: 1 });
+    await record(parsed());
+    expect(accounts()).toHaveLength(1);
+    expect(accounts()[0]!["needs_review"] ?? 0).toBe(0);
+  });
+
+  it("adds nothing without the last 4 digits or without a bank sender", async () => {
+    await record(parsed({ account_last4: null }));
+    await record(parsed(), null);
+    expect(accounts()).toHaveLength(0);
+  });
+
+  it("Keep clears the review flag", async () => {
+    await record(parsed());
+    const id = String(accounts()[0]!["id"]);
+    await keepAccount({ db, engine }, id);
+    expect(accounts()[0]!["needs_review"]).toBe(0);
+    expect(accountList(db)[0]!.needsReview).toBe(false);
+  });
+
+  it("Delete removes the account, frees its transactions and is not brought back by the next message", async () => {
+    const t = await record(parsed());
+    const id = String(accounts()[0]!["id"]);
+    await deleteAccount({ db, engine }, id);
+    expect(accounts()).toHaveLength(0);
+    expect(engine.get("transactions", t.id)?.["account_id"]).toBeNull();
+    expect(engine.get("transactions", t.id)?.["deleted"]).toBe(0);
+    await record(parsed({ amount_paise: 99000 }));
+    expect(accounts()).toHaveLength(0);
+  });
+
+  it("an account you add yourself again after deleting it works", async () => {
+    await record(parsed());
+    await deleteAccount({ db, engine }, String(accounts()[0]!["id"]));
+    await engine.upsert("accounts", { kind: "bank", institution: "HDFC Bank", last4: "1234", is_own: 1 });
+    const t = await record(parsed({ amount_paise: 1000 }));
+    expect(engine.get("transactions", t.id)?.["account_id"]).toBe(accounts()[0]!["id"]);
+  });
+
+  it("Delete also removes the UPI IDs of that account and releases a pairing", async () => {
+    await engine.upsert("accounts", { id: "acc-b", kind: "bank", institution: "ICICI Bank", last4: "9999", is_own: 1 });
+    const d = await record(parsed({ amount_paise: 500000 }));
+    await engine.upsert("transactions", { id: "c1", account_id: "acc-b", occurred_at: "2026-12-01T10:05:00+05:30", amount_paise: 500000, direction: "credit", source: "sms", source_hash: "hc1" });
+    const accId = String(accounts().find((a) => a["last4"] === "1234")!["id"]);
+    await engine.upsert("payment_ids", { account_id: accId, kind: "upi", value: "me@hdfcbank" });
+    expect((await pairOwnMoves({ db, engine })).paired).toBe(1);
+    await deleteAccount({ db, engine }, accId);
+    expect(db.all("SELECT 1 FROM payment_ids WHERE deleted = 0 AND account_id = ?", [accId])).toHaveLength(0);
+    for (const id of [d.id, "c1"]) {
+      expect(engine.get("transactions", id)?.["paired_with"]).toBeNull();
+      expect(engine.get("transactions", id)?.["flow_type"]).toBeNull();
+    }
+  });
+
+  it("Update changes the name, bank, kind and last 4 and checks them", async () => {
+    await record(parsed());
+    const id = String(accounts()[0]!["id"]);
+    await updateAccount({ db, engine }, id, { displayName: "Salary account", institution: "HDFC Bank Ltd", last4: "4321", kind: "wallet" });
+    const a = accounts()[0]!;
+    expect([a["display_name"], a["institution"], a["last4"], a["kind"], a["needs_review"]]).toEqual(["Salary account", "HDFC Bank Ltd", "4321", "wallet", 0]);
+    await expect(updateAccount({ db, engine }, id, { last4: "12" })).rejects.toThrow(/4 digits/);
+    await expect(updateAccount({ db, engine }, id, { institution: " " })).rejects.toThrow(/name/);
+  });
+
+  it("every bank sender header has a bank name", () => {
+    for (const h of BANK_HEADERS) expect(institutionName(h), h).toBeTruthy();
+  });
+});

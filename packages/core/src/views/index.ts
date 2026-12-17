@@ -348,6 +348,8 @@ export interface AccountItem {
   kind: string;
   institution: string;
   last4: string | null;
+  /** Found from a message and not yet kept by the owner. */
+  needsReview: boolean;
   name: string;
   transactions: number;
   lastDay: string | null;
@@ -356,7 +358,7 @@ export interface AccountItem {
 
 export function accountList(db: SqlDb): AccountItem[] {
   const rows = db.all<Row>(
-    `SELECT a.id, a.kind, a.institution, a.last4, a.display_name,
+    `SELECT a.id, a.kind, a.institution, a.last4, a.display_name, a.needs_review,
             (SELECT count(*) FROM transactions t WHERE t.account_id = a.id AND t.deleted = 0) AS n,
             (SELECT max(t.occurred_at) FROM transactions t WHERE t.account_id = a.id AND t.deleted = 0) AS last
        FROM accounts a WHERE a.deleted = 0 AND a.is_own = 1 ORDER BY a.institution, a.id`,
@@ -367,6 +369,7 @@ export function accountList(db: SqlDb): AccountItem[] {
     institution: str(a["institution"]),
     last4: typeof a["last4"] === "string" ? a["last4"] : null,
     name: str(a["display_name"]) || str(a["institution"]),
+    needsReview: num(a["needs_review"]) === 1,
     transactions: num(a["n"]),
     lastDay: typeof a["last"] === "string" ? istDay(a["last"]) : null,
     upiIds: db

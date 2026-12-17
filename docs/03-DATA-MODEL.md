@@ -65,3 +65,7 @@ A schema test fails if any server table gains a column for amounts, merchants, t
 ## Device migration 4 (CR-025)
 
 `transactions.paired_with` (text, synced): the id of the other leg of a move between two own accounts, or `-` when the owner said it is not an own move. Own moves never count in spending or income (V4).
+
+## Device migration 5 (CR-025 step 2)
+
+`accounts.source` (text, `sms` when the app added it) and `accounts.needs_review` (0 or 1, 1 until the owner keeps it). New synced table `ignored_accounts` (`institution`, `last4`, `kind`): an account the owner deleted, so a later message does not add it again. Only a bank name and 4 digits, never a full number.
