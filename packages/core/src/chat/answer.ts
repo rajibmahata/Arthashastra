@@ -86,7 +86,8 @@ export function answer(db: SqlDb, question: string, now: number): ChatAnswer {
   if (p.intent === "unknown") return { ...base, text: UNKNOWN };
   const text = compose(p.intent, p.results);
   const all = p.results.flatMap(facts);
-  if (ungrounded(text, all).length > 0) return { ...base, text: "I could not check that answer against your data, so I am not showing it. Try asking in another way." };
+  const labels = p.results.flatMap((r) => [...r.transactions.map((t) => t.payee), ...r.rows.map((x) => x.label.replace(/ \(in \d+ days?\)$/, "")), ...(typeof r.params["entity"] === "string" ? [r.params["entity"]] : [])]);
+  if (ungrounded(text, all, labels).length > 0) return { ...base, text: "I could not check that answer against your data, so I am not showing it. Try asking in another way." };
   return { ...base, text };
 }
 

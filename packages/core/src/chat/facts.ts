@@ -53,21 +53,27 @@ export function numbersIn(text: string): string[] {
   const cleaned = text
     .replace(new RegExp(`\\b\\d{1,2} (?:${DATE_WORDS})\\b(?: \\d{4})?`, "g"), " ")
     .replace(new RegExp(`\\b(?:${MONTH_FULL}) \\d{4}\\b`, "g"), " ")
-    .replace(/\b\d{4}-\d{2}(?:-\d{2})?\b/g, " ")
-    .replace(/\b\d{4}\b(?=\W|$)/g, (y) => (Number(y) >= 1990 && Number(y) <= 2100 ? " " : y));
+    .replace(/\b\d{4}-\d{2}(?:-\d{2})?\b/g, " ");
   return cleaned.match(/-?₹\d+(?:,\d+)*(?:\.\d{2})?|\d+%|\d+/g) ?? [];
 }
 
-const key = (f: Fact): string => (f.kind === "paise" ? `m${Math.abs(f.value)}` : f.kind === "percent" ? `p${f.value}` : `n${f.value}`);
+/** Keys a fact allows: an unsigned token matches the size of the number, a token with a minus sign needs a negative fact. */
+const keysOf = (f: Fact): string[] => {
+  if (f.kind === "paise") return f.value < 0 ? [`m${-f.value}`, `m-${-f.value}`] : [`m${f.value}`];
+  return [f.kind === "percent" ? `p${f.value}` : `n${f.value}`];
+};
 
 function keyOf(token: string): string {
-  if (token.includes("₹")) return `m${Math.round(Number(token.replace(/[^0-9.]/g, "")) * 100)}`;
+  if (token.includes("₹")) return `m${token.startsWith("-") ? "-" : ""}${Math.round(Number(token.replace(/[^0-9.]/g, "")) * 100)}`;
   if (token.endsWith("%")) return `p${token.slice(0, -1)}`;
   return `n${token}`;
 }
 
-/** Numbers in `text` that no fact accounts for. Empty means every number is grounded. */
-export function ungrounded(text: string, facts: readonly Fact[]): string[] {
-  const allowed = new Set(facts.map(key));
-  return numbersIn(text).filter((t) => !allowed.has(keyOf(t)));
+/** Numbers in `text` that no fact accounts for. Empty means every number is grounded.
+ * `labels` are names taken from the data (payees, categories); digits inside them ("Jio 5G") are not figures. */
+export function ungrounded(text: string, facts: readonly Fact[], labels: readonly string[] = []): string[] {
+  const allowed = new Set(facts.flatMap(keysOf));
+  let rest = text;
+  for (const l of [...new Set(labels)].filter((x) => x.length > 0).sort((a, b) => b.length - a.length)) rest = rest.split(l).join(" ");
+  return numbersIn(rest).filter((t) => !allowed.has(keyOf(t)));
 }
