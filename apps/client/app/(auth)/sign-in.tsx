@@ -31,6 +31,11 @@ export default function SignIn() {
               </Text>
             </Link>
           </View>
+          <Link href="/welcome" accessibilityRole="link">
+            <Text variant="label-md" className="text-primary">
+              What is Arthashastra? Get the Android app
+            </Text>
+          </Link>
           <View className="flex-row items-center gap-1">
             <Icon name="lock" size={14} />
             <Text variant="body-sm" className="text-on-surface-variant">

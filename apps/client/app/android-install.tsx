@@ -1,9 +1,7 @@
-import { useEffect, useState } from "react";
 import { Linking, View } from "react-native";
 import { Card, InfoBanner, PrimaryButton, SubScreen, Text } from "../components";
-import { API_URL } from "../lib/config";
+import { APK_URL as APK, useApkFingerprint } from "../lib/apk";
 
-const APK = `${API_URL}/downloads/arthashastra.apk`;
 const STEPS = [
   "Open this page on your phone and tap Download the app.",
   "When Android asks, allow installs from this source (it is asked once, in Settings).",
@@ -18,13 +16,7 @@ const PERMISSIONS = [
 
 /** S12: how to install the Android app. The file is served from the same site (infra/web/downloads) and is signed by us, not by Google Play. */
 export default function AndroidInstall() {
-  const [sha, setSha] = useState<string | null>(null);
-  useEffect(() => {
-    fetch(`${APK}.sha256`)
-      .then((r) => (r.ok ? r.text() : null))
-      .then((t) => setSha(t ? (t.trim().split(/\s+/)[0] ?? null) : null))
-      .catch(() => setSha(null));
-  }, []);
+  const sha = useApkFingerprint();
   return (
     <SubScreen title="Install the Android app">
       <Text variant="body-md" className="text-on-surface-variant">
