@@ -61,7 +61,7 @@ export default function Upload() {
 
   const hasMapping = !!device.db && savedMapping(device.db) !== null;
   const chosen = accountId ?? accounts?.[0]?.id ?? null;
-  const request = () => ({ file: new Blob([file!.bytes as BlobPart]), filename: file!.name, passwordProtected: locked, ...(locked && password ? { password } : {}) });
+  const request = () => ({ file: file!.bytes, filename: file!.name, passwordProtected: locked, ...(locked && password ? { password } : {}) });
 
   const finish = async (lines: string[]) => {
     // Label, check and find patterns in what just arrived.

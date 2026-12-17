@@ -46,7 +46,8 @@ export interface StatementResult {
 }
 
 export interface StatementRequest {
-  file: Blob;
+  /** Raw bytes on every platform. A Blob also works (browser and tests), but Android's JavaScript engine cannot make a Blob from bytes. */
+  file: Blob | Uint8Array;
   filename: string;
   /** The user said the file is password protected. */
   passwordProtected: boolean;
@@ -144,7 +145,8 @@ export interface CasResult {
 }
 
 export interface FileRequest {
-  file: Blob;
+  /** Raw bytes on every platform (see StatementRequest). */
+  file: Blob | Uint8Array;
   filename: string;
   passwordProtected: boolean;
   password?: string;
@@ -189,7 +191,7 @@ export const SMS_BATCH = 500;
 
 type FetchLike = (
   url: string,
-  init: { method: string; headers: Record<string, string>; body?: string | FormData },
+  init: { method: string; headers: Record<string, string>; body?: string | FormData | Uint8Array },
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 /** code is the problem type of the server: password-required, wrong-password,
@@ -204,6 +206,39 @@ export class ProcessHttpError extends Error {
   }
 }
 
+/** A multipart/form-data body built by hand, so it works where Blob and FormData cannot carry raw bytes (Android). */
+export function buildMultipart(file: Uint8Array, filename: string, fields: Record<string, string>): { body: Uint8Array; contentType: string } {
+  const enc = new TextEncoder();
+  const boundary = `----arthashastra${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  const safe = (v: string): string => v.replace(/[\r\n"]/g, "_");
+  const parts: Uint8Array[] = [];
+  for (const [k, v] of Object.entries(fields)) parts.push(enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="${safe(k)}"\r\n\r\n${v}\r\n`));
+  parts.push(enc.encode(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${safe(filename)}"\r\nContent-Type: application/octet-stream\r\n\r\n`));
+  parts.push(file);
+  parts.push(enc.encode(`\r\n--${boundary}--\r\n`));
+  const body = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) {
+    body.set(p, at);
+    at += p.length;
+  }
+  return { body, contentType: `multipart/form-data; boundary=${boundary}` };
+}
+
+/** Body and headers for a file upload: raw bytes use the hand built multipart, a Blob uses FormData. */
+function fileBody(req: FileRequest | StatementRequest, fields: Record<string, string>): { body: FormData | Uint8Array; headers: Record<string, string> } {
+  const all: Record<string, string> = { password_protected: req.passwordProtected ? "true" : "false", ...fields };
+  if (req.passwordProtected && req.password) all["password"] = req.password;
+  if (!(req.file instanceof Uint8Array)) {
+    const form = new FormData();
+    form.append("file", req.file, req.filename);
+    for (const [k, v] of Object.entries(all)) form.append(k, v);
+    return { body: form, headers: {} }; // no Content-Type: the runtime sets the boundary itself
+  }
+  const m = buildMultipart(req.file, req.filename, all);
+  return { body: m.body, headers: { "Content-Type": m.contentType } };
+}
+
 export function httpProcessApi(fetchFn: FetchLike, baseUrl: string, getToken: () => Promise<string>): ProcessApi {
   async function postJson<T>(path: string, body: unknown): Promise<T> {
     const res = await fetchFn(`${baseUrl}/api/v1${path}`, {
@@ -215,12 +250,8 @@ export function httpProcessApi(fetchFn: FetchLike, baseUrl: string, getToken: ()
     return (await res.json()) as T;
   }
   async function postFile<T>(path: string, req: FileRequest, extra: Record<string, string> = {}): Promise<T> {
-    const form = new FormData();
-    form.append("file", req.file, req.filename);
-    form.append("password_protected", req.passwordProtected ? "true" : "false");
-    if (req.passwordProtected && req.password) form.append("password", req.password);
-    for (const [k, v] of Object.entries(extra)) form.append(k, v);
-    const res = await fetchFn(`${baseUrl}/api/v1${path}`, { method: "POST", headers: { Authorization: `Bearer ${await getToken()}` }, body: form });
+    const { body, headers } = fileBody(req, extra);
+    const res = await fetchFn(`${baseUrl}/api/v1${path}`, { method: "POST", headers: { Authorization: `Bearer ${await getToken()}`, ...headers }, body });
     if (!res.ok) {
       const type = ((await res.json().catch(() => ({}))) as { type?: string }).type ?? "";
       const code = type.startsWith("urn:arthashastra:problem:") ? type.slice("urn:arthashastra:problem:".length) : null;
@@ -255,16 +286,11 @@ export function httpProcessApi(fetchFn: FetchLike, baseUrl: string, getToken: ()
       return postJson<TrainResult>("/ml/train", { examples });
     },
     async statement(req) {
-      const form = new FormData();
-      form.append("file", req.file, req.filename);
-      form.append("password_protected", req.passwordProtected ? "true" : "false");
-      if (req.passwordProtected && req.password) form.append("password", req.password);
-      if (req.card) form.append("card", "true");
-      // No Content-Type: the runtime sets the multipart boundary itself.
+      const { body, headers } = fileBody(req, req.card ? { card: "true" } : {});
       const res = await fetchFn(`${baseUrl}/api/v1/process/statement`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${await getToken()}` },
-        body: form,
+        headers: { Authorization: `Bearer ${await getToken()}`, ...headers },
+        body,
       });
       if (!res.ok) {
         const type = ((await res.json().catch(() => ({}))) as { type?: string }).type ?? "";
