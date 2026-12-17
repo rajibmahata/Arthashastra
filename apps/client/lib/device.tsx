@@ -1,3 +1,4 @@
+import { AppState, Platform } from "react-native";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ensureCategories, type LabelEnv } from "@arthashastra/core/src/agents/label";
 import { httpProcessApi } from "@arthashastra/core/src/agents/process-api";
@@ -99,6 +100,24 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
       foreground.active = false;
       parts.current = null;
     };
+  }, [session, now]);
+
+  // Coming back to the app (not only opening it fresh): read texts that arrived meanwhile, then sync. Throttled to
+  // once a minute so flipping between apps costs nothing. Android only; the web has no texts.
+  const lastResume = useRef(Date.now());
+  useEffect(() => {
+    if (DEMO || Platform.OS !== "android" || !session) return;
+    const email = session.vault.email;
+    const sub = AppState.addEventListener("change", (state) => {
+      const p = parts.current;
+      if (state !== "active" || !p || Date.now() - lastResume.current < 60_000) return;
+      lastResume.current = Date.now();
+      void openingTick(p.env, email, now)
+        .then(() => (p.link ? p.engine.sync() : undefined))
+        .catch(() => undefined)
+        .then(() => setVersion((v) => v + 1));
+    });
+    return () => sub.remove();
   }, [session, now]);
 
   const syncNow = useCallback(async () => {

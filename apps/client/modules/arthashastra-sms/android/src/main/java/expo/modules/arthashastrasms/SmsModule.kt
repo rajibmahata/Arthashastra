@@ -21,6 +21,12 @@ class SmsModule : Module() {
       ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
     }
 
+    /** The bank sender codes the receiver may wake for. Copied from the app list each time the app opens. */
+    Function("setBankHeaders") { headers: List<String> ->
+      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+      SmsSyncScheduler.saveHeaders(context, headers)
+    }
+
     /** Messages received after sinceMs (epoch milliseconds), oldest first, at most limit of them. */
     AsyncFunction("readInbox") { sinceMs: Double, limit: Int ->
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
