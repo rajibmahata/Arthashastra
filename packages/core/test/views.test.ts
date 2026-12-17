@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { activityList, alertList, homeView, monthRange, recurringView, seedDemo, shiftMonth, upcomingDues, wealthView } from "../src/views/index";
+import { activityList, alertList, groupHoldings, homeView, monthRange, recurringView, seedDemo, shiftMonth, upcomingDues, wealthView } from "../src/views/index";
 import type { SqlDb } from "../src/db/types";
 import { FakeServer, device, newKey } from "./helpers";
 
@@ -115,5 +115,30 @@ describe("alerts", () => {
     // screens show the rupee sign, never the plain-text "Rs" of a notification
     expect(a.map((x) => x.body).join(" ")).not.toContain("Rs ");
     expect(a.find((x) => x.title === "Price changed")?.body).toContain("₹649");
+  });
+});
+
+describe("groupHoldings", () => {
+  const item = (id: string, kind: string, valuePaise: number) => ({ id, name: id, kind, source: "CAS statement", asOf: "2026-11-30", valuePaise });
+  it("groups by type, biggest group first, biggest holding first, with a subtotal", () => {
+    const groups = groupHoldings([
+      item("s1", "equity", 100),
+      item("f1", "mutual_fund", 500),
+      item("s2", "equity", 900),
+      item("b1", "bond", 300),
+      item("x1", "gold_coin", 50),
+    ]);
+    expect(groups.map((g) => [g.title, g.totalPaise])).toEqual([
+      ["Shares and trusts", 1000],
+      ["Mutual funds and ETFs", 500],
+      ["Bonds and gold bonds", 300],
+      ["Other assets", 50],
+    ]);
+    expect(groups[0]!.items.map((i) => i.id)).toEqual(["s2", "s1"]);
+    expect(groupHoldings([])).toEqual([]);
+  });
+  it("the demo data groups without losing a rupee", () => {
+    const w = wealthView(db);
+    expect(groupHoldings(w.items).reduce((n, g) => n + g.totalPaise, 0)).toBe(w.items.reduce((n, i) => n + i.valuePaise, 0));
   });
 });
