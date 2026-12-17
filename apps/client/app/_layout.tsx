@@ -8,6 +8,7 @@ import FragmentMono_400Regular from "@expo-google-fonts/fragment-mono/400Regular
 import { useFonts } from "expo-font";
 import { Slot, useRootNavigationState, useRouter, useSegments } from "expo-router";
 import { useEffect } from "react";
+import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ThemeProvider } from "../design/theme";
 import { AuthProvider, useAuth } from "../lib/auth-context";
@@ -21,7 +22,11 @@ const GALLERY = process.env["EXPO_PUBLIC_GALLERY"] === "1"; // demo components, 
 function placeFor(status: string, mustChange: boolean, first: string | undefined, second: string | undefined): string | null {
   const inAuth = first === "(auth)";
   if (GALLERY && first === "gallery") return null;
-  if (status === "signed-out") return inAuth && second !== "unlock" ? null : "/sign-in";
+  if (status === "signed-out") {
+    if (inAuth && second !== "unlock") return null;
+    // The web address itself opens the public front page; every other screen asks for sign in.
+    return Platform.OS === "web" && first === "(tabs)" && second === undefined ? "/welcome" : "/sign-in";
+  }
   if (status === "locked") return inAuth && (second === "unlock" || second === "reset-password") ? null : "/unlock";
   if (mustChange) return first === "change-password" ? null : "/change-password";
   return inAuth ? "/(tabs)" : null;
