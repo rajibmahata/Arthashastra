@@ -2,6 +2,7 @@ import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { correctLabel } from "@arthashastra/core/src/agents/label";
+import { unpairOwnMove } from "@arthashastra/core/src/agents/own-moves";
 import { previewRemember } from "@arthashastra/core/src/agents/rules";
 import { categoryOptions, transactionDetail } from "@arthashastra/core/src/views/index";
 import { Card, EmptyState, FormError, InfoBanner, Money, PrimaryButton, SecondaryButton, Sheet, SubScreen, Text, TextField, ToggleRow } from "../components";
@@ -70,6 +71,20 @@ export default function Transaction() {
         {t.sources.length > 0 ? <Line label="Seen in" value={t.sources.join(" and ")} /> : null}
         {t.balancePaise !== null ? <Line label="Balance after" value={formatINR(t.balancePaise)} /> : null}
       </Card>
+      {t.pairedWith ? (
+        <Card>
+          <Text variant="title-md">Moved between your own accounts</Text>
+          <Text variant="body-md" className="mt-1 text-on-surface-variant">
+            {t.direction === "debit" ? "Received in" : "Sent from"} {t.pairedWith.account ?? "another account of yours"} on {formatDay(t.pairedWith.day, true)}. This is not spending and not income.
+          </Text>
+          <View className="mt-3 self-start">
+            <SecondaryButton
+              label="Not my own account"
+              onPress={() => void run(async () => { await unpairOwnMove({ db: device.db!, engine: device.engine! }, t.id); setNote("Both sides are back as normal transactions"); device.refresh(); })}
+            />
+          </View>
+        </Card>
+      ) : null}
       <PrimaryButton label={t.categoryName ? "Change category" : "Choose a category"} onPress={() => setPick(true)} />
       <FormError message={error} />
       <Card>

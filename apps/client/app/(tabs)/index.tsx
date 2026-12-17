@@ -70,6 +70,14 @@ export default function Home() {
               </Text>
               <Money text={formatINR(Math.abs(h.leftPaise))} variant="title-lg" />
             </View>
+            {h.movedPaise > 0 ? (
+              <View className="mt-2 flex-row items-center justify-between px-1">
+                <Text variant="body-md" className="text-on-surface-variant">
+                  Moved between your accounts
+                </Text>
+                <Money text={formatINR(h.movedPaise)} variant="body-md" />
+              </View>
+            ) : null}
           </Card>
           {h.insights.length > 0 ? <AgentCard insights={h.insights} onReview={h.needsReview > 0 ? () => router.push({ pathname: "/activity", params: { filter: "review" } }) : undefined} /> : null}
           <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: "/report", params: { month: reportMonthFor(device.now()) } })} className="min-h-[44px] justify-center">

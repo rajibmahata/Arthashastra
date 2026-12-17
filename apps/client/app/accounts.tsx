@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { View } from "react-native";
-import { accountList, maskUpi } from "@arthashastra/core/src/views/index";
-import { Card, EmptyState, FilterChips, FormError, PrimaryButton, SecondaryButton, SubScreen, Text, TextField } from "../components";
+import { deleteAccount, keepAccount, updateAccount } from "@arthashastra/core/src/agents/accounts";
+import { accountList, maskUpi, type AccountItem } from "@arthashastra/core/src/views/index";
+import { Card, EmptyState, FilterChips, FormError, InfoBanner, PrimaryButton, SecondaryButton, Sheet, SubScreen, Text, TextField } from "../components";
 import { useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
 import { formatDay, maskLast4 } from "../lib/format";
@@ -42,6 +43,44 @@ function UpiAdder({ accountId }: { accountId: string }) {
   );
 }
 
+/** Change the details of an account, or delete it. Delete keeps every transaction, only the account goes. */
+function AccountEditor({ account, onClose }: { account: AccountItem; onClose: () => void }) {
+  const device = useDevice();
+  const [name, setName] = useState(account.name === account.institution ? "" : account.name);
+  const [institution, setInstitution] = useState(account.institution);
+  const [last4, setLast4] = useState(account.last4 ?? "");
+  const [kind, setKind] = useState<"bank" | "card" | "wallet">(account.kind === "card" || account.kind === "wallet" ? account.kind : "bank");
+  const [confirm, setConfirm] = useState(false);
+  const { error, run } = useAction();
+  const env = () => ({ db: device.db!, engine: device.engine! });
+  return (
+    <View className="gap-3">
+      <FilterChips options={KINDS} selected={kind} onSelect={setKind} />
+      <TextField label="Bank or wallet name" value={institution} onChangeText={setInstitution} />
+      <TextField label="Last 4 digits" value={last4} onChangeText={(v) => setLast4(v.replace(/\D/g, "").slice(0, 4))} keyboardType="number-pad" />
+      <TextField label="Nickname (optional)" value={name} onChangeText={setName} placeholder="Salary account" />
+      <FormError message={error} />
+      <PrimaryButton
+        label="Save changes"
+        onPress={() => void run(async () => { await updateAccount(env(), account.id, { institution, last4, kind, displayName: name }); device.refresh(); onClose(); })}
+      />
+      {confirm ? (
+        <Card>
+          <Text variant="body-md">
+            Delete this account? Its {account.transactions} transactions stay, without an account. If a message comes from it again it is not added back.
+          </Text>
+          <View className="mt-3 gap-3">
+            <PrimaryButton label="Yes, delete the account" onPress={() => void run(async () => { await deleteAccount(env(), account.id); device.refresh(); onClose(); })} />
+            <SecondaryButton label="Keep it" onPress={() => setConfirm(false)} />
+          </View>
+        </Card>
+      ) : (
+        <SecondaryButton label="Delete this account" onPress={() => setConfirm(true)} />
+      )}
+    </View>
+  );
+}
+
 /** S8: the accounts the app knows. Only the last 4 digits are ever typed or stored (CLAUDE.md rule 4). */
 export default function Accounts() {
   const device = useDevice();
@@ -51,7 +90,10 @@ export default function Accounts() {
   const [institution, setInstitution] = useState("");
   const [last4, setLast4] = useState("");
   const [name, setName] = useState("");
+  const [editing, setEditing] = useState<AccountItem | null>(null);
   const { error, setError, run } = useAction();
+  const found = accounts?.filter((a) => a.needsReview) ?? [];
+  const mine = accounts?.filter((a) => !a.needsReview) ?? [];
 
   const save = () =>
     run(async () => {
@@ -72,10 +114,31 @@ export default function Accounts() {
       <Text variant="body-md" className="text-on-surface-variant">
         Tell the app which accounts, cards and UPI IDs are yours, so moves between them are not counted as spending. Only the last 4 digits are kept.
       </Text>
-      {accounts && accounts.length === 0 ? (
-        <EmptyState icon="account_balance" title="No accounts yet" text="Add the accounts your bank messages and statements come from." />
+      {found.length > 0 ? (
+        <>
+          <Text variant="title-lg" accessibilityRole="header">
+            Found from your messages
+          </Text>
+          <InfoBanner tone="info" text="The app added these from your bank messages. Keep the ones that are yours. Delete or change a wrong one" />
+          {found.map((a) => (
+            <Card key={a.id}>
+              <Text variant="title-md">{a.name}</Text>
+              <Text variant="body-sm" className="text-on-surface-variant">
+                {KINDS.find((k) => k.id === a.kind)?.label ?? a.kind}
+                {a.last4 ? ` · ${maskLast4(a.last4)}` : ""} · {a.transactions} transactions
+              </Text>
+              <View className="mt-3 gap-3">
+                <PrimaryButton label="Keep" onPress={() => void run(async () => { await keepAccount({ db: device.db!, engine: device.engine! }, a.id); device.refresh(); })} />
+                <SecondaryButton label="Change or delete" onPress={() => setEditing(a)} />
+              </View>
+            </Card>
+          ))}
+        </>
+      ) : null}
+      {accounts && mine.length === 0 && found.length === 0 ? (
+        <EmptyState icon="account_balance" title="No accounts yet" text="Accounts are added when bank messages arrive, or add one yourself." />
       ) : (
-        accounts?.map((a) => (
+        mine.map((a) => (
           <Card key={a.id}>
             <Text variant="title-md">{a.name}</Text>
             <Text variant="body-sm" className="text-on-surface-variant">
@@ -88,6 +151,9 @@ export default function Accounts() {
               </Text>
             ))}
             {a.kind === "bank" ? <UpiAdder accountId={a.id} /> : null}
+            <View className="mt-2 self-start">
+              <SecondaryButton label="Change or delete" onPress={() => setEditing(a)} />
+            </View>
           </Card>
         ))
       )}
@@ -107,6 +173,9 @@ export default function Accounts() {
       ) : (
         <PrimaryButton label="Add an account" onPress={() => setAdding(true)} />
       )}
+      <Sheet visible={editing !== null} title="Change or delete account" onClose={() => setEditing(null)}>
+        {editing ? <AccountEditor key={editing.id} account={editing} onClose={() => setEditing(null)} /> : null}
+      </Sheet>
     </SubScreen>
   );
 }
