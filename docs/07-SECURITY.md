@@ -59,3 +59,9 @@ A message from a listed bank sender can still be a scam (a spoofed header, or a 
 - Layer 4, the server refuses the same messages in `/process/sms` and the Shortcut inbox, so an old or faulty app cannot get one recorded.
 - A screened message is counted (`scam`), never stored in the sms log, never sent. The owner sees only the count.
 - Limit: these are signals, not a guarantee. A scam with no link, no threat words and no request cannot be told from a plain message by its text. A transaction that does get through still passes the parser (an amount, direction and account or reference are required) and the validate agent.
+
+## Background check and the text receiver
+
+- The receiver is protected by `BROADCAST_SMS`, so only Android can start it. It reads the sender only, never the text, and stores nothing.
+- It does nothing unless the owner turned on background checks (a Keystore copy of the Data Key, this device only, available when unlocked). Turning it off removes the copy.
+- The background job uses the network only when a bank message (not a code, not a scam) was found: one parse call and one sync, with a session token asked for only then. A failed run loses nothing; everything is idempotent.

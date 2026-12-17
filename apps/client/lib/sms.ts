@@ -1,5 +1,6 @@
 import { PermissionsAndroid } from "react-native";
 import type { CaptureEnv } from "@arthashastra/core/src/agents/capture";
+import { BANK_HEADERS } from "@arthashastra/core/src/agents/sms-headers";
 import { syncInbox, type InboxReport } from "@arthashastra/core/src/agents/sms-sync";
 import ArthashastraSms from "../modules/arthashastra-sms";
 import { kv } from "./kv";
@@ -18,6 +19,24 @@ export async function requestSmsPermission(): Promise<boolean> {
     buttonNegative: "Not now",
   });
   return r === PermissionsAndroid.RESULTS.GRANTED;
+}
+
+/**
+ * Needed so Android starts the app side receiver when a text arrives. READ_SMS alone does not grant it: it is a
+ * separate permission of the same group, and an app has to ask for it. Asked only when background checks are turned on.
+ */
+export async function requestSmsReceivePermission(): Promise<boolean> {
+  if (await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECEIVE_SMS)) return true;
+  return (await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECEIVE_SMS)) === PermissionsAndroid.RESULTS.GRANTED;
+}
+
+/** Copies the bank sender list to the receiver, which wakes the app only for these senders. Cheap; safe to repeat. */
+export function publishBankHeaders(): void {
+  try {
+    ArthashastraSms.setBankHeaders([...BANK_HEADERS]);
+  } catch {
+    // An older native build without the receiver: nothing to publish to.
+  }
 }
 
 /** Reads new messages since the last pass (the first pass reads 90 days). Returns null when permission is missing. */
