@@ -13,8 +13,10 @@ const SPEND = `t.deleted = 0 AND t.status != 'excluded' AND t.direction = 'debit
 const num = (v: unknown): number => (typeof v === "number" ? v : 0);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
-interface Line {
+export interface Line {
   id: string;
+  flow: string | null;
+  counterpartyId: string | null;
   day: string;
   time: string;
   paise: number;
@@ -24,10 +26,10 @@ interface Line {
   accountLast4: string | null;
 }
 
-function lines(db: SqlDb, from: string, to: string): Line[] {
+export function lines(db: SqlDb, from: string, to: string): Line[] {
   return db
     .all<Row>(
-      `SELECT t.id, t.occurred_at, t.amount_paise, t.category_id, cat.name AS cat, c.alias AS calias, c.name AS cname, a.last4 AS last4
+      `SELECT t.id, t.flow_type, t.counterparty_id, t.occurred_at, t.amount_paise, t.category_id, cat.name AS cat, c.alias AS calias, c.name AS cname, a.last4 AS last4
          FROM transactions t
          LEFT JOIN categories cat ON cat.id = t.category_id
          LEFT JOIN counterparties c ON c.id = t.counterparty_id
@@ -40,6 +42,8 @@ function lines(db: SqlDb, from: string, to: string): Line[] {
       const at = str(r["occurred_at"]);
       return {
         id: str(r["id"]),
+        flow: typeof r["flow_type"] === "string" ? r["flow_type"] : null,
+        counterpartyId: typeof r["counterparty_id"] === "string" ? r["counterparty_id"] : null,
         day: istDay(at),
         time: new Date(Date.parse(at) + 330 * 60_000).toISOString().slice(11, 16),
         paise: num(r["amount_paise"]),

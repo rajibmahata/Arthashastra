@@ -107,3 +107,43 @@ export function CategoryBars({ items }: { items: CategorySpend[] }) {
     </View>
   );
 }
+
+export interface SplitPart {
+  label: string;
+  pct: number;
+  tone: "bg-primary" | "bg-warning" | "bg-tertiary" | "bg-success";
+}
+
+/** Needs, wants, investing and what is left, as shares of income. */
+export function NeedsWantsBar({ parts }: { parts: SplitPart[] }) {
+  const shown = parts.filter((p) => p.pct > 0);
+  return (
+    <View>
+      <View accessibilityRole="image" accessibilityLabel={parts.map((p) => `${p.label} ${p.pct} percent`).join(", ")} className="h-3 flex-row overflow-hidden rounded-full bg-surface-container-high">
+        {shown.map((p) => (
+          <View key={p.label} style={{ flex: p.pct }} className={p.tone} />
+        ))}
+      </View>
+      <View className="mt-3 flex-row flex-wrap gap-x-4 gap-y-2">
+        {parts.map((p) => (
+          <View key={p.label} className="flex-row items-center gap-2">
+            <View className={`h-2 w-2 rounded-full ${p.tone}`} />
+            <Text variant="body-sm" className="text-on-surface-variant">
+              {p.label} {p.pct}%
+            </Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** How much of the monthly limit for wants is used. Over the limit shows the warning colour and the words. */
+export function TargetBar({ usedPct }: { usedPct: number }) {
+  const over = usedPct > 100;
+  return (
+    <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.min(100, usedPct) }} accessibilityLabel={`${usedPct} percent of your limit for wants used`} className="h-2 rounded-full bg-surface-container-high">
+      <View style={{ width: `${Math.min(100, Math.max(2, usedPct))}%` }} className={`h-2 rounded-full ${over ? "bg-error" : usedPct >= 80 ? "bg-warning" : "bg-success"}`} />
+    </View>
+  );
+}
