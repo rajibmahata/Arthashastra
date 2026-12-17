@@ -1,6 +1,8 @@
 {
 	# Only 80 and 443 are public. Automatic HTTPS (Lets Encrypt) in production.
 	admin off
+	# Clients that send no server name (some scanners, plain IP access) get the site certificate instead of a TLS error.
+	default_sni {$SITE_ADDRESS:localhost}
 }
 
 {$SITE_ADDRESS:localhost} {
@@ -28,10 +30,17 @@
 		max_size 64KB
 	}
 
-	# SMS batches: at most 500 messages in 1 MB (the api checks the same limit).
-	@ingest path /api/v1/ingest/*
-	request_body @ingest {
-		max_size 1MB
+	# SMS batches: at most 500 messages of 2000 characters (the api checks the same limit), so 2 MB is plenty.
+	# Statement and CAS uploads under /process keep the 20 MB cap above.
+	@sms path /api/v1/process/sms
+	request_body @sms {
+		max_size 2MB
+	}
+
+	# API answers are never cached, and a JSON answer can never run as a page.
+	header /api/* {
+		Cache-Control "no-store"
+		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
 	}
 
 	handle /api/* {

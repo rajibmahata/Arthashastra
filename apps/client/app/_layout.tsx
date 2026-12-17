@@ -11,6 +11,7 @@ import { useEffect } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ThemeProvider } from "../design/theme";
 import { AuthProvider, useAuth } from "../lib/auth-context";
+import "../lib/background"; // registers the background task before anything renders
 import { DeviceProvider } from "../lib/device";
 import { ThemeChoiceProvider } from "../lib/theme-choice";
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { captureSms, purgeFailedSms, recordParsed, retryFailedSms, type CaptureEnv } from "../src/agents/index";
 import type { ParsedTxn, ProcessApi, SmsIn, SmsResult } from "../src/agents/process-api";
+import { syncInbox, PAGE } from "../src/agents/sms-sync";
 import { FakeServer, USER, device, newKey } from "./helpers";
 
 const START = Date.parse("2026-12-01T10:00:00+05:30");
@@ -249,5 +250,58 @@ describe("sync and privacy", () => {
     expect(other.db.all("SELECT * FROM transactions WHERE deleted = 0")).toHaveLength(1);
     expect(other.db.all("SELECT * FROM sms_log")).toHaveLength(0);
     expect(USER).toBeTruthy();
+  });
+});
+
+describe("inbox sync (AC2.1, AC2.3)", () => {
+  const raw = (n: number, body: string, sender = "VM-HDFCBK") => ({ sender, body, receivedAtMs: START + n * 1000 });
+  function reader(all: ReturnType<typeof raw>[]) {
+    const asked: number[] = [];
+    return {
+      asked,
+      async readInbox(since: number, limit: number) {
+        asked.push(since);
+        return all.filter((m) => m.receivedAtMs > since).slice(0, limit);
+      },
+    };
+  }
+  const cursor = () => {
+    let at: number | null = null;
+    return { get: async () => at, set: async (n: number) => void (at = n), value: () => at };
+  };
+
+  it("first run reads the last 90 days, then only what is newer than the cursor", async () => {
+    api.parse("a", parsed({ ref_no: "r1" }));
+    api.parse("b", parsed({ ref_no: "r2", amount_paise: 11100 }));
+    const c = cursor();
+    const inbox = [raw(1, "a"), raw(2, "an OTP is 123456 do not share", "VM-HDFCBK"), raw(3, "hello", "+919999999999")];
+    const r = reader(inbox);
+    const first = await syncInbox(env, r, c, START);
+    expect(r.asked[0]).toBe(START - 90 * 86_400_000);
+    expect(first).toMatchObject({ read: 3, created: 1, dropped: 2 });
+    expect(c.value()).toBe(START + 3000);
+    inbox.push(raw(4, "b"));
+    const second = await syncInbox(env, r, c, START + 10_000);
+    expect(r.asked[1]).toBe(START + 3000);
+    expect(second).toMatchObject({ read: 1, created: 1 });
+    expect(txns()).toHaveLength(2);
+  });
+
+  it("a lost cursor reads again but never duplicates", async () => {
+    api.parse("a", parsed({ ref_no: "r1" }));
+    const r = reader([raw(1, "a")]);
+    await syncInbox(env, r, cursor(), START);
+    const again = await syncInbox(env, r, cursor(), START);
+    expect(again).toMatchObject({ read: 1, known: 1, created: 0 });
+    expect(txns()).toHaveLength(1);
+  });
+
+  it("reads a big inbox in pages", async () => {
+    const all = Array.from({ length: PAGE + 20 }, (_, i) => raw(i + 1, `p${i}`, "+910000000000"));
+    const c = cursor();
+    const r = reader(all);
+    const out = await syncInbox(env, r, c, START);
+    expect(out.read).toBe(PAGE + 20);
+    expect(r.asked).toHaveLength(2);
   });
 });

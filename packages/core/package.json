@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@noble/hashes": "^2.5.0",
     "@scure/bip39": "^2.5.0",
     "libsodium-wrappers-sumo": "^0.8.4",
     "sql.js": "^1.17.0"

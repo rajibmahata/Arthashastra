@@ -6,6 +6,8 @@ import { Card, ErrorState, FormError, PrimaryButton, SecondaryButton, Skeleton, 
 import { describe, useAccountApi, useAction } from "../lib/account";
 import { FilterChips } from "../components";
 import { useAuth } from "../lib/auth-context";
+import { biometrics } from "../lib/biometrics";
+import { ToggleRow } from "../components";
 import { useThemeChoice } from "../lib/theme-choice";
 import { formatDay } from "../lib/format";
 
@@ -17,6 +19,13 @@ export default function Security() {
   const auth = useAuth();
   const router = useRouter();
   const theme = useThemeChoice();
+  const [bioSupported, setBioSupported] = useState(false);
+  const [bioOn, setBioOn] = useState(false);
+  const email = auth.vault?.email;
+  useEffect(() => {
+    void biometrics.supported().then(setBioSupported);
+    if (email) void biometrics.enabled(email).then(setBioOn);
+  }, [email]);
   const [me, setMe] = useState<Me | null>(null);
   const [sessions, setSessions] = useState<SessionInfo[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -88,6 +97,23 @@ export default function Security() {
         selected={theme.choice}
         onSelect={theme.setChoice}
       />
+      {bioSupported && email && auth.session ? (
+        <ToggleRow
+          icon="fingerprint"
+          title="Unlock with fingerprint"
+          sub="Opens the app without typing your password. The password still works"
+          value={bioOn}
+          onChange={(on) =>
+            void run(async () => {
+              if (on) setBioOn(await biometrics.enable(email, auth.session!.dk));
+              else {
+                await biometrics.disable(email);
+                setBioOn(false);
+              }
+            })
+          }
+        />
+      ) : null}
       <View className="gap-3">
         <SecondaryButton label="Change password" onPress={() => router.push("/change-password")} />
         <SecondaryButton label="Lock now" onPress={() => auth.lock()} />

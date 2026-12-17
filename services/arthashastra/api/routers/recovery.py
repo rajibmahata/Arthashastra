@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import base64
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
@@ -42,7 +42,7 @@ async def verify(request: Request, body: RecoveryVerifyIn, c: Context) -> Recove
         raise HTTPException(400, FAILED) from None
     await c.db.commit()
     return RecoveryVerifiedOut(
-        mode=result.mode,
+        mode=cast("Literal['admin', 'code']", result.mode),
         request_id=result.request_id,
         status_token=result.status_token,
         dk_by_code=base64.b64encode(result.dk_by_code).decode() if result.dk_by_code else None,

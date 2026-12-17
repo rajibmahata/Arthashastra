@@ -4,6 +4,7 @@ export * from "./process-api";
 export * from "./sms-filter";
 export * from "./ledger";
 export * from "./capture";
+export * from "./sms-sync";
 export * from "./statement";
 export * from "./label";
 export { SYSTEM_CATEGORIES, CATEGORIES_VERSION } from "./categories";

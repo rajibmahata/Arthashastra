@@ -3,14 +3,15 @@ import { ensureCategories, type LabelEnv } from "@arthashastra/core/src/agents/l
 import { httpProcessApi } from "@arthashastra/core/src/agents/process-api";
 import { searchHasher } from "@arthashastra/core/src/crypto/index";
 import { migrate } from "@arthashastra/core/src/db/migrate";
-import { openSqlJs } from "@arthashastra/core/src/db/sqljs";
 import type { SqlDb } from "@arthashastra/core/src/db/types";
 import { SyncEngine } from "@arthashastra/core/src/sync/engine";
 import { seedDemo } from "@arthashastra/core/src/views/demo";
 import { useAuth } from "./auth-context";
 import { API_URL, DEMO, DEMO_NOW } from "./config";
 import { connectSync, type SyncLink } from "./sync-link";
-import wasmUrl from "sql.js/dist/sql-wasm-browser.wasm";
+import { foreground } from "./background";
+import { openDeviceDb } from "./open-db";
+import { openingTick } from "./tick";
 
 type Phase = "opening" | "ready" | "error";
 
@@ -57,7 +58,7 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const db = await openSqlJs(() => wasmUrl as string);
+        const db = await openDeviceDb(session.dk, session.vault.email);
         migrate(db);
         const link = DEMO ? null : await connectSync(session.vault.email, () => token.current).catch(() => null);
         const engine = new SyncEngine({
@@ -74,8 +75,13 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
         const env: LabelEnv = { db, engine, api: httpProcessApi(fetch as never, API_URL, async () => token.current), hash: await searchHasher(session.dk), now };
         if (cancelled) return;
         parts.current = { db, engine, env, link };
+        foreground.active = true;
         setPhase("ready");
         setVersion((v) => v + 1);
+        if (!DEMO)
+          void openingTick(env, session.vault.email, now)
+            .catch(() => undefined)
+            .then(() => !cancelled && setVersion((v) => v + 1));
         if (!link) setSync(DEMO ? "local" : "offline");
         else
           engine
@@ -89,6 +95,7 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
     })();
     return () => {
       cancelled = true;
+      foreground.active = false;
       parts.current = null;
     };
   }, [session, now]);

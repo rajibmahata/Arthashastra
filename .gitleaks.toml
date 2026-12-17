@@ -1,0 +1,15 @@
+# Extends the default rules. Only the two known false positives are allowed; everything else still fails make security.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known false positives"
+paths = [
+  # Published crypto test vectors: a made-up password, fixed salt and the keys derived from them. Shared by the Python and TypeScript tests.
+  '''fixtures/crypto-vectors\.json''',
+]
+regexTarget = "line"
+regexes = [
+  # The character set the recovery tool draws temporary passwords from (not a password).
+  '''PASSWORD_ALPHABET = "[A-Za-z0-9]+"''',
+]
