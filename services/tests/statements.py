@@ -69,3 +69,21 @@ def as_pdf(rows: Sequence[Row] = ROWS, header: Row = HEADER, password: str | Non
     with pikepdf.open(io.BytesIO(out.getvalue())) as pdf:
         pdf.save(locked, encryption=pikepdf.Encryption(user=password, owner=password, R=6))
     return locked.getvalue()
+
+
+def as_merged_pdf(rows: Sequence[Row] = ROWS, header: Row = HEADER, spare_lines: int = 1) -> bytes:
+    """A statement drawn as HDFC does: ONE table row whose cells hold every transaction, one line
+    each (the narration of the second one wraps onto a second line, with blank lines beside it)."""
+    cells: list[list[str]] = [[] for _ in header]
+    for number, row in enumerate(rows):
+        for column, value in enumerate(row):
+            cells[column].append(value)
+            if number == 1:  # a wrapped narration: a blank line in every other column
+                cells[column].append("CONTINUED" if column == 1 else "")
+    for column in cells:
+        column.extend([""] * spare_lines)
+    out = io.BytesIO()
+    table = Table([list(header), ["\n".join(c) for c in cells]])
+    table.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.5, colors.black)]))
+    SimpleDocTemplate(out, pagesize=landscape(A4)).build([table])
+    return out.getvalue()

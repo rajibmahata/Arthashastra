@@ -16,6 +16,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 
 import openpyxl
 import pdfplumber
@@ -237,6 +238,61 @@ def _check_streams(data: bytes) -> None:
                     raise FileError("file-too-large")
 
 
+def _merged(cells: Sequence[object]) -> bool:
+    """Some banks (HDFC) draw a whole page of transactions as one table row, so each cell holds
+    many lines: a date column with two or more dates is such a row."""
+    return any(
+        sum(_date(part) is not None for part in str(cell or "").split("\n")) >= 2 for cell in cells
+    )
+
+
+def _split_merged(
+    boxes: Sequence[tuple[float, float, float, float] | None], words: list[dict[str, Any]]
+) -> list[list[object]]:
+    """One row per date line, from the position of the words inside the merged row. A line
+    belongs to the transaction whose date line is above it, so a wrapped narration stays whole."""
+    present = [b for b in boxes if b is not None]
+    top, bottom = min(b[1] for b in present), max(b[3] for b in present)
+    inside = [w for w in words if top - 1 <= w["top"] < bottom + 1]
+
+    def column(word: dict[str, Any]) -> int | None:
+        middle = (word["x0"] + word["x1"]) / 2
+        for index, box in enumerate(boxes):
+            if box is not None and box[0] <= middle < box[2]:
+                return index
+        return None
+
+    date_column = next(
+        (
+            i
+            for i in range(len(boxes))
+            if sum(_date(w["text"]) is not None for w in inside if column(w) == i) >= 2
+        ),
+        None,
+    )
+    if date_column is None:
+        raise StatementError("unreadable-line")
+    starts = sorted(
+        w["top"] for w in inside if column(w) == date_column and _date(w["text"]) is not None
+    )
+    bands: list[list[list[dict[str, Any]]]] = [[[] for _ in boxes] for _ in starts]
+    for word in inside:
+        index = column(word)
+        if index is None:
+            continue
+        owner = max((k for k, start in enumerate(starts) if start <= word["top"] + 2), default=0)
+        bands[owner][index].append(word)
+    out: list[list[object]] = []
+    for band in bands:
+        out.append(
+            [
+                " ".join(w["text"] for w in sorted(cell, key=lambda w: (round(w["top"]), w["x0"])))
+                for cell in band
+            ]
+        )
+    return out
+
+
 def _pages(data: bytes) -> list[list[object]]:
     rows: list[list[object]] = []
     started = time.monotonic()
@@ -246,8 +302,14 @@ def _pages(data: bytes) -> list[list[object]]:
             if len(pdf.pages) > MAX_PAGES:
                 raise StatementError("too-many-lines")
             for page in pdf.pages:
-                for table in page.extract_tables():
-                    rows.extend(list(row) for row in table)
+                words: list[dict[str, Any]] | None = None
+                for table in page.find_tables():
+                    for geometry, cells in zip(table.rows, table.extract(), strict=False):
+                        if _merged(cells):
+                            words = words if words is not None else page.extract_words()
+                            rows.extend(_split_merged(geometry.cells, words))
+                        else:
+                            rows.append(list(cells))
                 page.flush_cache()  # keeps memory flat over long statements
                 _check_size(len(rows))
                 if time.monotonic() - started > MAX_PDF_SECONDS:
