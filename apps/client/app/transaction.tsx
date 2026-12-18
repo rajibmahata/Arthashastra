@@ -5,10 +5,11 @@ import { correctLabel } from "@arthashastra/core/src/agents/label";
 import { unpairOwnMove } from "@arthashastra/core/src/agents/own-moves";
 import { previewRemember } from "@arthashastra/core/src/agents/rules";
 import { categoryOptions, transactionDetail } from "@arthashastra/core/src/views/index";
-import { Card, EmptyState, FormError, InfoBanner, Money, PrimaryButton, SecondaryButton, Sheet, SubScreen, Text, TextField, ToggleRow } from "../components";
+import { Card, EmptyState, FormError, Hero, HeroChip, IconTile, InfoBanner, PrimaryButton, SecondaryButton, SectionHeader, ShareRing, Sheet, SubScreen, Text, TextField, ToggleRow } from "../components";
 import { useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
 import { formatDay, formatINR } from "../lib/format";
+import { categoryLook } from "../lib/categoryIcon";
 import { backTarget } from "../lib/nav";
 
 const Line = ({ label, value }: { label: string; value: string }) => (
@@ -50,23 +51,35 @@ export default function Transaction() {
       device.refresh();
       setNote(remember && r.relabelled > 0 ? `Saved. ${r.relabelled} earlier payments to ${t.payee} were labelled the same way` : "Saved");
     });
+  const look = categoryLook(t.categoryName ?? "", t.direction === "credit");
   const groups = [...new Set(options?.map((o) => o.group) ?? [])];
 
   return (
     <SubScreen title={t.payee} back={back}>
-      <Card>
-        <Money text={formatINR(t.direction === "credit" ? t.amountPaise : -t.amountPaise, { signed: true })} variant="display-lg-mobile" />
-        <Text variant="body-md" className="text-on-surface-variant">
-          {formatDay(t.day, true)} at {t.time}
-        </Text>
-      </Card>
+      <Hero label={t.categoryName ?? "Not labelled yet"} value={formatINR(t.direction === "credit" ? t.amountPaise : -t.amountPaise, { signed: true })} sub={`${formatDay(t.day, true)} at ${t.time}`} side={<IconTile icon={look.icon} tone={look.tone} size={56} />}>
+        {t.account ? <HeroChip text={`${t.mode} · ${t.account}`} /> : <HeroChip text={t.mode} />}
+      </Hero>
       {t.needsReview ? <InfoBanner tone="warning" text="The app is not sure about this one. Choose a category below" /> : null}
       {note ? <InfoBanner tone="success" text={note} /> : null}
+      <SectionHeader title="How it was labelled" />
+      <Card>
+        <View className="flex-row items-center gap-4">
+          {t.confidence !== null ? <ShareRing pct={Math.round(t.confidence * 100)} tone={t.confidence >= 0.9 ? "success" : t.confidence >= 0.7 ? "primary" : "warning"} size={58} /> : <IconTile icon="help" tone="neutral" size={56} />}
+          <View className="flex-1">
+            <Text variant="label-sm" className="text-on-surface-variant">
+              Labelled by
+            </Text>
+            <Text variant="title-md">{t.labelledBy}</Text>
+            <Text variant="body-sm" className="text-on-surface-variant">
+              {t.ruleId ? `Rule ${t.ruleId}` : "No rule matched"}
+              {t.confidence !== null ? `, ${Math.round(t.confidence * 100)} percent sure` : ""}
+            </Text>
+          </View>
+        </View>
+      </Card>
+      <SectionHeader title="Details" />
       <Card>
         <Line label="Category" value={t.categoryName ?? "Not labelled yet"} />
-        <Line label="Labelled by" value={t.labelledBy} />
-        {t.confidence !== null ? <Line label="Confidence" value={`${Math.round(t.confidence * 100)} percent`} /> : null}
-        {t.ruleId ? <Line label="Rule" value={t.ruleId} /> : null}
         {t.account ? <Line label="Account" value={t.account} /> : null}
         <Line label="How it was paid" value={t.mode} />
         {t.codes.length > 0 ? <Line label="Bank codes" value={t.codes.join(", ")} /> : null}

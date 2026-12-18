@@ -14,3 +14,4 @@ export * from "./SpendCharts";
 export * from "./WealthParts";
 export * from "./KeyboardScroll";
 export * from "./HomeParts";
+export * from "./ScreenParts";

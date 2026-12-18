@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { dueWords, formatDay, formatINR, maskLast4 } from "../lib/format";
+import { categoryLook } from "../lib/categoryIcon";
 import { Icon, type IconName } from "./Icon";
+import { IconTile, StatusChip, type TileTone } from "./ScreenParts";
 import { Money, Text } from "./Text";
 import type { Tone } from "./Surfaces";
 
@@ -37,12 +39,11 @@ export function Tappable({ onPress, className, children }: { onPress: (() => voi
 export function TxnRow({ txn, onPress, quickChips, onChip }: { txn: TxnView; onPress?: () => void; quickChips?: string[]; onChip?: (chip: string) => void }) {
   const credit = txn.direction === "credit";
   const amount = formatINR(credit ? txn.amountPaise : -txn.amountPaise, { signed: true });
+  const look = categoryLook(txn.categoryLabel, credit);
   return (
     <View>
       <Tappable onPress={onPress} className="min-h-[56px] flex-row items-center gap-3 py-2">
-        <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-container-high">
-          <Icon name={txn.icon ?? "receipt_long"} size={20} />
-        </View>
+        <IconTile icon={look.icon} tone={look.tone} />
         <View className="flex-1">
           <Text variant="title-md" numberOfLines={1}>
             {txn.payee}
@@ -54,11 +55,7 @@ export function TxnRow({ txn, onPress, quickChips, onChip }: { txn: TxnView; onP
         </View>
         <View className="items-end">
           <Money text={amount} className={credit ? "text-success" : "text-on-surface"} />
-          {txn.needsReview ? (
-            <Text variant="label-sm" className="rounded-full bg-warning-container px-2 text-on-warning-container">
-              Review
-            </Text>
-          ) : null}
+          {txn.needsReview ? <StatusChip text="Review" tone="warn" /> : null}
         </View>
       </Tappable>
       {quickChips && quickChips.length > 0 ? (
@@ -80,9 +77,7 @@ export function DueRow({ name, sub, amountPaise, daysUntil, tone = "neutral", ic
   const when = whenText ?? dueWords(daysUntil);
   return (
     <View accessible accessibilityLabel={`${name}, ${formatINR(amountPaise)}, ${when}`} className="min-h-[56px] flex-row items-center gap-3 py-2">
-      <View className="h-10 w-10 items-center justify-center rounded-full bg-surface-container-high">
-        <Icon name={icon} size={20} />
-      </View>
+      <IconTile icon={icon} tone={daysUntil < 0 ? "alert" : "teal"} />
       <View className="flex-1">
         <Text variant="title-md" numberOfLines={1}>
           {name}
@@ -100,7 +95,7 @@ export function DueRow({ name, sub, amountPaise, daysUntil, tone = "neutral", ic
 export function CommitmentRow({ group, count, amountPaise, icon }: { group: string; count: number; amountPaise: number; icon: IconName }) {
   return (
     <View accessible accessibilityLabel={`${group}, ${count} items, ${formatINR(amountPaise)} a month`} className="min-h-[56px] flex-row items-center gap-3 py-2">
-      <Icon name={icon} />
+      <IconTile icon={icon} tone="teal" />
       <View className="flex-1">
         <Text variant="title-md">{group}</Text>
         <Text variant="body-sm" className="text-on-surface-variant">
@@ -112,9 +107,10 @@ export function CommitmentRow({ group, count, amountPaise, icon }: { group: stri
   );
 }
 
-export function HoldingRow({ name, source, asOf, valuePaise, onPress }: { name: string; source: string; asOf: string; valuePaise: number; onPress?: () => void }) {
+export function HoldingRow({ name, source, asOf, valuePaise, onPress, icon = "savings", tone = "success" }: { name: string; source: string; asOf: string; valuePaise: number; onPress?: () => void; icon?: IconName; tone?: TileTone }) {
   return (
     <Tappable onPress={onPress} className="min-h-[56px] flex-row items-center gap-3 py-2">
+      <IconTile icon={icon} tone={tone} />
       <View className="flex-1">
         <Text variant="title-md" numberOfLines={1}>
           {name}
@@ -128,10 +124,11 @@ export function HoldingRow({ name, source, asOf, valuePaise, onPress }: { name: 
   );
 }
 
-export function SourceRow({ title, sub, badge, badgeTone = "info", actionLabel, onAction }: { title: string; sub?: string; badge?: string; badgeTone?: Tone; actionLabel?: string; onAction?: () => void }) {
+export function SourceRow({ title, sub, badge, badgeTone = "info", actionLabel, onAction, icon, tone = "teal" }: { title: string; sub?: string; badge?: string; badgeTone?: Tone; actionLabel?: string; onAction?: () => void; icon?: IconName; tone?: TileTone }) {
   const badgeBg = badgeTone === "success" ? "bg-success-container text-on-success-container" : badgeTone === "warning" ? "bg-warning-container text-on-warning-container" : badgeTone === "alert" ? "bg-secondary-container text-on-secondary-container" : "bg-surface-container-high text-on-surface-variant";
   return (
     <View className="min-h-[56px] flex-row items-center gap-3 py-2">
+      {icon ? <IconTile icon={icon} tone={tone} /> : null}
       <View className="flex-1">
         <View className="flex-row items-center gap-2">
           <Text variant="title-md">{title}</Text>
@@ -159,12 +156,14 @@ export function SourceRow({ title, sub, badge, badgeTone = "info", actionLabel, 
 }
 
 /** A row that opens another page. */
-export function NavRow({ icon, title, sub, onPress, badge }: { icon: IconName; title: string; sub?: string; onPress: () => void; badge?: string }) {
+export function NavRow({ icon, title, sub, onPress, badge, tone = "teal", danger }: { icon: IconName; title: string; sub?: string; onPress: () => void; badge?: string; tone?: TileTone; danger?: boolean }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} className="min-h-[56px] flex-row items-center gap-3 py-2">
-      <Icon name={icon} />
+      <IconTile icon={icon} tone={danger ? "alert" : tone} />
       <View className="flex-1">
-        <Text variant="title-md">{title}</Text>
+        <Text variant="title-md" className={danger ? "text-error" : undefined}>
+          {title}
+        </Text>
         {sub ? (
           <Text variant="body-sm" className="text-on-surface-variant">
             {sub}

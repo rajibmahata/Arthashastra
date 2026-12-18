@@ -1,7 +1,8 @@
 import { SHORTCUT_ENABLED } from "../lib/config";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Card, NavRow, SourceRow, SubScreen, Text } from "../components";
+import { View } from "react-native";
+import { Card, GroupLabel, Hero, HeroChip, NavRow, SourceRow, SubScreen, Text } from "../components";
 import { useAuth } from "../lib/auth-context";
 import { useDevice } from "../lib/device";
 import { hasSmsPermission, importSms, requestSmsPermission, smsSupported } from "../lib/sms";
@@ -44,43 +45,43 @@ export default function Sources() {
   const go = (path: string) => () => router.push(path as never);
   return (
     <SubScreen title="Sources and security" back="/">
-      <Card>
-        <NavRow icon="help" title="How this app works" sub="Step by step, in plain words" onPress={go("/how-it-works")} />
-      </Card>
-      <Text variant="title-lg" accessibilityRole="header">
-        Data sources
-      </Text>
+      <Hero label="Your data" value={SYNC[device.sync]} sub={auth.vault?.email}>
+        <View className="flex-row flex-wrap gap-2">
+          <HeroChip text="Encrypted on this device" />
+          {auth.session?.role === "admin" ? <HeroChip text="Owner and admin" /> : null}
+        </View>
+      </Hero>
+      <GroupLabel text="Data sources" />
       <Card>
         {smsSupported ? (
           <SourceRow
-            title="Bank messages on this phone"
+            title="Bank messages on this phone" icon="sms"
             sub={sms.perm ? "Reading new bank messages. One time codes and personal messages are ignored" : "Reads messages from bank senders only. One time codes and personal messages are ignored and never stored"}
             {...(sms.perm ? { badge: "On", badgeTone: "success" as const, actionLabel: "Read now", onAction: () => void sms.read() } : { actionLabel: "Allow", onAction: () => void sms.allow() })}
           />
         ) : (
-          <SourceRow title="Android app" sub="Reads bank messages on your phone. Only bank senders are read" actionLabel="Install" onAction={go("/android-install")} />
+          <SourceRow title="Android app" icon="smartphone" sub="Reads bank messages on your phone. Only bank senders are read" actionLabel="Install" onAction={go("/android-install")} />
         )}
         {sms.note ? <Text variant="body-sm" className="px-1 pb-2 text-on-surface-variant">{sms.note}</Text> : null}
         {SHORTCUT_ENABLED ? (
-          <SourceRow title="iPhone Shortcut" sub="Forward bank messages from an iPhone. Kept encrypted until your devices collect them" actionLabel="Set up" onAction={go("/shortcut")} />
+          <SourceRow title="iPhone Shortcut" icon="smartphone" sub="Forward bank messages from an iPhone. Kept encrypted until your devices collect them" actionLabel="Set up" onAction={go("/shortcut")} />
         ) : null}
-        <SourceRow title="Bank statement" sub="PDF, CSV or Excel. The password is asked, never saved" actionLabel="Upload" onAction={go("/upload?kind=statement")} />
-        <SourceRow title="CAS (mutual funds and demat)" sub="Upload your consolidated statement" actionLabel="Upload" onAction={go("/upload?kind=cas")} />
-        <SourceRow title="Excel tracker" sub="FD, PPF, EPF and loan schedules" actionLabel="Import" onAction={go("/upload?kind=excel")} />
+        <SourceRow title="Bank statement" icon="account_balance" sub="PDF, CSV or Excel. The password is asked, never saved" actionLabel="Upload" onAction={go("/upload?kind=statement")} />
+        <SourceRow title="CAS (mutual funds and demat)" icon="donut_large" tone="success" sub="Upload your consolidated statement" actionLabel="Upload" onAction={go("/upload?kind=cas")} />
+        <SourceRow title="Excel tracker" icon="table_view" tone="brown" sub="FD, PPF, EPF and loan schedules" actionLabel="Import" onAction={go("/upload?kind=excel")} />
       </Card>
-      <Text variant="title-lg" accessibilityRole="header">
-        Account and security
-      </Text>
+      <GroupLabel text="Account and security" />
       <Card>
+        <NavRow icon="help" tone="neutral" title="How this app works" sub="Step by step, in plain words" onPress={go("/how-it-works")} />
         <NavRow icon="account_balance" title="Accounts and UPI IDs" sub="Which accounts are yours" onPress={go("/accounts")} />
-        <NavRow icon="subscriptions" title="Categories and rules" sub="Rules you made, and the categories" onPress={go("/rules")} />
-        <NavRow icon="notifications" title="Notifications" sub="Which alerts to be told about" onPress={go("/notifications")} />
-        <NavRow icon="verified_user" title="Validation status" sub="What did not match the bank" onPress={go("/validation")} />
+        <NavRow icon="sell" tone="warning" title="Categories and rules" sub="Rules you made, and the categories" onPress={go("/rules")} />
+        <NavRow icon="notifications" tone="alert" title="Notifications" sub="Which alerts to be told about" onPress={go("/notifications")} />
+        <NavRow icon="fact_check" tone="success" title="Validation status" sub="What did not match the bank" onPress={go("/validation")} />
         <NavRow icon="devices" title="Devices and sync" sub={SYNC[device.sync]} onPress={go("/devices")} />
         <NavRow icon="shield_lock" title="Security" sub="Sessions, password, lock" onPress={go("/security")} />
-        <NavRow icon="backup" title="Export and backup" sub="CSV of your transactions, encrypted backup file" onPress={go("/backup")} />
-        {auth.session?.role === "admin" ? <NavRow icon="verified_user" title="Admin panel" sub="Recovery requests and users" onPress={go("/admin")} /> : null}
-        <NavRow icon="delete" title="Delete account" sub="Removes your account and wipes this device" onPress={go("/delete-account")} />
+        <NavRow icon="backup" tone="brown" title="Export and backup" sub="CSV of your transactions, encrypted backup file" onPress={go("/backup")} />
+        {auth.session?.role === "admin" ? <NavRow icon="admin_panel_settings" tone="neutral" title="Admin panel" sub="Recovery requests and users" onPress={go("/admin")} /> : null}
+        <NavRow icon="delete_forever" danger title="Delete account" sub="Removes your account and wipes this device" onPress={go("/delete-account")} />
       </Card>
     </SubScreen>
   );

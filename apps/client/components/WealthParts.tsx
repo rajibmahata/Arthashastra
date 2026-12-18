@@ -1,6 +1,6 @@
 import { View } from "react-native";
 import { formatDay, formatINR, maskLast4 } from "../lib/format";
-import { Icon } from "./Icon";
+import { IconTile } from "./ScreenParts";
 import { Tappable } from "./Rows";
 import { Money, Text } from "./Text";
 
@@ -59,9 +59,7 @@ export function AccountBalanceRow({
     .join(" · ");
   return (
     <Tappable onPress={onPress} className="min-h-[60px] flex-row items-center gap-3 py-2">
-      <View className="h-10 w-10 items-center justify-center rounded-full bg-primary-container">
-        <Icon name="account_balance" size={20} />
-      </View>
+      <IconTile icon={cash ? "wallet" : "account_balance"} tone={cash ? "neutral" : "teal"} />
       <View className="flex-1">
         <Text variant="title-md" numberOfLines={1}>
           {name}
