@@ -6,6 +6,7 @@ import { homeView, monthOf, shiftMonth, type FlowGroup } from "@arthashastra/cor
 import { dismissSuggestion, needsAndWants, setWantsTarget, suggestionsFor } from "@arthashastra/core/src/agents/savings";
 import { categoryDetail, categorySpend, dailySpend, dayDetail } from "@arthashastra/core/src/views/spend";
 import { findUnusual, markFine } from "@arthashastra/core/src/agents/unusual";
+import { istDay } from "@arthashastra/core/src/agents/ledger";
 import { AgentCard, BiggestDays, CategoryBars, Card, DailyBars, DueRow, EmptyState, FormError, MoneyFlowBar, MonthSwitcher, NeedsWantsBar, PrimaryButton, SecondaryButton, Sheet, TabScreen, TargetBar, Text, TextField, Money, type Segment, type SegmentTone } from "../../components";
 import { useAction } from "../../lib/account";
 import { useDevice, useView } from "../../lib/device";
@@ -149,7 +150,7 @@ export default function Home() {
                 Daily spend
               </Text>
               <Card>
-                <DailyBars data={daily} onPick={setPickedDay} selected={pickedDay} />
+                <DailyBars data={daily} onPick={setPickedDay} selected={pickedDay} today={istDay(new Date(device.now()).toISOString())} />
                 <BiggestDays data={daily} onPick={setPickedDay} />
               </Card>
             </>
