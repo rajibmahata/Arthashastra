@@ -9,7 +9,7 @@ import { sha256Hex } from "../crypto/index";
 import type { SqlDb } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 import { markCovered, mergeStatement, recordParsed } from "./ledger";
-import type { ProcessApi, StatementLineIn, StatementRequest } from "./process-api";
+import type { ProcessApi, StatementAccountHint, StatementLineIn, StatementRequest } from "./process-api";
 
 export interface StatementEnv {
   db: SqlDb;
@@ -18,6 +18,10 @@ export interface StatementEnv {
 }
 
 export interface StatementReport {
+  /** The account the lines went to. */
+  accountId: string;
+  /** The app added this account from the statement header; the owner can keep, change or delete it. */
+  accountAdded: boolean;
   lines: number;
   /** Lines seen before (same source_hash). */
   known: number;
@@ -44,10 +48,107 @@ export async function lineHash(accountId: string, line: StatementLineIn, occurre
 const isKnown = (db: SqlDb, hash: string): boolean =>
   db.all("SELECT 1 FROM transaction_sources WHERE deleted = 0 AND source_hash = ?", [hash]).length > 0;
 
-/** Upload a statement for an account and record its lines. Safe to repeat. */
-export async function importStatement(env: StatementEnv, accountId: string, req: StatementRequest): Promise<StatementReport> {
+/** The statement header did not say which account it is for. Nothing was recorded; the owner picks one. */
+export class NeedAccount extends Error {
+  constructor(readonly hint: StatementAccountHint | null) {
+    super("need-account");
+  }
+}
+
+/** The statement header names a different account from the one chosen. Nothing was recorded. */
+export class AccountMismatch extends Error {
+  constructor(
+    readonly hint: StatementAccountHint,
+    readonly chosenLast4: string,
+  ) {
+    super("account-mismatch");
+  }
+}
+
+const words = (name: string): string =>
+  name
+    .toLowerCase()
+    .replace(/\b(bank|banking|limited|ltd|of|and|the|india|n\.?a\.?)\b/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/** "HDFC Bank" and "HDFC", "SBI Card" and "SBI Card" match; "SBI" and "SBI Card" do not. */
+export function sameBank(a: string, b: string): boolean {
+  const x = words(a);
+  const y = words(b);
+  return x.length > 0 && x === y;
+}
+
+interface Found {
+  id: string;
+  added: boolean;
+}
+
+/** The account a statement belongs to, by its header: reuse a matching account or add one for the owner to keep or
+ * delete (decision 009). Null when the header does not say, or the owner deleted that account before. */
+async function accountFromHint(env: StatementEnv, hint: StatementAccountHint | undefined): Promise<Found | null> {
+  if (!hint) return null;
+  const kinds = hint.kind === "card" ? ["card"] : ["bank", "wallet"];
+  const rows = env.db.all<{ id: string; institution: string; last4: string | null }>(
+    `SELECT id, institution, last4 FROM accounts WHERE deleted = 0 AND kind IN (${kinds.map(() => "?").join(",")})`,
+    kinds,
+  );
+  const same = (r: { institution: string; last4: string | null }): boolean =>
+    (hint.last4 === null || r.last4 === hint.last4) && (hint.bank === null || sameBank(hint.bank, r.institution));
+  if (hint.bank === null && hint.last4 === null) return null;
+  const matches = rows.filter(same);
+  if (matches.length === 1) return { id: matches[0]!.id, added: false };
+  if (matches.length > 1 || hint.bank === null || hint.last4 === null) return null;
+  const refused = env.db.all("SELECT 1 FROM ignored_accounts WHERE deleted = 0 AND institution = ? AND last4 = ? AND kind = ?", [
+    hint.bank,
+    hint.last4,
+    hint.kind,
+  ]);
+  if (refused.length > 0) return null;
+  const id = await env.engine.upsert("accounts", {
+    kind: hint.kind,
+    institution: hint.bank,
+    last4: hint.last4,
+    is_own: 1,
+    source: "statement",
+    needs_review: 1,
+  });
+  return { id, added: true };
+}
+
+export interface StatementOptions {
+  /** Import even if the statement names a different account from the chosen one. */
+  confirmMismatch?: boolean;
+}
+
+/** Upload a statement and record its lines. Pass the account, or null to read it from the statement header.
+ * Throws NeedAccount (header does not say) or AccountMismatch (header differs from the chosen account) before
+ * recording anything. Safe to repeat. */
+export async function importStatement(
+  env: StatementEnv,
+  chosenId: string | null,
+  req: StatementRequest,
+  options: StatementOptions = {},
+): Promise<StatementReport> {
   const result = await env.api.statement(req);
+  const hint = result.account_hint;
+  let accountId: string;
+  let accountAdded = false;
+  if (chosenId === null) {
+    const found = await accountFromHint(env, hint);
+    if (found === null) throw new NeedAccount(hint ?? null);
+    accountId = found.id;
+    accountAdded = found.added;
+  } else {
+    accountId = chosenId;
+    const chosenLast4 = env.engine.get("accounts", chosenId)?.["last4"];
+    if (hint?.last4 && typeof chosenLast4 === "string" && chosenLast4 !== hint.last4 && !options.confirmMismatch) {
+      throw new AccountMismatch(hint, chosenLast4);
+    }
+  }
   const report: StatementReport = {
+    accountId,
+    accountAdded,
     lines: result.lines.length,
     known: 0,
     created: 0,

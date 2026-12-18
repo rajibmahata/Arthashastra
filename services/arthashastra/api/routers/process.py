@@ -21,6 +21,7 @@ from arthashastra.api.capped import capped_route
 from arthashastra.api.deps import CurrentPrincipal, current_principal, server_keys, unauthorized
 from arthashastra.api.errors import ProblemError
 from arthashastra.api.schemas.process import (
+    AccountHintOut,
     AssetOut,
     CasCheckOut,
     CasOut,
@@ -58,6 +59,7 @@ from arthashastra.parsers.sms.codes import extract_codes, mode_for
 from arthashastra.parsers.sms.filter import bank_header, is_otp, is_scam
 from arthashastra.parsers.sms.parse import Ignored, ParsedSms, parse_sms
 from arthashastra.parsers.statements.counterparty import counterparty_of
+from arthashastra.parsers.statements.header import AccountHint, read_header
 from arthashastra.parsers.statements.parse import StatementError, StatementLine, parse_statement
 from arthashastra.security import auth_service
 from arthashastra.security.ratelimit import PROCESS_LIMIT, limiter
@@ -142,10 +144,12 @@ def _problem(code: str, reason: str | None = None) -> ProblemError:
     return ProblemError(status, f"urn:arthashastra:problem:{code}", "Upload refused", detail)
 
 
-def _read(data: bytes, protected: bool, password: str | None, card: bool) -> list[StatementLine]:
+def _read(
+    data: bytes, protected: bool, password: str | None, card: bool
+) -> tuple[list[StatementLine], AccountHint]:
     try:
         document = open_document(data, protected=protected, password=password)
-        return parse_statement(document, card=card)
+        return parse_statement(document, card=card), read_header(document)
     except FileError as exc:
         raise _problem(exc.code) from None
     except StatementError as exc:
@@ -207,10 +211,13 @@ async def process_statement(
     if password and not password_protected:
         raise HTTPException(422, "Send a password only for a password protected file")
     data = await file.read()
-    lines = await anyio.to_thread.run_sync(
+    lines, hint = await anyio.to_thread.run_sync(
         _read, data, password_protected, password, card, limiter=_PARSING
     )
     return StatementOut(
+        account_hint=AccountHintOut(
+            bank=hint.bank, last4=hint.last4, kind="card" if hint.kind == "card" else "bank"
+        ),
         lines=[_line_out(i, line) for i, line in enumerate(lines)],
         period_from=min(line.date for line in lines),
         period_to=max(line.date for line in lines),
