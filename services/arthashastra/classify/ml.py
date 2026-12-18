@@ -1,7 +1,9 @@
 """Layer 6: a model that learns from the labels the owner confirmed.
 
 TF-IDF over character 3 to 5 grams of the normalised name, the short codes, the mode and the
-size of the amount, then logistic regression. The model holds the merchants of one person, so it
+size of the amount, joined with TF-IDF over whole words and word pairs (so "KIRANA" or
+"MEDICALS" carries over to a shop never seen before), then logistic regression with balanced
+classes. The model holds the merchants of one person, so it
 is stored encrypted (plan M6 D3). Libraries load only when a model is trained or used.
 """
 
@@ -16,6 +18,8 @@ MIN_FOR_CROSS_CHECK = 50
 CROSS_FOLDS = 5
 # The weights go to the phone as JSON, so the vocabulary is capped.
 MAX_FEATURES = 8000
+# Whole words of the model text: names, and the M_, D_, A_, C_ tokens of features().
+WORD_PATTERN = r"[A-Z0-9_]+"
 
 
 @dataclass(frozen=True)
@@ -67,13 +71,18 @@ class Trained:
 def _pipeline() -> Any:
     from sklearn.feature_extraction.text import TfidfVectorizer  # type: ignore[import-untyped]
     from sklearn.linear_model import LogisticRegression  # type: ignore[import-untyped]
-    from sklearn.pipeline import make_pipeline  # type: ignore[import-untyped]
+    from sklearn.pipeline import make_pipeline, make_union  # type: ignore[import-untyped]
 
     return make_pipeline(
-        TfidfVectorizer(
-            analyzer="char_wb", ngram_range=(3, 5), lowercase=False, max_features=MAX_FEATURES
+        make_union(
+            TfidfVectorizer(
+                analyzer="char_wb", ngram_range=(3, 5), lowercase=False, max_features=MAX_FEATURES
+            ),
+            TfidfVectorizer(
+                analyzer="word", ngram_range=(1, 2), lowercase=False, token_pattern=WORD_PATTERN
+            ),
         ),
-        LogisticRegression(max_iter=1000, C=10.0),
+        LogisticRegression(max_iter=2000, C=100.0, class_weight="balanced"),
     )
 
 
@@ -105,18 +114,23 @@ def _cross_checked(texts: list[str], targets: list[str]) -> float | None:
 
 
 def export_weights(model: Trained) -> dict[str, Any]:
-    """The model as plain JSON for the device (docs/12): TF-IDF vocabulary and idf, then the
-    linear layer. The device repeats the same arithmetic (packages/core/src/ml)."""
-    vectorizer, classifier = model.pipeline.steps[0][1], model.pipeline.steps[-1][1]
-    classes = [str(c) for c in classifier.classes_]
+    """The model as plain JSON for the device (docs/12): the TF-IDF vocabularies and idf values
+    (characters, then words), then the linear layer over both. The device repeats the same
+    arithmetic (packages/core/src/ml). Version 2; a version 1 file has no word part."""
+    union, classifier = model.pipeline.steps[0][1], model.pipeline.steps[-1][1]
+    chars, words = (t for _, t in union.transformer_list)
     return {
-        "version": 1,
+        "version": 2,
         "analyzer": "char_wb",
         "ngram_range": [3, 5],
-        "vocab": {term: int(i) for term, i in vectorizer.vocabulary_.items()},
-        "idf": [float(x) for x in vectorizer.idf_],
-        "classes": classes,
-        # two classes: one row, a sigmoid; more: one row each, a softmax
+        "vocab": {term: int(i) for term, i in chars.vocabulary_.items()},
+        "idf": [float(x) for x in chars.idf_],
+        "word_ngram_range": [1, 2],
+        "word_vocab": {term: int(i) for term, i in words.vocabulary_.items()},
+        "word_idf": [float(x) for x in words.idf_],
+        "classes": [str(c) for c in classifier.classes_],
+        # two classes: one row, a sigmoid; more: one row each, a softmax.
+        # Each row: the character columns first, then the word columns.
         "coef": [[float(x) for x in row] for row in classifier.coef_],
         "intercept": [float(x) for x in classifier.intercept_],
         "eval_accuracy": model.accuracy,

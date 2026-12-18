@@ -3,7 +3,7 @@
 import type { Row, SqlDb, SqlValue } from "../db/types";
 import { addDays, addMonths, dayDiff } from "../agents/days";
 import { istDay } from "../agents/ledger";
-import { lastBalance, openAlerts, textFor } from "../agents/alerts";
+import { openAlerts, textFor } from "../agents/alerts";
 import { netWorth, type NetWorth } from "../agents/portfolio";
 
 export const MODULE = "views" as const;
