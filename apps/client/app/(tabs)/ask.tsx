@@ -97,7 +97,7 @@ export default function Ask() {
                         onPress={() =>
                           router.push({
                             pathname: "/transaction",
-                            params: { id: x.id },
+                            params: { id: x.id, from: "/ask" },
                           })
                         }
                         className="min-h-[44px] flex-row items-center justify-between py-2"

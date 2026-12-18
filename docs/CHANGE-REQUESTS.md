@@ -41,6 +41,7 @@ https://github.com/rajibmahata/Arthashastra/pull/N. Secrets and personal data ne
 | CR-036 | 2026-12-18 | Home graphs do not look good; all expenses linked with details | Built, awaiting phone check | #43 | Redesign of daily and category charts, tap through to payments |
 | CR-037 | 2026-12-18 | UI and UX review for personal finance, more effective and easy to understand | Built, awaiting phone check | #43 | Concrete fixes listed in the pull request |
 | CR-038 | 2026-12-18 | Better analytics from small data; nothing missed (small amounts, charges, fees) | Built, awaiting phone check | #43 | Audit of rounding and hidden rows |
+| CR-039 | 2026-12-18 | Phone back button on a transaction opened from Activity goes to Home; it should go back to Activity | In review | branch `claude/project-thread-eadfan` | The phone back button now does what the back arrow does on every sub page, and a transaction returns to the screen that opened it (Activity keeps its filter, Home, Ask) |
 
 ## Standing items the owner has to do
 
