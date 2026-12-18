@@ -225,7 +225,7 @@ async function reapplyRule(env: LabelEnv, ruleId: string, hash: string, category
 /** Money spent, never counting moves between your own accounts, card bills or refunds. */
 export function spendingTotal(db: SqlDb, fromIso: string, toIso: string): number {
   const row = db.all<{ n: number | null }>(
-    "SELECT sum(amount_paise) AS n FROM transactions WHERE deleted = 0 AND direction = 'debit' AND flow_type = 'spending' AND status != 'excluded' AND occurred_at >= ? AND occurred_at < ?",
+    "SELECT sum(amount_paise) AS n FROM transactions WHERE deleted = 0 AND direction = 'debit' AND flow_type = 'spending' AND status != 'excluded' AND datetime(occurred_at) >= datetime(?) AND datetime(occurred_at) < datetime(?)",
     [fromIso, toIso],
   )[0];
   return row?.n ?? 0;

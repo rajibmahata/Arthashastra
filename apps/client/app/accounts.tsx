@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { deleteAccount, keepAccount, updateAccount } from "@arthashastra/core/src/agents/accounts";
-import { accountList, maskUpi, type AccountItem } from "@arthashastra/core/src/views/index";
+import { accountList, maskUpi, monthOf, type AccountItem } from "@arthashastra/core/src/views/index";
 import { Card, EmptyState, FilterChips, FormError, InfoBanner, PrimaryButton, SecondaryButton, Sheet, SubScreen, Text, TextField } from "../components";
 import { useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
-import { formatDay, maskLast4 } from "../lib/format";
+import { formatDay, formatINR, maskLast4 } from "../lib/format";
 
 const KINDS = [
   { id: "bank", label: "Bank account" },
@@ -13,6 +13,9 @@ const KINDS = [
   { id: "wallet", label: "Wallet" },
 ] as const;
 const UPI = /^[a-z0-9._-]{2,}@[a-z0-9]{2,}$/i;
+/** A run of 6 or more digits in a name looks like a full account number, which must never be kept (CLAUDE.md rule 4). */
+const LONG_NUMBER = /\d[\s-]?\d[\s-]?\d[\s-]?\d[\s-]?\d[\s-]?\d/;
+const NUMBER_WARNING = "Do not type an account number here. Use a name and the last 4 digits only";
 
 function UpiAdder({ accountId }: { accountId: string }) {
   const device = useDevice();
@@ -43,6 +46,26 @@ function UpiAdder({ accountId }: { accountId: string }) {
   );
 }
 
+/** The last balance a message gave, and money moved to or from your other accounts this month. */
+function Balances({ a }: { a: AccountItem }) {
+  return (
+    <>
+      {a.balancePaise !== null && a.balanceDay ? (
+        <Text variant="body-sm" className="mt-1 text-on-surface-variant">
+          Balance {formatINR(a.balancePaise)} as of {formatDay(a.balanceDay)}, the last one in your messages or statements
+        </Text>
+      ) : null}
+      {a.movedOutPaise > 0 || a.movedInPaise > 0 ? (
+        <Text variant="body-sm" className="text-on-surface-variant">
+          This month, between your accounts:{a.movedOutPaise > 0 ? ` ${formatINR(a.movedOutPaise)} sent` : ""}
+          {a.movedOutPaise > 0 && a.movedInPaise > 0 ? " and" : ""}
+          {a.movedInPaise > 0 ? ` ${formatINR(a.movedInPaise)} received` : ""}. Not spending
+        </Text>
+      ) : null}
+    </>
+  );
+}
+
 /** Change the details of an account, or delete it. Delete keeps every transaction, only the account goes. */
 function AccountEditor({ account, onClose }: { account: AccountItem; onClose: () => void }) {
   const device = useDevice();
@@ -51,7 +74,7 @@ function AccountEditor({ account, onClose }: { account: AccountItem; onClose: ()
   const [last4, setLast4] = useState(account.last4 ?? "");
   const [kind, setKind] = useState<"bank" | "card" | "wallet">(account.kind === "card" || account.kind === "wallet" ? account.kind : "bank");
   const [confirm, setConfirm] = useState(false);
-  const { error, run } = useAction();
+  const { error, setError, run } = useAction();
   const env = () => ({ db: device.db!, engine: device.engine! });
   return (
     <View className="gap-3">
@@ -62,7 +85,12 @@ function AccountEditor({ account, onClose }: { account: AccountItem; onClose: ()
       <FormError message={error} />
       <PrimaryButton
         label="Save changes"
-        onPress={() => void run(async () => { await updateAccount(env(), account.id, { institution, last4, kind, displayName: name }); device.refresh(); onClose(); })}
+        onPress={() => void run(async () => {
+          if (LONG_NUMBER.test(institution) || LONG_NUMBER.test(name)) return void setError(NUMBER_WARNING);
+          await updateAccount(env(), account.id, { institution, last4, kind, displayName: name });
+          device.refresh();
+          onClose();
+        })}
       />
       {confirm ? (
         <Card>
@@ -84,7 +112,7 @@ function AccountEditor({ account, onClose }: { account: AccountItem; onClose: ()
 /** S8: the accounts the app knows. Only the last 4 digits are ever typed or stored (CLAUDE.md rule 4). */
 export default function Accounts() {
   const device = useDevice();
-  const { data: accounts } = useView((db) => accountList(db));
+  const { data: accounts } = useView((db, now) => accountList(db, monthOf(new Date(now).toISOString())));
   const [adding, setAdding] = useState(false);
   const [kind, setKind] = useState<"bank" | "card" | "wallet">("bank");
   const [institution, setInstitution] = useState("");
@@ -98,6 +126,7 @@ export default function Accounts() {
   const save = () =>
     run(async () => {
       if (institution.trim().length < 2) return void setError("Enter the bank or wallet name");
+      if (LONG_NUMBER.test(institution) || LONG_NUMBER.test(name)) return void setError(NUMBER_WARNING);
       if (!/^\d{4}$/.test(last4)) return void setError("Enter only the last 4 digits");
       const same = accounts?.some((a) => a.kind === kind && a.last4 === last4 && a.institution.toLowerCase() === institution.trim().toLowerCase());
       if (same) return void setError("This account is already added");
@@ -127,6 +156,7 @@ export default function Accounts() {
                 {KINDS.find((k) => k.id === a.kind)?.label ?? a.kind}
                 {a.last4 ? ` · ${maskLast4(a.last4)}` : ""} · {a.transactions} transactions
               </Text>
+              <Balances a={a} />
               <View className="mt-3 gap-3">
                 <PrimaryButton label="Keep" onPress={() => void run(async () => { await keepAccount({ db: device.db!, engine: device.engine! }, a.id); device.refresh(); })} />
                 <SecondaryButton label="Change or delete" onPress={() => setEditing(a)} />
@@ -145,6 +175,7 @@ export default function Accounts() {
               {KINDS.find((k) => k.id === a.kind)?.label ?? a.kind}
               {a.last4 ? ` · ${maskLast4(a.last4)}` : ""} · {a.transactions} transactions{a.lastDay ? ` · latest ${formatDay(a.lastDay, true)}` : ""}
             </Text>
+            <Balances a={a} />
             {a.upiIds.map((u) => (
               <Text key={u.id} variant="body-sm" className="text-on-surface-variant">
                 UPI ID {maskUpi(u.value)}

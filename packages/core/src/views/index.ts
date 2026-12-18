@@ -9,6 +9,7 @@ import { netWorth, type NetWorth } from "../agents/portfolio";
 export const MODULE = "views" as const;
 
 /** First instant of an IST month and of the next one, as ISO strings that compare as text. */
+// Compare times in SQL with datetime(): a time stored with +05:30 and one stored as UTC (Z) do not sort as plain text.
 export function monthRange(ym: string): { from: string; to: string } {
   const [y, m] = ym.split("-").map(Number) as [number, number];
   const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
@@ -111,7 +112,7 @@ export function homeView(db: SqlDb, month: string, now: number): HomeView {
   const { from, to } = monthRange(month);
   const rows = db.all<Row>(
     `SELECT direction, flow_type, category_id, sum(amount_paise) AS n FROM transactions
-      WHERE deleted = 0 AND status != 'excluded' AND occurred_at >= ? AND occurred_at < ?
+      WHERE deleted = 0 AND status != 'excluded' AND datetime(occurred_at) >= datetime(?) AND datetime(occurred_at) < datetime(?)
       GROUP BY direction, flow_type, category_id`,
     [from, to],
   );
@@ -179,7 +180,7 @@ export function activityList(db: SqlDb, opts: { filter?: ActivityFilter; query?:
   const params: (string | number)[] = [];
   if (opts.month) {
     const { from, to } = monthRange(opts.month);
-    where.push("t.occurred_at >= ? AND t.occurred_at < ?");
+    where.push("datetime(t.occurred_at) >= datetime(?) AND datetime(t.occurred_at) < datetime(?)");
     params.push(from, to);
   }
   const q = (opts.query ?? "").trim();
@@ -382,13 +383,20 @@ export interface AccountItem {
   last4: string | null;
   /** Found from a message and not yet kept by the owner. */
   needsReview: boolean;
+  /** The balance the latest message or statement line gave for this account, and the day it was given. */
+  balancePaise: number | null;
+  balanceDay: string | null;
+  /** Money that left to, and arrived from, your other accounts in the month. Not spending, not income. */
+  movedOutPaise: number;
+  movedInPaise: number;
   name: string;
   transactions: number;
   lastDay: string | null;
   upiIds: { id: string; value: string }[];
 }
 
-export function accountList(db: SqlDb): AccountItem[] {
+export function accountList(db: SqlDb, month?: string): AccountItem[] {
+  const { from, to } = monthRange(month ?? monthOf(new Date().toISOString()));
   const rows = db.all<Row>(
     `SELECT a.id, a.kind, a.institution, a.last4, a.display_name, a.needs_review,
             (SELECT count(*) FROM transactions t WHERE t.account_id = a.id AND t.deleted = 0) AS n,
@@ -402,12 +410,32 @@ export function accountList(db: SqlDb): AccountItem[] {
     last4: typeof a["last4"] === "string" ? a["last4"] : null,
     name: str(a["display_name"]) || str(a["institution"]),
     needsReview: num(a["needs_review"]) === 1,
+    ...balanceOf(db, str(a["id"])),
+    ...movedOf(db, str(a["id"]), from, to),
     transactions: num(a["n"]),
     lastDay: typeof a["last"] === "string" ? istDay(a["last"]) : null,
     upiIds: db
       .all<Row>("SELECT id, value FROM payment_ids WHERE deleted = 0 AND kind = 'upi' AND account_id = ? ORDER BY value", [str(a["id"])])
       .map((p) => ({ id: str(p["id"]), value: str(p["value"]) })),
   }));
+}
+
+function balanceOf(db: SqlDb, id: string): { balancePaise: number | null; balanceDay: string | null } {
+  const r = db.all<Row>(
+    "SELECT balance_after_paise AS b, occurred_at AS at FROM transactions WHERE deleted = 0 AND account_id = ? AND balance_after_paise IS NOT NULL ORDER BY datetime(occurred_at) DESC, id DESC LIMIT 1",
+    [id],
+  )[0];
+  return r ? { balancePaise: num(r["b"]), balanceDay: istDay(str(r["at"])) } : { balancePaise: null, balanceDay: null };
+}
+
+function movedOf(db: SqlDb, id: string, from: string, to: string): { movedOutPaise: number; movedInPaise: number } {
+  const rows = db.all<Row>(
+    `SELECT direction, sum(amount_paise) AS n FROM transactions WHERE deleted = 0 AND status != 'excluded' AND account_id = ? AND flow_type = 'own_move'
+        AND datetime(occurred_at) >= datetime(?) AND datetime(occurred_at) < datetime(?) GROUP BY direction`,
+    [id, from, to],
+  );
+  const n = (d: string): number => num(rows.find((r) => r["direction"] === d)?.["n"]);
+  return { movedOutPaise: n("debit"), movedInPaise: n("credit") };
 }
 
 /** ab***@bank for display: the middle of a UPI ID is not needed on screen. */

@@ -3,9 +3,12 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { reportMonthFor } from "@arthashastra/core/src/insights/index";
 import { homeView, monthOf, shiftMonth, type FlowGroup } from "@arthashastra/core/src/views/index";
-import { AgentCard, Card, DueRow, EmptyState, MoneyFlowBar, MonthSwitcher, PrimaryButton, TabScreen, Text, Money, type Segment, type SegmentTone } from "../../components";
+import { dismissSuggestion, needsAndWants, setWantsTarget, suggestionsFor } from "@arthashastra/core/src/agents/savings";
+import { categorySpend, dailySpend, dayDetail } from "@arthashastra/core/src/views/spend";
+import { AgentCard, BiggestDays, CategoryBars, Card, DailyBars, DueRow, EmptyState, FormError, MoneyFlowBar, MonthSwitcher, NeedsWantsBar, PrimaryButton, SecondaryButton, Sheet, TabScreen, TargetBar, Text, TextField, Money, type Segment, type SegmentTone } from "../../components";
+import { useAction } from "../../lib/account";
 import { useDevice, useView } from "../../lib/device";
-import { formatINR, percent } from "../../lib/format";
+import { formatDay, formatINR, percent } from "../../lib/format";
 import { splitPercent } from "../../lib/split";
 
 const LABEL: Record<FlowGroup, { flow: string; tone: SegmentTone }> = {
@@ -26,6 +29,15 @@ export default function Home() {
   const current = monthOf(new Date(device.now()).toISOString());
   const [month, setMonth] = useState(current);
   const { data: h } = useView((db, now) => homeView(db, month, now), [month]);
+  const { data: daily } = useView((db, now) => dailySpend(db, month, now), [month]);
+  const { data: cats } = useView((db) => categorySpend(db, month), [month]);
+  const { data: nw } = useView((db) => needsAndWants(db, month), [month]);
+  const { data: tips } = useView((db, now) => suggestionsFor(db, month, now), [month]);
+  const [settingTarget, setSettingTarget] = useState(false);
+  const [targetText, setTargetText] = useState("");
+  const { error: targetError, setError: setTargetError, run } = useAction();
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
+  const { data: detail } = useView((db) => (pickedDay ? dayDetail(db, pickedDay) : null), [pickedDay]);
 
   const segments: Segment[] = [];
   if (h) {
@@ -79,6 +91,106 @@ export default function Home() {
               </View>
             ) : null}
           </Card>
+          {daily && daily.totalPaise > 0 ? (
+            <>
+              <Text variant="title-lg" accessibilityRole="header">
+                Daily spend
+              </Text>
+              <Card>
+                <DailyBars data={daily} onPick={setPickedDay} selected={pickedDay} />
+                <BiggestDays data={daily} onPick={setPickedDay} />
+              </Card>
+            </>
+          ) : null}
+          {cats && cats.length > 0 ? (
+            <>
+              <Text variant="title-lg" accessibilityRole="header">
+                Where it went
+              </Text>
+              <Card>
+                <CategoryBars items={cats} />
+              </Card>
+            </>
+          ) : null}
+          {nw ? (
+            <>
+              <Text variant="title-lg" accessibilityRole="header">
+                Needs and wants
+              </Text>
+              <Card>
+                {nw.incomePaise > 0 ? (
+                <NeedsWantsBar
+                  parts={[
+                    { label: "Needs", pct: nw.needsPct, tone: "bg-primary" },
+                    { label: "Wants", pct: nw.wantsPct, tone: "bg-warning" },
+                    { label: "Sent to people", pct: nw.peoplePct, tone: "bg-secondary" },
+                    { label: "Other", pct: nw.otherPct, tone: "bg-outline" },
+                    { label: "Investing", pct: nw.investingPct, tone: "bg-tertiary" },
+                    { label: "Left", pct: nw.leftPct, tone: "bg-success" },
+                  ]}
+                />
+                ) : null}
+                {nw.incomePaise === 0 ? (
+                  <Text variant="body-sm" className="mt-2 text-on-surface-variant">
+                    No income is recorded this month yet, so shares are not shown. Amounts: wants {formatINR(nw.wantsPaise)}, needs {formatINR(nw.needsPaise)}.
+                  </Text>
+                ) : nw.overspent ? (
+                  <Text variant="body-sm" className="mt-2 text-error">
+                    You spent {formatINR(Math.abs(nw.leftPaise))} more than you earned this month.
+                  </Text>
+                ) : null}
+                <View className="mt-4 gap-2">
+                  {nw.targetPaise !== null && nw.targetUsedPct !== null ? (
+                    <>
+                      <View className="flex-row items-center justify-between">
+                        <Text variant="body-md">Limit for wants</Text>
+                        <Money text={`${formatINR(nw.wantsPaise)} of ${formatINR(nw.targetPaise)}`} variant="label-lg" />
+                      </View>
+                      <TargetBar usedPct={nw.targetUsedPct} />
+                      <Text variant="body-sm" className="text-on-surface-variant">
+                        {nw.overTargetPaise > 0 ? `${formatINR(nw.overTargetPaise)} over your limit` : `${formatINR(nw.targetPaise - nw.wantsPaise)} still free this month`}
+                      </Text>
+                    </>
+                  ) : (
+                    <Text variant="body-sm" className="text-on-surface-variant">
+                      Set a monthly limit for wants (eating out, shopping, travel, fun and subscriptions) and watch it here.
+                    </Text>
+                  )}
+                  <View className="self-start">
+                    <SecondaryButton
+                      label={nw.targetPaise !== null ? "Change limit" : "Set a limit"}
+                      onPress={() => {
+                        setTargetText(nw.targetPaise !== null ? String(Math.round(nw.targetPaise / 100)) : "");
+                        setTargetError(null);
+                        setSettingTarget(true);
+                      }}
+                    />
+                  </View>
+                </View>
+              </Card>
+            </>
+          ) : null}
+          {tips && tips.length > 0 ? (
+            <>
+              <Text variant="title-lg" accessibilityRole="header">
+                Could you cut this?
+              </Text>
+              {tips.map((t) => (
+                <Card key={t.id}>
+                  <Text variant="title-md">{t.title}</Text>
+                  <Text variant="body-md" className="mt-1 text-on-surface-variant">
+                    {t.detail}
+                  </Text>
+                  <Text variant="body-sm" className="mt-1 text-on-surface-variant">
+                    Worked out from {t.basedOn} {t.basedOn === 1 ? "payment" : "payments"} this month
+                  </Text>
+                  <View className="mt-2 self-start">
+                    <SecondaryButton label="I need this, hide it" onPress={() => void run(async () => { await dismissSuggestion({ db: device.db!, engine: device.engine! }, t.id); device.refresh(); })} />
+                  </View>
+                </Card>
+              ))}
+            </>
+          ) : null}
           {h.insights.length > 0 ? <AgentCard insights={h.insights} onReview={h.needsReview > 0 ? () => router.push({ pathname: "/activity", params: { filter: "review" } }) : undefined} /> : null}
           <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: "/report", params: { month: reportMonthFor(device.now()) } })} className="min-h-[44px] justify-center">
             <Text variant="label-lg" className="text-primary">
@@ -106,6 +218,79 @@ export default function Home() {
           </Card>
         </>
       ) : null}
+      <Sheet visible={settingTarget} title="Monthly limit for wants" onClose={() => setSettingTarget(false)}>
+        <View className="gap-3">
+          <Text variant="body-md" className="text-on-surface-variant">
+            Wants are eating out, shopping, travel, fun and subscriptions. Needs such as rent, bills, EMIs and groceries do not count against it, and neither does money sent to people.
+          </Text>
+          <TextField label="Amount in rupees" value={targetText} onChangeText={(v) => setTargetText(v.replace(/\D/g, "").slice(0, 9))} keyboardType="number-pad" placeholder="15000" />
+          <FormError message={targetError} />
+          <PrimaryButton
+            label="Save limit"
+            onPress={() =>
+              void run(async () => {
+                const rupees = Number(targetText);
+                if (!Number.isInteger(rupees) || rupees <= 0) return void setTargetError("Enter an amount in whole rupees above zero");
+                await setWantsTarget({ db: device.db!, engine: device.engine! }, rupees * 100);
+                setSettingTarget(false);
+                device.refresh();
+              })
+            }
+          />
+          {nw?.targetPaise !== null ? (
+            <SecondaryButton label="Remove the limit" onPress={() => void run(async () => { await setWantsTarget({ db: device.db!, engine: device.engine! }, null); setSettingTarget(false); device.refresh(); })} />
+          ) : null}
+        </View>
+      </Sheet>
+      <Sheet visible={pickedDay !== null} title={pickedDay ? formatDay(pickedDay, true) : ""} onClose={() => setPickedDay(null)}>
+        {detail ? (
+          <View className="gap-3">
+            <View className="flex-row items-center justify-between">
+              <Text variant="body-md" className="text-on-surface-variant">
+                Spent this day
+              </Text>
+              <Money text={formatINR(detail.totalPaise)} variant="title-lg" />
+            </View>
+            {detail.items.length === 0 ? (
+              <Text variant="body-md" className="text-on-surface-variant">
+                Nothing was spent on this day.
+              </Text>
+            ) : (
+              <>
+                {detail.categories.map((c) => (
+                  <View key={c.name} className="flex-row items-center justify-between">
+                    <Text variant="body-sm" className="text-on-surface-variant">
+                      {c.name}
+                    </Text>
+                    <Money text={formatINR(c.paise)} variant="body-md" />
+                  </View>
+                ))}
+                {detail.items.map((i) => (
+                  <Pressable
+                    key={i.id}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setPickedDay(null);
+                      router.push({ pathname: "/transaction", params: { id: i.id } });
+                    }}
+                    className="min-h-[44px] flex-row items-center justify-between border-t border-outline-variant pt-2"
+                  >
+                    <View className="flex-1 pr-2">
+                      <Text variant="body-md">{i.payee}</Text>
+                      <Text variant="body-sm" className="text-on-surface-variant">
+                        {i.time} · {i.categoryLabel}
+                        {i.accountLast4 ? ` · xx${i.accountLast4}` : ""}
+                      </Text>
+                    </View>
+                    <Money text={formatINR(i.amountPaise)} variant="title-md" />
+                  </Pressable>
+                ))}
+              </>
+            )}
+            <SecondaryButton label="Close" onPress={() => setPickedDay(null)} />
+          </View>
+        ) : null}
+      </Sheet>
     </TabScreen>
   );
 }

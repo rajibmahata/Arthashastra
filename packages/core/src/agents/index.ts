@@ -14,6 +14,7 @@ export * from "./recurring";
 export * from "./validate";
 export * from "./accounts";
 export * from "./own-moves";
+export * from "./savings";
 export { institutionName } from "./sms-headers";
 export * from "./pipeline";
 export * from "./portfolio";

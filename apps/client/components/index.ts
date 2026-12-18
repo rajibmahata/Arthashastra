@@ -10,3 +10,4 @@ export * from "./QrCode";
 export * from "./Screen";
 export * from "./TabScreen";
 export * from "./SubScreen";
+export * from "./SpendCharts";

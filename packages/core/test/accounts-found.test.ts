@@ -116,6 +116,18 @@ describe("accounts found from messages (CR-025 step 2)", () => {
     }
   });
 
+  it("Delete keeps a label you set by hand on the other leg", async () => {
+    await engine.upsert("accounts", { id: "acc-b", kind: "bank", institution: "ICICI Bank", last4: "9999", is_own: 1 });
+    const d = await record(parsed({ amount_paise: 500000 }));
+    await engine.upsert("transactions", { id: "c1", account_id: "acc-b", occurred_at: "2026-12-01T10:05:00+05:30", amount_paise: 500000, direction: "credit", source: "sms", source_hash: "hc1", flow_type: "own_move", category_id: "cat:own_move.self_transfer", label_source: "user", rule_id: "user.manual", confidence: 1, status: "confirmed" });
+    await engine.upsert("transactions", { id: d.id, flow_type: "own_move", category_id: "cat:own_move.self_transfer", label_source: "rule", rule_id: "own_move.pair", confidence: 0.95 });
+    expect((await pairOwnMoves({ db, engine })).paired).toBe(1);
+    await deleteAccount({ db, engine }, String(accounts().find((a) => a["last4"] === "1234")!["id"]));
+    expect(engine.get("transactions", "c1")?.["paired_with"]).toBeNull();
+    expect(engine.get("transactions", "c1")?.["flow_type"]).toBe("own_move");
+    expect(engine.get("transactions", "c1")?.["label_source"]).toBe("user");
+  });
+
   it("Update changes the name, bank, kind and last 4 and checks them", async () => {
     await record(parsed());
     const id = String(accounts()[0]!["id"]);
@@ -128,5 +140,28 @@ describe("accounts found from messages (CR-025 step 2)", () => {
 
   it("every bank sender header has a bank name", () => {
     for (const h of BANK_HEADERS) expect(institutionName(h), h).toBeTruthy();
+  });
+});
+
+describe("account balances and moves (CR-025 step 3)", () => {
+  it("shows the last balance a message or statement gave, and what moved this month", async () => {
+    await engine.upsert("accounts", { id: "acc-a", kind: "bank", institution: "HDFC Bank", last4: "1111", is_own: 1 });
+    await engine.upsert("accounts", { id: "acc-b", kind: "bank", institution: "ICICI Bank", last4: "2222", is_own: 1 });
+    const put = (id: string, account: string, direction: string, paise: number, at: string, over: Record<string, string | number | null> = {}) =>
+      engine.upsert("transactions", { id, account_id: account, direction, amount_paise: paise, occurred_at: at, source: "sms", source_hash: `h-${id}`, ...over });
+    await put("a1", "acc-a", "debit", 500000, "2026-12-02T10:00:00+05:30", { balance_after_paise: 2500000 });
+    await put("a2", "acc-a", "debit", 100000, "2026-12-09T10:00:00+05:30", { balance_after_paise: 2400000 });
+    await put("b1", "acc-b", "credit", 500000, "2026-12-02T10:01:00+05:30");
+    await pairOwnMoves({ db, engine });
+    const list = accountList(db, "2026-12");
+    const a = list.find((x) => x.id === "acc-a")!;
+    const b = list.find((x) => x.id === "acc-b")!;
+    expect(a.balancePaise).toBe(2400000);
+    expect(a.balanceDay).toBe("2026-12-09");
+    expect(b.balancePaise).toBeNull();
+    expect(a.movedOutPaise).toBe(500000);
+    expect(a.movedInPaise).toBe(0);
+    expect(b.movedInPaise).toBe(500000);
+    expect(b.movedOutPaise).toBe(0);
   });
 });
