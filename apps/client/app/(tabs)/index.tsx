@@ -2,15 +2,16 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { reportMonthFor } from "@arthashastra/core/src/insights/index";
-import { homeView, monthOf, shiftMonth, type FlowGroup } from "@arthashastra/core/src/views/index";
+import { homeView, monthOf, shiftMonth, upcomingDues, type FlowGroup } from "@arthashastra/core/src/views/index";
 import { dismissSuggestion, needsAndWants, setWantsTarget, suggestionsFor } from "@arthashastra/core/src/agents/savings";
 import { categoryDetail, categorySpend, dailySpend, dayDetail } from "@arthashastra/core/src/views/spend";
 import { findUnusual, markFine } from "@arthashastra/core/src/agents/unusual";
 import { istDay } from "@arthashastra/core/src/agents/ledger";
-import { AgentCard, BiggestDays, CategoryBars, Card, DailyBars, DueRow, EmptyState, FormError, MoneyFlowBar, MonthSwitcher, NeedsWantsBar, PrimaryButton, SecondaryButton, Sheet, TabScreen, TargetBar, Text, TextField, Money, type Segment, type SegmentTone } from "../../components";
+import { BiggestDays, CategoryBars, CategoryTiles, Card, ChipButton, DailyBars, DueRow, EmptyState, FormError, HeroCard, InsightCard, InsightRow, MonthSwitcher, NeedsWantsBar, PrimaryButton, QuickActions, SavingsCard, SecondaryButton, Sheet, TabScreen, TargetBar, Text, TextField, Money, WeekStrip, type Segment, type SegmentTone } from "../../components";
 import { useAction } from "../../lib/account";
 import { useDevice, useView } from "../../lib/device";
-import { formatDay, formatINR, percent } from "../../lib/format";
+import { formatDay, formatINR, formatMonth } from "../../lib/format";
+import { monthPace, savingsChange, weekAhead } from "../../lib/home";
 import { splitPercent } from "../../lib/split";
 
 const LABEL: Record<FlowGroup, { flow: string; tone: SegmentTone }> = {
@@ -35,6 +36,12 @@ export default function Home() {
   const { data: cats } = useView((db) => categorySpend(db, month), [month]);
   const { data: nw } = useView((db) => needsAndWants(db, month), [month]);
   const { data: tips } = useView((db, now) => suggestionsFor(db, month, now), [month]);
+  const { data: before } = useView((db, now) => homeView(db, shiftMonth(month, -1), now), [month]);
+  const { data: week } = useView((db, now) => {
+    const day = istDay(new Date(now).toISOString());
+    return weekAhead(day, upcomingDues(db, day, 6).map((d) => d.dueOn));
+  });
+  const [allCats, setAllCats] = useState(false);
   const [settingTarget, setSettingTarget] = useState(false);
   const [targetText, setTargetText] = useState("");
   const { error: targetError, setError: setTargetError, run } = useAction();
@@ -53,7 +60,10 @@ export default function Home() {
     });
     if (h.leftPaise > 0) segments.push({ flow: "Left over", paise: h.leftPaise, pct: pct[ORDER.length] ?? 0, tone: "success" });
   }
-  const saved = h && h.incomePaise > 0 ? percent(Math.max(0, h.leftPaise), h.incomePaise) : null;
+  const today = istDay(new Date(device.now()).toISOString());
+  const pace = monthPace({ month, today, incomePaise: h?.incomePaise ?? 0, spentPaise: h?.spentPaise ?? 0 });
+  const saving = h ? savingsChange(h, before ?? null) : { savedPct: null, changePoints: null };
+  const spotted = (unusual?.length ?? 0) + (h?.insights.length ?? 0) + (tips?.length ?? 0);
 
   return (
     <TabScreen title="Home">
@@ -64,84 +74,78 @@ export default function Home() {
       ) : h ? (
         <>
           <MonthSwitcher month={month} onPrev={() => setMonth(shiftMonth(month, -1))} onNext={() => setMonth(shiftMonth(month, 1))} canNext={month < current} />
-          <Card>
-            <View className="flex-row items-start justify-between">
-              <View>
-                <Text variant="label-md" className="text-on-surface-variant">
-                  Spent this month
-                </Text>
-                <Money text={formatINR(h.spentPaise)} variant="display-lg-mobile" />
-              </View>
-              {saved !== null ? (
-                <Text variant="label-md" className="rounded-full bg-success-container px-3 py-1 text-on-success-container">
-                  Saved {saved}%
-                </Text>
-              ) : null}
-            </View>
-            <View className="mt-3 flex-row gap-3">
-              <View className="flex-1 rounded-md bg-surface-container-low px-3 py-2">
-                <Text variant="label-sm" className="text-on-surface-variant">
-                  Income
-                </Text>
-                <Money text={formatINR(h.incomePaise, { compact: true })} variant="title-md" />
-              </View>
-              <View className="flex-1 rounded-md bg-surface-container-low px-3 py-2">
-                <Text variant="label-sm" className="text-on-surface-variant">
-                  {h.leftPaise >= 0 ? "Left to spend" : "Over income by"}
-                </Text>
-                <Money text={formatINR(Math.abs(h.leftPaise), { compact: true })} variant="title-md" />
-              </View>
-            </View>
-            <View className="mt-4">
-              <MoneyFlowBar segments={segments} />
-            </View>
+          <HeroCard leftPaise={h.leftPaise} incomePaise={h.incomePaise} spentPaise={h.spentPaise} investedPaise={h.groups.investments} pace={pace} segments={segments}>
             {h.movedPaise > 0 ? (
-              <View className="mt-2 flex-row items-center justify-between px-1">
-                <Text variant="body-md" className="text-on-surface-variant">
+              <View className="flex-row items-center justify-between">
+                <Text variant="body-sm" className="text-on-primary-container">
                   Moved between your accounts
                 </Text>
-                <Money text={formatINR(h.movedPaise)} variant="body-md" />
+                <Money text={formatINR(h.movedPaise)} variant="body-md" className="text-on-primary-container" />
               </View>
             ) : null}
-          </Card>
-          <View className="flex-row gap-3">
-            <View className="flex-1">
-              <PrimaryButton label="Add cash spend" icon="add" onPress={() => router.push("/cash")} />
-            </View>
-            <View className="flex-1">
-              <SecondaryButton label="Upload statement" onPress={() => router.push({ pathname: "/upload", params: { kind: "statement" } })} />
-            </View>
-          </View>
-          {unusual && unusual.length > 0 ? (
+          </HeroCard>
+          <QuickActions
+            actions={[
+              { label: "Add cash", icon: "add", tone: "primary", onPress: () => router.push("/cash") },
+              { label: "Upload", icon: "upload_file", tone: "primary", onPress: () => router.push({ pathname: "/upload", params: { kind: "statement" } }) },
+              { label: "Review", icon: "check_circle", tone: "alert", badge: h.needsReview, onPress: () => router.push({ pathname: "/activity", params: { filter: "review" } }) },
+              { label: "Ask", icon: "auto_awesome", tone: "warning", onPress: () => router.navigate("/ask") },
+            ]}
+          />
+          {spotted > 0 ? (
             <>
-              <Text variant="title-lg" accessibilityRole="header">
-                Worth a look
-              </Text>
-              {unusual.map((u) => (
-                <Card key={u.id}>
-                  <View className="flex-row items-start justify-between">
-                    <View className="flex-1 pr-2">
-                      <Text variant="title-md">{u.payee ?? "Unknown payee"}</Text>
-                      <Text variant="body-sm" className="text-on-surface-variant">
-                        {formatDay(u.occurredAt)}
-                      </Text>
-                    </View>
-                    <Money text={formatINR(u.amountPaise)} variant="title-md" />
-                  </View>
-                  {u.reasons.map((r) => (
-                    <Text key={r.kind} variant="body-md" className="mt-1">
-                      {r.text.replace(/\bRs /g, "₹")}
-                    </Text>
-                  ))}
-                  <View className="mt-2 flex-row gap-3">
-                    <SecondaryButton label="See the payment" onPress={() => router.push({ pathname: "/transaction", params: { id: u.id, from: "/(tabs)" } })} />
-                    <SecondaryButton label="This is fine" onPress={() => void run(async () => { await markFine({ db: device.db!, engine: device.engine! }, u.id); device.refresh(); })} />
-                  </View>
+              <View className="flex-row items-center justify-between">
+                <Text variant="title-lg" accessibilityRole="header">
+                  Agent spotted
+                </Text>
+                <Text variant="label-md" className="rounded-full bg-secondary-container px-3 py-1 text-on-secondary-container">
+                  {spotted} to look at
+                </Text>
+              </View>
+              <InsightRow>
+                {(unusual ?? []).map((u) => (
+                  <InsightCard key={u.id} icon="warning" tone="alert" title={u.payee ?? "Unknown payee"} amount={formatINR(u.amountPaise)} text={u.reasons.map((r) => r.text.replace(/\bRs /g, "₹")).join(" ")} note={formatDay(u.occurredAt)}>
+                    <ChipButton solid label="See it" onPress={() => router.push({ pathname: "/transaction", params: { id: u.id, from: "/(tabs)" } })} />
+                    <ChipButton label="This is fine" onPress={() => void run(async () => { await markFine({ db: device.db!, engine: device.engine! }, u.id); device.refresh(); })} />
+                  </InsightCard>
+                ))}
+                {h.insights.map((text, i) => (
+                  <InsightCard key={text} icon="auto_awesome" tone="info" title={text}>
+                    {i === 0 && h.needsReview > 0 ? <ChipButton solid label="Review" onPress={() => router.push({ pathname: "/activity", params: { filter: "review" } })} /> : null}
+                  </InsightCard>
+                ))}
+                {(tips ?? []).map((t) => (
+                  <InsightCard key={t.id} icon="lightbulb" tone="warning" title={t.title} text={t.detail} note={`Worked out from ${t.basedOn} ${t.basedOn === 1 ? "payment" : "payments"} this month`}>
+                    <ChipButton label="I need this, hide it" onPress={() => void run(async () => { await dismissSuggestion({ db: device.db!, engine: device.engine! }, t.id); device.refresh(); })} />
+                  </InsightCard>
+                ))}
+              </InsightRow>
+              {unusual && unusual.length > 0 ? (
+                <Text variant="body-sm" className="text-on-surface-variant">
+                  Payments marked here look different from your usual pattern. That does not mean something is wrong. If a payment is not yours, contact your bank straight away.
+                </Text>
+              ) : null}
+            </>
+          ) : null}
+          {cats && cats.length > 0 ? (
+            <>
+              <View className="flex-row items-center justify-between">
+                <Text variant="title-lg" accessibilityRole="header">
+                  Where it went
+                </Text>
+                <Pressable accessibilityRole="button" onPress={() => setAllCats((v) => !v)} className="min-h-[44px] justify-center">
+                  <Text variant="label-lg" className="text-primary">
+                    {allCats ? "Show tiles" : "All categories"}
+                  </Text>
+                </Pressable>
+              </View>
+              {allCats ? (
+                <Card>
+                  <CategoryBars items={cats} onPick={(key) => setPickedCategory({ key })} />
                 </Card>
-              ))}
-              <Text variant="body-sm" className="text-on-surface-variant">
-                These look different from your usual pattern. That does not mean something is wrong. If a payment is not yours, contact your bank straight away.
-              </Text>
+              ) : (
+                <CategoryTiles items={cats} onPick={(key) => setPickedCategory({ key })} />
+              )}
             </>
           ) : null}
           {daily && daily.totalPaise > 0 ? (
@@ -150,21 +154,12 @@ export default function Home() {
                 Daily spend
               </Text>
               <Card>
-                <DailyBars data={daily} onPick={setPickedDay} selected={pickedDay} today={istDay(new Date(device.now()).toISOString())} />
+                <DailyBars data={daily} onPick={setPickedDay} selected={pickedDay} today={today} />
                 <BiggestDays data={daily} onPick={setPickedDay} />
               </Card>
             </>
           ) : null}
-          {cats && cats.length > 0 ? (
-            <>
-              <Text variant="title-lg" accessibilityRole="header">
-                Where it went
-              </Text>
-              <Card>
-                <CategoryBars items={cats} onPick={(key) => setPickedCategory({ key })} />
-              </Card>
-            </>
-          ) : null}
+          {saving.savedPct !== null ? <SavingsCard savedPct={saving.savedPct} leftPaise={h.leftPaise} changePoints={saving.changePoints} previousMonth={formatMonth(shiftMonth(month, -1)).split(" ")[0]!} /> : null}
           {nw ? (
             <>
               <Text variant="title-lg" accessibilityRole="header">
@@ -223,36 +218,9 @@ export default function Home() {
               </Card>
             </>
           ) : null}
-          {tips && tips.length > 0 ? (
-            <>
-              <Text variant="title-lg" accessibilityRole="header">
-                Could you cut this?
-              </Text>
-              {tips.map((t) => (
-                <Card key={t.id}>
-                  <Text variant="title-md">{t.title}</Text>
-                  <Text variant="body-md" className="mt-1 text-on-surface-variant">
-                    {t.detail}
-                  </Text>
-                  <Text variant="body-sm" className="mt-1 text-on-surface-variant">
-                    Worked out from {t.basedOn} {t.basedOn === 1 ? "payment" : "payments"} this month
-                  </Text>
-                  <View className="mt-2 self-start">
-                    <SecondaryButton label="I need this, hide it" onPress={() => void run(async () => { await dismissSuggestion({ db: device.db!, engine: device.engine! }, t.id); device.refresh(); })} />
-                  </View>
-                </Card>
-              ))}
-            </>
-          ) : null}
-          {h.insights.length > 0 ? <AgentCard insights={h.insights} onReview={h.needsReview > 0 ? () => router.push({ pathname: "/activity", params: { filter: "review" } }) : undefined} /> : null}
-          <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: "/report", params: { month: reportMonthFor(device.now()) } })} className="min-h-[44px] justify-center">
-            <Text variant="label-lg" className="text-primary">
-              See your monthly report
-            </Text>
-          </Pressable>
           <View className="flex-row items-center justify-between">
             <Text variant="title-lg" accessibilityRole="header">
-              Due soon
+              {month === current ? "Next 7 days" : "Due soon"}
             </Text>
             <Pressable accessibilityRole="link" accessibilityLabel="View radar" onPress={() => router.push("/recurring")} className="min-h-[44px] justify-center">
               <Text variant="label-lg" className="text-primary">
@@ -260,6 +228,7 @@ export default function Home() {
               </Text>
             </Pressable>
           </View>
+          {month === current && week ? <WeekStrip days={week} /> : null}
           <Card>
             {h.dues.length === 0 ? (
               <Text variant="body-md" className="py-2 text-on-surface-variant">
@@ -269,6 +238,11 @@ export default function Home() {
               h.dues.map((d) => <DueRow key={d.id} name={d.name} sub={d.accountLast4 ? `xx${d.accountLast4}` : undefined} amountPaise={d.amountPaise} daysUntil={d.daysUntil} icon={ICON[d.kind as keyof typeof ICON] ?? "event_repeat"} tone={d.daysUntil < 0 ? "bad" : "neutral"} />)
             )}
           </Card>
+          <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: "/report", params: { month: reportMonthFor(device.now()) } })} className="min-h-[44px] justify-center">
+            <Text variant="label-lg" className="text-primary">
+              See your monthly report
+            </Text>
+          </Pressable>
         </>
       ) : null}
       <Sheet visible={settingTarget} title="Monthly limit for wants" onClose={() => setSettingTarget(false)}>

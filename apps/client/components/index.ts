@@ -13,3 +13,4 @@ export * from "./SubScreen";
 export * from "./SpendCharts";
 export * from "./WealthParts";
 export * from "./KeyboardScroll";
+export * from "./HomeParts";
