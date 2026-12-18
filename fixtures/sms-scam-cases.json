@@ -94,5 +94,21 @@
  {
   "body": "Get your loan approved instantly, install the app http://10.20.30.40/loan.apk",
   "scam": true
+ },
+ {
+  "body": "Sent Rs.1500.00 from Kotak Bank AC X1234 to X5678 on 01-12-26.UTR:612345678901.Click kotak.com/fraud for dispute",
+  "scam": false
+ },
+ {
+  "body": "Sent Rs.250.00 from Kotak Bank AC XXXXXX1234 to Asha Rao on 01-12-26.UTR:KKBKH26123456789.Click on https://kotak.bank.in/KBANKT/fraud for dispute",
+  "scam": false
+ },
+ {
+  "body": "Rs.700.00 debited from A/c XX1234 (UPI Ref 412345678901). Thank you.Click here to view",
+  "scam": false
+ },
+ {
+  "body": "Verify your account now at secure-kyc.click or it will be blocked",
+  "scam": true
  }
 ]

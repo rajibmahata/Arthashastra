@@ -125,6 +125,26 @@ _PATH_NAME = re.compile(r"\bUPI/(?:P2[AM]/)?\d{6,}/([^/\n.]{2,40})", _I)
 _ICICI_NAME = re.compile(rf";\s*{_NAME}\s+credited\b", _I)
 _DEBIT_NAME = re.compile(rf"\b(?:trf\s+to|towards|at|to|info:)\s+{_NAME}{_NAME_END}", _I)
 _CREDIT_NAME = re.compile(rf"\b(?:from|by|info:)\s+{_NAME}{_NAME_END}", _I)
+# Wordings that carry the other side in a code, a mobile mask or only as an account tail (CR-026).
+_END_OF_NAME = r"(?=\s+(?:Kotak|HDFC|SBI|ICICI|Axis|Bank)\b|\s*[.;,(\n]|\s*$)"
+_NACH_NAME = re.compile(
+    rf"\btowards\s+NACH-(?:[A-Za-z]{{2,5}}|\d+)-([A-Za-z][^\n(;,]{{2,50}}?){_END_OF_NAME}", _I
+)
+_MOBILE_NAME = re.compile(
+    r"\blinked\s+to\s+mobile(?:\s+(?:no|number)\.?)?\s*[\dXx*]+-"
+    r"([A-Za-z][A-Za-z .]{1,40}?)(?=\s*[(.;,\n]|\s*$)",
+    _I,
+)
+_IMPS_NAME = re.compile(r"\bIMPS\s*-\s*([A-Za-z][A-Za-z .]{1,40}?)\s*-", _I)
+_TO_ACCOUNT = re.compile(r"\b(?:to|and)\s+a/?c\s*(?:no\.?\s*)?[x*]*(\d{3,4})(?!\d)", _I)
+_NACH = re.compile(r"\bNACH\b", _I)
+# The bank gives no name at all: say how the money moved instead of leaving the payee unknown.
+_UNNAMED = (
+    (re.compile(r"\bNEFT\b", _I), "NEFT transfer"),
+    (re.compile(r"\bIMPS\b", _I), "IMPS transfer"),
+    (re.compile(r"\bRTGS\b", _I), "RTGS transfer"),
+    (re.compile(r"\b(?:debit|credit)\s+by\s+transfer\b", _I), "Bank transfer"),
+)
 _NOT_A_NAME = re.compile(r"^(?:neft|imps|rtgs|upi|atm|pos|transfer)$|\batm\b|\brs\b|\d{6,}", _I)
 
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
@@ -224,12 +244,27 @@ def _counterparty(text: str, direction: str) -> str | None:
     vpa = _VPA.search(text)
     if vpa:
         return vpa[1]
+    for pattern in (_NACH_NAME, _MOBILE_NAME, _IMPS_NAME):
+        found = pattern.search(text)
+        if found:
+            name = " ".join(found[1].split()).strip(" .-/")
+            if len(name) > 1 and not _NOT_A_NAME.search(name):
+                return name
     patterns = (_ICICI_NAME, _DEBIT_NAME) if direction == "debit" else (_CREDIT_NAME,)
     for pattern in patterns:
         for match in pattern.finditer(text):
             name = " ".join(match[1].split()).strip(" .-/")
             if len(name) > 1 and not _NOT_A_NAME.search(name):
                 return name
+    if direction == "debit":
+        tail = _TO_ACCOUNT.search(text)
+        if tail:
+            return f"Account ending {tail[1]}"
+        if _NACH.search(text):
+            return "NACH debit"
+    for pattern, label in _UNNAMED:
+        if pattern.search(text):
+            return label
     return None
 
 

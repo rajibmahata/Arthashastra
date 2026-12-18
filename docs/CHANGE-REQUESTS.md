@@ -23,7 +23,7 @@ https://github.com/rajibmahata/Arthashastra/pull/N. Secrets and personal data ne
 | CR-012 | 2026-12-17 | Registration fails on the VPS; validate the deploy script | Done | PR 27 | `infra/vps/check.sh pre`, `post`, `why`. The API could never send email (network). `ADMIN_EMAILS` added to the example |
 | CR-013 | 2026-12-17 | Web container unhealthy on the VPS | Open | PR 27 | Diagnostics added. Waiting for `check.sh why` output from the server (web folder empty or no `index.html`) |
 | CR-014 | 2026-12-17 | CI is red on main | Done | PR 28 | Test key allowlisted, node packages for the interop test, backup test permissions |
-| CR-015 | 2026-12-17 | Build the APK for the VPS address | In review | none | Built for `arthashastra.learnzzy.com` (the `.example` name given is reserved and never resolves). Install on the phone pending |
+| CR-015 | 2026-12-17 | Build the APK for the VPS address | Done | none | Built for `arthashastra.learnzzy.com` (the `.example` name given is reserved and never resolves). Installed on the phone 2026-12-18 (build with polish fixes); a newer build with background sync follows |
 | CR-016 | 2026-12-17 | CAS reader must import everything: shares, ETFs, REITs, gold bonds, SIPs, and show how to use it | Done | PR 30 | Reads what casparser skips and checks itself against every printed Sub Total |
 | CR-017 | 2026-12-18 | Every monthly CAS upload must validate and update the values | Done | PR 30 | Checks against printed totals, value before and after, holdings no longer listed |
 | CR-018 | 2026-12-18 | Invested cost and gain per fund from the CAS | Open | none | Needs a new column in the device database. Not started |
