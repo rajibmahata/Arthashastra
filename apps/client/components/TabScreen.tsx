@@ -1,11 +1,12 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState, type ReactNode } from "react";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { alertList } from "@arthashastra/core/src/views/index";
 import { useAuth } from "../lib/auth-context";
 import { useDevice, useView } from "../lib/device";
 import { AppHeader } from "./Chrome";
+import { KeyboardScroll } from "./KeyboardScroll";
 import { ErrorState, InfoBanner, Skeleton } from "./Surfaces";
 import { Text } from "./Text";
 
@@ -34,7 +35,7 @@ export function TabScreen({ title, trailing, children }: { title: string; traili
           <AppHeader alertCount={alerts?.length ?? 0} avatarInitials={initialsOf(vault?.email)} onAlerts={() => router.push("/alerts")} onAvatar={() => router.push("/sources")} />
         </View>
       </View>
-      <ScrollView tabIndex={0} contentContainerClassName="items-center px-4 pb-8 pt-2">
+      <KeyboardScroll tabIndex={0} contentContainerClassName="items-center px-4 pb-8 pt-2">
         <View className="w-full max-w-[480px] gap-4">
           <View className="flex-row items-center justify-between">
             <Text variant="headline-lg" accessibilityRole="header">
@@ -55,7 +56,7 @@ export function TabScreen({ title, trailing, children }: { title: string; traili
             children
           )}
         </View>
-      </ScrollView>
+      </KeyboardScroll>
     </View>
   );
 }
