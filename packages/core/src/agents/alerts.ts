@@ -92,7 +92,7 @@ export async function raiseDueAlerts(env: AlertEnv, now: number): Promise<number
 /** The account that paid a series last. */
 function accountOfSeries(db: SqlDb, seriesId: string, counterpartyId: SqlValue): string | null {
   const row = db.all<{ account_id: string | null }>(
-    "SELECT account_id FROM transactions WHERE deleted = 0 AND recurring_id = ? AND account_id IS NOT NULL ORDER BY occurred_at DESC, id DESC LIMIT 1",
+    "SELECT account_id FROM transactions WHERE deleted = 0 AND recurring_id = ? AND account_id IS NOT NULL ORDER BY datetime(occurred_at) DESC, id DESC LIMIT 1",
     [seriesId],
   )[0];
   if (row?.account_id) return row.account_id;
@@ -103,7 +103,7 @@ function accountOfSeries(db: SqlDb, seriesId: string, counterpartyId: SqlValue):
 /** The balance after the latest transaction of an account that states one. */
 export function lastBalance(db: SqlDb, accountId: string): number | null {
   const row = db.all<{ b: number }>(
-    "SELECT balance_after_paise AS b FROM transactions WHERE deleted = 0 AND account_id = ? AND balance_after_paise IS NOT NULL ORDER BY occurred_at DESC, id DESC LIMIT 1",
+    "SELECT balance_after_paise AS b FROM transactions WHERE deleted = 0 AND account_id = ? AND balance_after_paise IS NOT NULL ORDER BY datetime(occurred_at) DESC, id DESC LIMIT 1",
     [accountId],
   )[0];
   return row ? row.b : null;

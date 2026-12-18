@@ -1,7 +1,8 @@
+import { Redirect } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { Card, FormError, InfoBanner, PrimaryButton, SubScreen, Text } from "../components";
-import { API_URL } from "../lib/config";
+import { API_URL, SHORTCUT_ENABLED } from "../lib/config";
 import { useAuth } from "../lib/auth-context";
 import { useDevice } from "../lib/device";
 
@@ -18,7 +19,12 @@ const STEPS = [
 ];
 
 /** S13: how to forward bank messages from an iPhone. The server reads each message only while it answers, then keeps an encrypted copy that only your devices can open. */
-export default function Shortcut() {
+/** Off by default: the screen is reachable only when the flag is on. */
+export default function ShortcutGate() {
+  return SHORTCUT_ENABLED ? <Shortcut /> : <Redirect href="/sources" />;
+}
+
+function Shortcut() {
   const { session } = useAuth();
   const device = useDevice();
   const [token, setToken] = useState<string | null>(null);

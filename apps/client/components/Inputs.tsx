@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useRef, useState, type ComponentRef } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { useTheme } from "../design/theme";
 import { Icon, type IconName } from "./Icon";
+import { useFieldFocus } from "./KeyboardScroll";
 import { Text } from "./Text";
 
 interface FieldProps {
@@ -22,8 +23,10 @@ interface FieldProps {
 export function TextField({ label, value, onChangeText, icon, placeholder, secure, error, keyboardType, autoComplete, multiline, onSubmit, mono }: FieldProps) {
   const { color } = useTheme();
   const [hidden, setHidden] = useState(!!secure);
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const focus = useFieldFocus();
   return (
-    <View className="gap-1">
+    <View className="gap-1" ref={box}>
       <Text variant="label-md" className="text-on-surface-variant">
         {label}
       </Text>
@@ -31,6 +34,7 @@ export function TextField({ label, value, onChangeText, icon, placeholder, secur
         {icon ? <Icon name={icon} size={20} /> : null}
         <TextInput
           accessibilityLabel={label}
+          onFocus={() => focus?.(box.current)}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}

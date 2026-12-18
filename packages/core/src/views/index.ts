@@ -3,7 +3,7 @@
 import type { Row, SqlDb, SqlValue } from "../db/types";
 import { addDays, addMonths, dayDiff } from "../agents/days";
 import { istDay } from "../agents/ledger";
-import { lastBalance, openAlerts, textFor } from "../agents/alerts";
+import { openAlerts, textFor } from "../agents/alerts";
 import { netWorth, type NetWorth } from "../agents/portfolio";
 
 export const MODULE = "views" as const;
@@ -284,13 +284,50 @@ export interface HoldingItem {
   valuePaise: number;
 }
 
+export interface WealthAccount {
+  id: string;
+  name: string;
+  kind: string;
+  last4: string | null;
+  /** The latest balance a message or statement gave, or null when none has. */
+  balancePaise: number | null;
+  /** The day that balance was given. It is not a live bank balance. */
+  balanceDay: string | null;
+  needsReview: boolean;
+}
+
+/** One slice of what you own, as a whole percent (the slices add up to 100). */
+export interface WealthSlice {
+  key: "cash" | "investments" | "other";
+  label: string;
+  paise: number;
+  pct: number;
+}
+
 export interface WealthView extends NetWorth {
   loansPaise: number;
   netPaise: number;
   items: HoldingItem[];
-  /** Latest balance of each bank or wallet account. */
-  accounts: { id: string; name: string; last4: string | null; balancePaise: number }[];
+  /** Every bank and wallet account, the ones with a known balance first. */
+  accounts: WealthAccount[];
+  /** Bank and cash, investments, other assets. Empty when you own nothing yet. */
+  mix: WealthSlice[];
   empty: boolean;
+}
+
+/** Whole percents that add up to 100 (largest remainder), so a bar never looks short or long. */
+export function percentSplit(values: number[]): number[] {
+  const total = values.reduce((a, b) => a + Math.max(0, b), 0);
+  if (total <= 0) return values.map(() => 0);
+  const exact = values.map((v) => (Math.max(0, v) * 100) / total);
+  const pct = exact.map(Math.floor);
+  let left = 100 - pct.reduce((a, b) => a + b, 0);
+  const order = exact.map((e, i) => [e - Math.floor(e), i] as const).sort((a, b) => b[0] - a[0]);
+  for (const [, i] of order) {
+    if (left-- <= 0) break;
+    pct[i] = (pct[i] ?? 0) + 1;
+  }
+  return pct;
 }
 
 const SOURCE_LABEL: Record<string, string> = { cas: "CAS statement", excel: "Excel tracker", manual: "Added by you" };
@@ -307,13 +344,25 @@ export function wealthView(db: SqlDb): WealthView {
     ...others.map((r) => ({ id: str(r["id"]), name: str(r["name"]), kind: str(r["kind"]), source: "Excel tracker", asOf: "", valuePaise: num(r["value_paise"]) })),
   ].sort((a, b) => b.valuePaise - a.valuePaise);
   const loansPaise = db.all<{ n: number | null }>("SELECT sum(principal_paise) AS n FROM loans WHERE deleted = 0")[0]?.n ?? 0;
-  const accounts = db
-    .all<Row>("SELECT id, display_name, institution, last4 FROM accounts WHERE deleted = 0 AND kind IN ('bank','wallet') ORDER BY institution, id")
-    .flatMap((a) => {
-      const bal = lastBalance(db, str(a["id"]));
-      return bal === null ? [] : [{ id: str(a["id"]), name: str(a["display_name"]) || str(a["institution"]), last4: typeof a["last4"] === "string" ? a["last4"] : null, balancePaise: bal }];
-    });
-  return { ...nw, loansPaise, netPaise: nw.totalPaise - loansPaise, items, accounts, empty: items.length === 0 && accounts.length === 0 };
+  const accounts: WealthAccount[] = db
+    .all<Row>("SELECT id, display_name, institution, last4, kind, needs_review FROM accounts WHERE deleted = 0 AND kind IN ('bank','wallet') ORDER BY institution, id")
+    .map((a) => ({
+      id: str(a["id"]),
+      name: str(a["display_name"]) || str(a["institution"]),
+      kind: str(a["kind"]),
+      last4: typeof a["last4"] === "string" ? a["last4"] : null,
+      needsReview: num(a["needs_review"]) === 1,
+      ...balanceOf(db, str(a["id"])),
+    }))
+    .sort((x, y) => Number(y.balancePaise !== null) - Number(x.balancePaise !== null) || (y.balancePaise ?? 0) - (x.balancePaise ?? 0));
+  const parts = [
+    { key: "cash" as const, label: "Bank and cash", paise: nw.cashPaise },
+    { key: "investments" as const, label: "Investments", paise: nw.holdingsPaise },
+    { key: "other" as const, label: "Other assets", paise: nw.otherAssetsPaise },
+  ];
+  const pct = percentSplit(parts.map((p) => p.paise));
+  const mix = parts.map((p, i) => ({ ...p, pct: pct[i] ?? 0 })).filter((p) => p.paise > 0);
+  return { ...nw, loansPaise, netPaise: nw.totalPaise - loansPaise, items, accounts, mix, empty: items.length === 0 && accounts.length === 0 };
 }
 
 export interface HoldingGroup {

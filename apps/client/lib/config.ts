@@ -10,3 +10,6 @@ export const ADMIN_PUBLIC_KEY: string = process.env["EXPO_PUBLIC_ADMIN_PUBLIC_KE
 /** Demo data for design QA and screenshots only: seeds an invented dataset and never talks to the server. */
 export const DEMO: boolean = process.env["EXPO_PUBLIC_DEMO"] === "1";
 export const DEMO_NOW: number = Date.parse("2026-12-16T09:00:00+05:30");
+
+/** The iPhone Shortcut set up screen. Off (owner request 2026-12-18): the server endpoint is off too. Set EXPO_PUBLIC_SHORTCUT=1 to show it again. */
+export const SHORTCUT_ENABLED: boolean = process.env["EXPO_PUBLIC_SHORTCUT"] === "1";

@@ -352,4 +352,30 @@ describe("the account comes from the statement (CR-028)", () => {
     const flows = txns().map((t) => t["flow_type"]);
     expect(flows).toEqual(["own_move", "own_move"]);
   });
+
+  it("an account added by hand with only the bank name is the one, and gets the digits", async () => {
+    const byHand = await env.engine.upsert("accounts", { kind: "bank", institution: "Kotak Mahindra Bank" });
+    api.lines = [line()];
+    api.hint = { bank: "Kotak", last4: "7890", kind: "bank" };
+    const r = await importStatement(env, null, FILE);
+    expect(r).toMatchObject({ accountId: byHand, accountAdded: false });
+    expect(accounts().find((a) => a["id"] === byHand)).toMatchObject({ last4: "7890" });
+  });
+
+  it("a second account of the same bank with other digits is a new account", async () => {
+    api.lines = [line()];
+    api.hint = { bank: "HDFC Bank", last4: "5555", kind: "bank" };
+    const r = await importStatement(env, null, FILE);
+    expect(r.accountAdded).toBe(true);
+    expect(r.accountId).not.toBe(account);
+  });
+
+  it("bank names match loosely but a card is not its bank", async () => {
+    const { sameBank } = await import("../src/agents/statement");
+    expect(sameBank("Kotak", "Kotak Mahindra Bank")).toBe(true);
+    expect(sameBank("HDFC", "HDFC Bank")).toBe(true);
+    expect(sameBank("SBI", "SBI Card")).toBe(false);
+    expect(sameBank("HDFC Bank", "ICICI Bank")).toBe(false);
+    expect(sameBank("Paytm", "Paytm Payments Bank")).toBe(false);
+  });
 });

@@ -25,7 +25,7 @@ export interface TxnView {
 }
 
 /** A button only when it does something. Its name is its visible text, so it always matches what is on screen. */
-function Tappable({ onPress, className, children }: { onPress: (() => void) | undefined; className: string; children: ReactNode }) {
+export function Tappable({ onPress, className, children }: { onPress: (() => void) | undefined; className: string; children: ReactNode }) {
   if (!onPress) return <View className={className}>{children}</View>;
   return (
     <Pressable accessibilityRole="button" onPress={onPress} className={className}>

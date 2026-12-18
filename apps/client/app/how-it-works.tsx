@@ -16,7 +16,6 @@ const SECTIONS: { title: string; steps: string[] }[] = [
       "Android phone: allow Arthashastra to read bank messages. It looks only at messages from banks. One time codes and personal messages are dropped on the phone.",
       "Bank statement: Sources, then Upload. A PDF, CSV or Excel file works. If the PDF has a password you type it each time. It is never saved.",
       "Investments: upload your CAS (mutual funds and demat) or your Excel tracker for FD, PPF, EPF and loans.",
-      "iPhone: forward bank messages with a Shortcut. Open Sources, then iPhone Shortcut, and follow the steps.",
     ],
   },
   {
