@@ -65,3 +65,13 @@ describe("other text", () => {
     expect(maskLast4("1234")).toBe("xx1234");
   });
 });
+
+describe("small amounts are never rounded away", () => {
+  it("compact keeps paise under 100 rupees", () => {
+    expect(formatINR(1770, { compact: true })).toBe("₹17.70");
+    expect(formatINR(40, { compact: true })).toBe("₹0.40");
+    expect(formatINR(9999, { compact: true })).toBe("₹99.99");
+    expect(formatINR(10_050, { compact: true })).toBe("₹101");
+    expect(formatINR(7, { compact: true })).toBe("₹0.07");
+  });
+});

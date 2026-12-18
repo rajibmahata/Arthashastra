@@ -1,4 +1,5 @@
 import { Text as RNText, type TextProps } from "react-native";
+import { textClass } from "../lib/textClass";
 import { TYPE, fontName, type TypeStyleName } from "../design/tokens";
 
 interface Props extends TextProps {
@@ -15,7 +16,7 @@ export function Text({ variant = "body-md", tabular, style, className, ...rest }
   const t = TYPE[variant];
   return (
     <RNText
-      className={className ?? "text-on-surface"}
+      className={textClass(className)}
       style={[
         {
           fontFamily: fontName(t.fontFamily, t.fontWeight),
