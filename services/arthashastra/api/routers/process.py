@@ -7,7 +7,7 @@ back; the server keeps nothing after the response.
 from __future__ import annotations
 
 import json
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from functools import lru_cache
 from typing import Annotated, Literal, cast
 from zoneinfo import ZoneInfo
@@ -60,7 +60,12 @@ from arthashastra.parsers.sms.filter import bank_header, is_otp, is_scam
 from arthashastra.parsers.sms.parse import Ignored, ParsedSms, parse_sms
 from arthashastra.parsers.statements.counterparty import counterparty_of
 from arthashastra.parsers.statements.header import AccountHint, read_header
-from arthashastra.parsers.statements.parse import StatementError, StatementLine, parse_statement
+from arthashastra.parsers.statements.parse import (
+    StatementError,
+    StatementLine,
+    parse_statement,
+    same_day_order,
+)
 from arthashastra.security import auth_service
 from arthashastra.security.ratelimit import PROCESS_LIMIT, limiter
 
@@ -156,12 +161,13 @@ def _read(
         raise _problem("unreadable-statement", exc.code) from None
 
 
-def _line_out(index: int, line: StatementLine) -> StatementLineOut:
+def _line_out(index: int, line: StatementLine, position: int = 0) -> StatementLineOut:
     codes = extract_codes(line.narration)
     mode = mode_for(codes)
     return StatementLineOut(
         index=index,
-        occurred_at=datetime.combine(line.date, time(12), IST),
+        occurred_at=datetime.combine(line.date, time(12), IST)
+        + timedelta(seconds=min(position, 3600)),
         narration=line.narration,
         amount_paise=line.amount_paise,
         direction=cast("Literal['debit', 'credit']", line.direction),
@@ -214,11 +220,12 @@ async def process_statement(
     lines, hint = await anyio.to_thread.run_sync(
         _read, data, password_protected, password, card, limiter=_PARSING
     )
+    order = same_day_order(lines)
     return StatementOut(
         account_hint=AccountHintOut(
             bank=hint.bank, last4=hint.last4, kind="card" if hint.kind == "card" else "bank"
         ),
-        lines=[_line_out(i, line) for i, line in enumerate(lines)],
+        lines=[_line_out(i, line, order[i]) for i, line in enumerate(lines)],
         period_from=min(line.date for line in lines),
         period_to=max(line.date for line in lines),
     )

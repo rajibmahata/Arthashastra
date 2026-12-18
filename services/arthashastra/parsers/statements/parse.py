@@ -438,6 +438,30 @@ def _check_balances(lines: list[StatementLine]) -> None:
         raise StatementError("balance-mismatch")
 
 
+def same_day_order(lines: list[StatementLine]) -> list[int]:
+    """For each line, its position among the lines of its own day, oldest first (0, 1, 2 ...).
+
+    Lines of one day carry no time, so this order decides which balance is the latest. A file is
+    oldest first or newest first: the dates say so, or else the running balances do."""
+    newest_first = False
+    if len(lines) > 1:
+        if lines[0].date != lines[-1].date:
+            newest_first = lines[0].date > lines[-1].date
+        elif all(x.balance_paise is not None for x in lines):
+            oldest = all(
+                _follows(lines[i].balance_paise or 0, lines[i - 1].balance_paise or 0, lines[i])
+                for i in range(1, len(lines))
+            )
+            newest_first = not oldest
+    seen: dict[date, int] = {}
+    position = [0] * len(lines)
+    for index in reversed(range(len(lines))) if newest_first else range(len(lines)):
+        day = lines[index].date
+        position[index] = seen.get(day, 0)
+        seen[day] = position[index] + 1
+    return position
+
+
 def parse_statement(document: Document, *, card: bool = False) -> list[StatementLine]:
     """``card``: an amount without a Dr or Cr mark is a purchase."""
     read = {"csv": _delimited, "xlsx": _sheets, "pdf": _pages}[document.kind]

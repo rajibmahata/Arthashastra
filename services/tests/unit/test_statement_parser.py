@@ -135,3 +135,22 @@ def test_a_page_drawn_as_one_table_row() -> None:
     ]
     assert merged[1].narration.endswith("CONTINUED")  # a wrapped narration stays with its line
     assert merged[0].ref_no == "633512345678"
+
+
+def _day(n: int, balance: int, direction: str = "debit") -> StatementLine:
+    return StatementLine(date(2026, 12, n), "UPI/X", 100, direction, balance, None)
+
+
+def test_lines_of_one_day_are_ordered_so_the_last_balance_is_the_latest() -> None:
+    from arthashastra.parsers.statements.parse import same_day_order
+
+    oldest_first = [_day(1, 900), _day(1, 800), _day(2, 700)]
+    assert same_day_order(oldest_first) == [0, 1, 0]
+    newest_first = [_day(2, 700), _day(1, 800), _day(1, 900)]
+    assert same_day_order(newest_first) == [0, 1, 0]  # the 900 line is the earlier one that day
+    # one single day, the balances say which way it runs
+    one_day_new = [_day(1, 700), _day(1, 800), _day(1, 900)]
+    assert same_day_order(one_day_new) == [2, 1, 0]
+    one_day_old = [_day(1, 900), _day(1, 800), _day(1, 700)]
+    assert same_day_order(one_day_old) == [0, 1, 2]
+    assert same_day_order([]) == []

@@ -72,11 +72,16 @@ const words = (name: string): string =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
-/** "HDFC Bank" and "HDFC", "SBI Card" and "SBI Card" match; "SBI" and "SBI Card" do not. */
+const OTHER_PRODUCT = new Set(["card", "cards", "payments", "small", "finance", "securities", "mutual", "fund", "amex"]);
+
+/** "HDFC Bank" and "HDFC" are one bank, "Kotak" and "Kotak Mahindra Bank" too; "SBI" and "SBI Card" are not. */
 export function sameBank(a: string, b: string): boolean {
-  const x = words(a);
-  const y = words(b);
-  return x.length > 0 && x === y;
+  const x = words(a).split(" ").filter(Boolean);
+  const y = words(b).split(" ").filter(Boolean);
+  if (x.length === 0 || y.length === 0) return false;
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  if (!short.every((w, i) => long[i] === w)) return false;
+  return long.slice(short.length).every((w) => !OTHER_PRODUCT.has(w));
 }
 
 interface Found {
@@ -93,12 +98,21 @@ async function accountFromHint(env: StatementEnv, hint: StatementAccountHint | u
     `SELECT id, institution, last4 FROM accounts WHERE deleted = 0 AND kind IN (${kinds.map(() => "?").join(",")})`,
     kinds,
   );
-  const same = (r: { institution: string; last4: string | null }): boolean =>
-    (hint.last4 === null || r.last4 === hint.last4) && (hint.bank === null || sameBank(hint.bank, r.institution));
-  if (hint.bank === null && hint.last4 === null) return null;
-  const matches = rows.filter(same);
-  if (matches.length === 1) return { id: matches[0]!.id, added: false };
-  if (matches.length > 1 || hint.bank === null || hint.last4 === null) return null;
+  const bankFits = (r: { institution: string }): boolean => hint.bank === null || sameBank(hint.bank, r.institution);
+  const exact = rows.filter((r) => hint.last4 !== null && r.last4 === hint.last4 && bankFits(r));
+  if (exact.length === 1) return { id: exact[0]!.id, added: false };
+  if (exact.length > 1) return null;
+  // No account has these digits: an account you added with only the bank name is the one, and it gets the digits.
+  const unnumbered = hint.bank === null ? [] : rows.filter((r) => r.last4 === null && bankFits(r));
+  if (exact.length === 0 && unnumbered.length === 1 && hint.last4 !== null) {
+    await env.engine.upsert("accounts", { id: unnumbered[0]!.id, last4: hint.last4 });
+    return { id: unnumbered[0]!.id, added: false };
+  }
+  if (hint.last4 === null && hint.bank !== null) {
+    const byBank = rows.filter(bankFits);
+    if (byBank.length === 1) return { id: byBank[0]!.id, added: false };
+  }
+  if (unnumbered.length > 0 || hint.bank === null || hint.last4 === null) return null;
   const refused = env.db.all("SELECT 1 FROM ignored_accounts WHERE deleted = 0 AND institution = ? AND last4 = ? AND kind = ?", [
     hint.bank,
     hint.last4,
