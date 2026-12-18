@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-  AgentCard, AppHeader, BiometricCard, BottomTabBar, Card, ChatBubble, CommitmentRow, DividerLabel, DueRow, EmptyState, ErrorState, FilterChips,
+  AgentCard, AppHeader, CategoryBars, DailyBars, BiometricCard, BottomTabBar, Card, ChatBubble, CommitmentRow, DividerLabel, DueRow, EmptyState, ErrorState, FilterChips,
   HoldingRow, IconButton, InfoBanner, MoneyFlowBar, MonthSwitcher, NetWorthCard, OfflineBanner, PrimaryButton, RadarAlertCard, SearchField,
   SecondaryButton, SegmentedToggle, Sheet, Skeleton, SourceRow, StatTile, Text, TextField, ToggleRow, TxnRow,
 } from "../components";
@@ -11,6 +11,50 @@ import { formatINR } from "../lib/format";
 import { useTheme } from "../design/theme";
 
 /** Component gallery on the demo dataset. The real screens arrive in M9b to M9d. */
+const GALLERY_DAYS = [
+  { day: "2026-12-01", dayOfMonth: 1, paise: 0, count: 0 },
+  { day: "2026-12-02", dayOfMonth: 2, paise: 1770, count: 1 },
+  { day: "2026-12-03", dayOfMonth: 3, paise: 0, count: 0 },
+  { day: "2026-12-04", dayOfMonth: 4, paise: 45000, count: 1 },
+  { day: "2026-12-05", dayOfMonth: 5, paise: 12000, count: 1 },
+  { day: "2026-12-06", dayOfMonth: 6, paise: 0, count: 0 },
+  { day: "2026-12-07", dayOfMonth: 7, paise: 0, count: 0 },
+  { day: "2026-12-08", dayOfMonth: 8, paise: 230000, count: 2 },
+  { day: "2026-12-09", dayOfMonth: 9, paise: 8500, count: 1 },
+  { day: "2026-12-10", dayOfMonth: 10, paise: 0, count: 0 },
+  { day: "2026-12-11", dayOfMonth: 11, paise: 0, count: 0 },
+  { day: "2026-12-12", dayOfMonth: 12, paise: 31000, count: 1 },
+  { day: "2026-12-13", dayOfMonth: 13, paise: 0, count: 0 },
+  { day: "2026-12-14", dayOfMonth: 14, paise: 5000, count: 1 },
+  { day: "2026-12-15", dayOfMonth: 15, paise: 0, count: 0 },
+  { day: "2026-12-16", dayOfMonth: 16, paise: 0, count: 0 },
+  { day: "2026-12-17", dayOfMonth: 17, paise: 99900, count: 1 },
+  { day: "2026-12-18", dayOfMonth: 18, paise: 0, count: 0 },
+  { day: "2026-12-19", dayOfMonth: 19, paise: 2500, count: 1 },
+  { day: "2026-12-20", dayOfMonth: 20, paise: 0, count: 0 },
+  { day: "2026-12-21", dayOfMonth: 21, paise: 0, count: 0 },
+  { day: "2026-12-22", dayOfMonth: 22, paise: 0, count: 0 },
+  { day: "2026-12-23", dayOfMonth: 23, paise: 60000, count: 1 },
+  { day: "2026-12-24", dayOfMonth: 24, paise: 0, count: 0 },
+  { day: "2026-12-25", dayOfMonth: 25, paise: 0, count: 0 },
+  { day: "2026-12-26", dayOfMonth: 26, paise: 18000, count: 1 },
+  { day: "2026-12-27", dayOfMonth: 27, paise: 0, count: 0 },
+  { day: "2026-12-28", dayOfMonth: 28, paise: 0, count: 0 },
+  { day: "2026-12-29", dayOfMonth: 29, paise: 0, count: 0 },
+  { day: "2026-12-30", dayOfMonth: 30, paise: 0, count: 0 },
+  { day: "2026-12-31", dayOfMonth: 31, paise: 4000, count: 1 },
+];
+const GALLERY_DAILY = { month: "2026-12", days: GALLERY_DAYS, totalPaise: GALLERY_DAYS.reduce((a, d) => a + d.paise, 0), averagePaise: Math.round(GALLERY_DAYS.reduce((a, d) => a + d.paise, 0) / 16), peakDay: "2026-12-08" };
+const GALLERY_CATS = [
+  { key: "spending.groceries", name: "Groceries", paise: 640_000, count: 14, previousPaise: 520_000, changePct: 23 },
+  { key: "spending.food_and_dining", name: "Food and dining", paise: 310_000, count: 9, previousPaise: 330_000, changePct: -6 },
+  { key: "spending.transport_and_fuel", name: "Transport and fuel", paise: 120_000, count: 6, previousPaise: 0, changePct: null },
+  { key: "spending.shopping", name: "Shopping", paise: 90_000, count: 2, previousPaise: 40_000, changePct: 125 },
+  { key: "spending.bills_and_utilities", name: "Bills and utilities", paise: 60_000, count: 3, previousPaise: 60_000, changePct: 0 },
+  { key: "spending.fees_and_charges", name: "Fees and charges", paise: 5_900, count: 3, previousPaise: 1_770, changePct: 233 },
+  { key: "spending.cash", name: "Cash", paise: 1_770, count: 1, previousPaise: 0, changePct: null },
+];
+
 export default function Gallery() {
   const insets = useSafeAreaInsets();
   const { scheme } = useTheme();
@@ -23,6 +67,7 @@ export default function Gallery() {
   const [pw, setPw] = useState("");
   const [sync, setSync] = useState(true);
   const [sheet, setSheet] = useState(false);
+  const [picked, setPicked] = useState<string | null>("2026-12-08");
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
@@ -31,6 +76,12 @@ export default function Gallery() {
         <Text variant="body-sm" className="text-on-surface-variant">
           Component gallery, {scheme} theme
         </Text>
+        <Card>
+          <DailyBars data={GALLERY_DAILY} onPick={setPicked} selected={picked} />
+        </Card>
+        <Card>
+          <CategoryBars items={GALLERY_CATS} onPick={() => undefined} />
+        </Card>
         <MonthSwitcher month={month} onPrev={() => setMonth("2026-11")} onNext={() => setMonth("2026-12")} canNext={month !== demo.DEMO_MONTH} />
         <Card>
           <Text variant="label-md" className="text-on-surface-variant">

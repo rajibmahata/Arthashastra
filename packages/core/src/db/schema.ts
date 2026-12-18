@@ -58,7 +58,7 @@ const v5: string[] = [
   `CREATE TABLE ignored_accounts (${base}, institution TEXT NOT NULL, last4 TEXT NOT NULL, kind TEXT NOT NULL)`,
 ];
 
-// v6 (CR-033): the bank message behind a transaction, so the owner can check where a payment came from.
+// v6 (CR-039): the bank message behind a transaction, so the owner can check where a payment came from.
 // Device-only like sms_log, never synced: the text stays on the phone that read it, inside the encrypted
 // database, with long account or card numbers masked to the last 4 digits. device_flags holds one-off
 // markers of this device (here: the inbox was read again once to fill sms_source for older payments).

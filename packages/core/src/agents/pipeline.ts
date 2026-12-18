@@ -2,6 +2,7 @@
  * transactions arrive, daily, and when the app opens. Safe to run again at any time. */
 import type { LabelEnv } from "./label";
 import { labelPending } from "./label";
+import { applyCashTracking, cashTracking } from "./cash";
 import { notifyDue, raiseDueAlerts, type Notifier } from "./alerts";
 import { pairOwnMoves } from "./own-moves";
 import { confirmSips } from "./portfolio";
@@ -20,6 +21,7 @@ export interface PipelineReport {
 
 export async function runPipeline(env: LabelEnv, notifier: Notifier, now: number): Promise<PipelineReport> {
   const labels = await labelPending(env);
+  if (cashTracking(env.db)) await applyCashTracking(env); // ATM withdrawals are cash in hand, not spending
   const moves = await pairOwnMoves(env); // after labels: a match overrides a rule label, never your own
   const validated = await validate(env, now);
   const recurring = await detectRecurring(env, now);

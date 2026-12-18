@@ -324,7 +324,7 @@ describe("inbox sync (AC2.1, AC2.3)", () => {
   });
 });
 
-describe("source message behind a payment (CR-033)", () => {
+describe("source message behind a payment (CR-039)", () => {
   const body = "Rs 250.00 debited from A/c 501004567891234 to SWIGGY UPI Ref 633512345678";
 
   it("keeps sender, time and the text with the account number masked, on this device only", async () => {

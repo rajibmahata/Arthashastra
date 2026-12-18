@@ -42,7 +42,8 @@ export function formatINR(paise: number, opts: FormatOptions = {}): string {
   } else {
     const rupees = Math.trunc(abs / 100);
     const rest = abs % 100;
-    const showPaise = opts.paise === true || (rest !== 0 && !opts.compact);
+    // Compact rounds, except under Rs 100: a charge of Rs 17.70 or 40 paise is never shown as Rs 18 or Rs 0.
+    const showPaise = opts.paise === true || (rest !== 0 && (!opts.compact || abs < 10_000));
     body = `₹${groupIndian(rupees)}${showPaise ? `.${String(rest).padStart(2, "0")}` : ""}`;
     if (opts.compact && rest >= 50 && !showPaise) body = `₹${groupIndian(rupees + 1)}`;
   }

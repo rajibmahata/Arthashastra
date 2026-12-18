@@ -234,6 +234,8 @@ export interface NetWorth {
   totalPaise: number;
 }
 
+import { cashInHand } from "./cash";
+
 const sum = (db: SqlDb, sql: string): number => db.all<{ n: number | null }>(sql)[0]?.n ?? 0;
 
 /** What you own: holdings, other assets and the last known balance of each bank or wallet
@@ -242,8 +244,11 @@ export function netWorth(db: SqlDb): NetWorth {
   const holdingsPaise = sum(db, "SELECT sum(value_paise) AS n FROM holdings WHERE deleted = 0");
   const otherAssetsPaise = sum(db, "SELECT sum(value_paise) AS n FROM other_assets WHERE deleted = 0");
   let cashPaise = 0;
-  for (const a of db.all<{ id: string }>("SELECT id FROM accounts WHERE deleted = 0 AND kind IN ('bank','wallet')")) {
+  for (const a of db.all<{ id: string }>("SELECT id FROM accounts WHERE deleted = 0 AND kind IN ('bank','wallet') AND NOT (institution = 'Cash' AND source = 'manual')")) {
     cashPaise += lastBalance(db, a.id) ?? 0;
   }
+  // Cash in hand counts only when you track it, and never below zero.
+  const hand = cashInHand(db);
+  if (hand.tracking) cashPaise += Math.max(0, hand.inHandPaise);
   return { holdingsPaise, otherAssetsPaise, cashPaise, totalPaise: holdingsPaise + otherAssetsPaise + cashPaise };
 }

@@ -8,7 +8,7 @@ import { formatINR } from "../../lib/format";
 export default function Wealth() {
   const router = useRouter();
   const { data: w } = useView((db) => wealthView(db));
-  const missing = w ? w.accounts.filter((a) => a.balancePaise === null).length : 0;
+  const missing = w ? w.accounts.filter((a) => a.balancePaise === null && !a.isCash).length : 0;
   return (
     <TabScreen title="Wealth">
       {w?.empty ? (
@@ -32,7 +32,7 @@ export default function Wealth() {
               </View>
               <Card>
                 {w.accounts.map((a) => (
-                  <AccountBalanceRow key={a.id} name={a.name} last4={a.last4} balancePaise={a.balancePaise} balanceDay={a.balanceDay} needsReview={a.needsReview} onPress={() => router.push("/accounts")} />
+                  <AccountBalanceRow key={a.id} name={a.name} last4={a.last4} balancePaise={a.balancePaise} balanceDay={a.balanceDay} needsReview={a.needsReview} cash={a.isCash} onPress={() => router.push(a.isCash ? "/cash" : "/accounts")} />
                 ))}
               </Card>
               <Text variant="body-sm" className="text-on-surface-variant">

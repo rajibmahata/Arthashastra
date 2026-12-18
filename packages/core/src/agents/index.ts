@@ -15,6 +15,8 @@ export * from "./validate";
 export * from "./accounts";
 export * from "./own-moves";
 export * from "./savings";
+export * from "./unusual";
+export * from "./cash";
 export { institutionName } from "./sms-headers";
 export * from "./pipeline";
 export * from "./portfolio";

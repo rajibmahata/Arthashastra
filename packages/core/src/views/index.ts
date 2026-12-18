@@ -5,6 +5,7 @@ import { addDays, addMonths, dayDiff } from "../agents/days";
 import { istDay } from "../agents/ledger";
 import { institutionName } from "../agents/sms-headers";
 import { openAlerts, textFor } from "../agents/alerts";
+import { cashInHand } from "../agents/cash";
 import { netWorth, type NetWorth } from "../agents/portfolio";
 
 export const MODULE = "views" as const;
@@ -295,6 +296,8 @@ export interface WealthAccount {
   /** The day that balance was given. It is not a live bank balance. */
   balanceDay: string | null;
   needsReview: boolean;
+  /** The Cash wallet: its figure is cash in hand, not a bank balance. */
+  isCash: boolean;
 }
 
 /** One slice of what you own, as a whole percent (the slices add up to 100). */
@@ -345,16 +348,24 @@ export function wealthView(db: SqlDb): WealthView {
     ...others.map((r) => ({ id: str(r["id"]), name: str(r["name"]), kind: str(r["kind"]), source: "Excel tracker", asOf: "", valuePaise: num(r["value_paise"]) })),
   ].sort((a, b) => b.valuePaise - a.valuePaise);
   const loansPaise = db.all<{ n: number | null }>("SELECT sum(principal_paise) AS n FROM loans WHERE deleted = 0")[0]?.n ?? 0;
+  const hand = cashInHand(db);
   const accounts: WealthAccount[] = db
-    .all<Row>("SELECT id, display_name, institution, last4, kind, needs_review FROM accounts WHERE deleted = 0 AND kind IN ('bank','wallet') ORDER BY institution, id")
-    .map((a) => ({
-      id: str(a["id"]),
-      name: str(a["display_name"]) || str(a["institution"]),
-      kind: str(a["kind"]),
-      last4: typeof a["last4"] === "string" ? a["last4"] : null,
-      needsReview: num(a["needs_review"]) === 1,
-      ...balanceOf(db, str(a["id"])),
-    }))
+    .all<Row>("SELECT id, display_name, institution, last4, kind, needs_review, source FROM accounts WHERE deleted = 0 AND kind IN ('bank','wallet') ORDER BY institution, id")
+    .flatMap((a) => {
+      const isCash = str(a["institution"]) === "Cash" && str(a["source"]) === "manual";
+      if (isCash && !hand.tracking && hand.entries === 0) return [];
+      return [
+        {
+          id: str(a["id"]),
+          name: str(a["display_name"]) || str(a["institution"]),
+          kind: str(a["kind"]),
+          last4: typeof a["last4"] === "string" ? a["last4"] : null,
+          needsReview: num(a["needs_review"]) === 1,
+          isCash,
+          ...(isCash ? { balancePaise: hand.tracking ? hand.inHandPaise : null, balanceDay: null } : balanceOf(db, str(a["id"]))),
+        },
+      ];
+    })
     .sort((x, y) => Number(y.balancePaise !== null) - Number(x.balancePaise !== null) || (y.balancePaise ?? 0) - (x.balancePaise ?? 0));
   const parts = [
     { key: "cash" as const, label: "Bank and cash", paise: nw.cashPaise },
