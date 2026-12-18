@@ -88,7 +88,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(sync_router.push_router, prefix="/api/v1")
     app.include_router(sync_router.snapshot_router, prefix="/api/v1")
     app.include_router(inbox.router, prefix="/api/v1")
-    app.include_router(inbox.shortcut_router, prefix="/api/v1")
+    if settings.shortcut_enabled:
+        app.include_router(inbox.shortcut_router, prefix="/api/v1")
     return app
 
 

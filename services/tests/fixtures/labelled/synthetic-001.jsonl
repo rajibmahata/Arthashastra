@@ -1,0 +1,342 @@
+{"text": "SWIGGY", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 34200, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "ZOMATO", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 51800, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "DOMINOS PIZZA", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 64900, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "MCDONALDS", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 28700, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "STARBUCKS COFFEE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 41000, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "KFC", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 53000, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "BURGER KING", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 36500, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "CAFE COFFEE DAY", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 22000, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "HALDIRAMS", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 46000, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "BARBEQUE NATION", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 215000, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "PIZZA HUT", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 79900, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "SUBWAY", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 33000, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "BEHROUZ BIRYANI", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 59000, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "EATFIT", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 24900, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "THIRD WAVE COFFEE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 38000, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "BIGBASKET", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 184000, "kind": "merchant", "flow_type": "spending", "category": "spending.groceries"}
+{"text": "BLINKIT", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 61200, "kind": "merchant", "flow_type": "spending", "category": "spending.groceries"}
+{"text": "ZEPTO", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 43800, "kind": "merchant", "flow_type": "spending", "category": "spending.groceries"}
+{"text": "DMART", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 231000, "kind": "merchant", "flow_type": "spending", "category": "spending.groceries"}
+{"text": "RELIANCE FRESH", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 129000, "kind": "merchant", "flow_type": "spending", "category": "spending.groceries"}
+{"text": "JIOMART", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 97500, "kind": "merchant", "flow_type": "spending", "category": "spending.groceries"}
+{"text": "SWIGGY INSTAMART", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 54000, "kind": "merchant", "flow_type": "spending", "category": "spending.groceries"}
+{"text": "MORE SUPERMARKET", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 112000, "kind": "merchant", "flow_type": "spending", "category": "spending.groceries"}
+{"text": "NATURES BASKET", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 176000, "kind": "merchant", "flow_type": "spending", "category": "spending.groceries"}
+{"text": "SPENCERS RETAIL", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 89000, "kind": "merchant", "flow_type": "spending", "category": "spending.groceries"}
+{"text": "UBER INDIA", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 23800, "kind": "merchant", "flow_type": "spending", "category": "spending.transport_and_fuel"}
+{"text": "OLA CABS", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 19500, "kind": "merchant", "flow_type": "spending", "category": "spending.transport_and_fuel"}
+{"text": "RAPIDO", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 7400, "kind": "merchant", "flow_type": "spending", "category": "spending.transport_and_fuel"}
+{"text": "INDIAN OIL PETROL PUMP", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 200000, "kind": "merchant", "flow_type": "spending", "category": "spending.transport_and_fuel"}
+{"text": "HP PETROL PUMP", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 150000, "kind": "merchant", "flow_type": "spending", "category": "spending.transport_and_fuel"}
+{"text": "BHARAT PETROLEUM", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 180000, "kind": "merchant", "flow_type": "spending", "category": "spending.transport_and_fuel"}
+{"text": "SHELL FUEL STATION", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 250000, "kind": "merchant", "flow_type": "spending", "category": "spending.transport_and_fuel"}
+{"text": "FASTAG RECHARGE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 100000, "kind": "merchant", "flow_type": "spending", "category": "spending.transport_and_fuel"}
+{"text": "IRCTC", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 84500, "kind": "merchant", "flow_type": "spending", "category": "spending.transport_and_fuel"}
+{"text": "DELHI METRO RECHARGE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 50000, "kind": "merchant", "flow_type": "spending", "category": "spending.transport_and_fuel"}
+{"text": "NAMMA METRO", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 20000, "kind": "merchant", "flow_type": "spending", "category": "spending.transport_and_fuel"}
+{"text": "REDBUS", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 78000, "kind": "merchant", "flow_type": "spending", "category": "spending.transport_and_fuel"}
+{"text": "BMTC BUS PASS", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 105000, "kind": "merchant", "flow_type": "spending", "category": "spending.transport_and_fuel"}
+{"text": "AMAZON PAY", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 189900, "kind": "merchant", "flow_type": "spending", "category": "spending.shopping"}
+{"text": "FLIPKART", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 249900, "kind": "merchant", "flow_type": "spending", "category": "spending.shopping"}
+{"text": "MYNTRA", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 159900, "kind": "merchant", "flow_type": "spending", "category": "spending.shopping"}
+{"text": "AJIO", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 129900, "kind": "merchant", "flow_type": "spending", "category": "spending.shopping"}
+{"text": "NYKAA", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 89900, "kind": "merchant", "flow_type": "spending", "category": "spending.shopping"}
+{"text": "DECATHLON", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 320000, "kind": "merchant", "flow_type": "spending", "category": "spending.shopping"}
+{"text": "CROMA", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 749000, "kind": "merchant", "flow_type": "spending", "category": "spending.shopping"}
+{"text": "RELIANCE DIGITAL", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 1299000, "kind": "merchant", "flow_type": "spending", "category": "spending.shopping"}
+{"text": "LIFESTYLE STORES", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 210000, "kind": "merchant", "flow_type": "spending", "category": "spending.shopping"}
+{"text": "WESTSIDE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 175000, "kind": "merchant", "flow_type": "spending", "category": "spending.shopping"}
+{"text": "MEESHO", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 39900, "kind": "merchant", "flow_type": "spending", "category": "spending.shopping"}
+{"text": "IKEA INDIA", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 560000, "kind": "merchant", "flow_type": "spending", "category": "spending.shopping"}
+{"text": "PEPPERFRY", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 890000, "kind": "merchant", "flow_type": "spending", "category": "spending.shopping"}
+{"text": "AIRTEL POSTPAID", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 74900, "kind": "merchant", "flow_type": "spending", "category": "spending.bills_and_utilities"}
+{"text": "JIO RECHARGE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 29900, "kind": "merchant", "flow_type": "spending", "category": "spending.bills_and_utilities"}
+{"text": "VODAFONE IDEA", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 39900, "kind": "merchant", "flow_type": "spending", "category": "spending.bills_and_utilities"}
+{"text": "BSES RAJDHANI", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 184000, "kind": "merchant", "flow_type": "spending", "category": "spending.bills_and_utilities"}
+{"text": "TATA POWER", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 221000, "kind": "merchant", "flow_type": "spending", "category": "spending.bills_and_utilities"}
+{"text": "BESCOM ELECTRICITY", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 96000, "kind": "merchant", "flow_type": "spending", "category": "spending.bills_and_utilities"}
+{"text": "MAHANAGAR GAS", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 54000, "kind": "merchant", "flow_type": "spending", "category": "spending.bills_and_utilities"}
+{"text": "ACT FIBERNET", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 117900, "kind": "merchant", "flow_type": "spending", "category": "spending.bills_and_utilities"}
+{"text": "TATA PLAY", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 45000, "kind": "merchant", "flow_type": "spending", "category": "spending.bills_and_utilities"}
+{"text": "BILLDESK WATER BOARD", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 32000, "kind": "merchant", "flow_type": "spending", "category": "spending.bills_and_utilities"}
+{"text": "INDRAPRASTHA GAS", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 41000, "kind": "merchant", "flow_type": "spending", "category": "spending.bills_and_utilities"}
+{"text": "BSNL BROADBAND", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 59900, "kind": "merchant", "flow_type": "spending", "category": "spending.bills_and_utilities"}
+{"text": "NETFLIX", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 64900, "kind": "merchant", "flow_type": "spending", "category": "spending.subscriptions"}
+{"text": "SPOTIFY", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 11900, "kind": "merchant", "flow_type": "spending", "category": "spending.subscriptions"}
+{"text": "AMAZON PRIME", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 149900, "kind": "merchant", "flow_type": "spending", "category": "spending.subscriptions"}
+{"text": "HOTSTAR", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 89900, "kind": "merchant", "flow_type": "spending", "category": "spending.subscriptions"}
+{"text": "YOUTUBE PREMIUM", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 12900, "kind": "merchant", "flow_type": "spending", "category": "spending.subscriptions"}
+{"text": "GOOGLE ONE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 13000, "kind": "merchant", "flow_type": "spending", "category": "spending.subscriptions"}
+{"text": "APPLE ICLOUD", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 7500, "kind": "merchant", "flow_type": "spending", "category": "spending.subscriptions"}
+{"text": "SONYLIV", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 69900, "kind": "merchant", "flow_type": "spending", "category": "spending.subscriptions"}
+{"text": "LINKEDIN PREMIUM", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 199000, "kind": "merchant", "flow_type": "spending", "category": "spending.subscriptions"}
+{"text": "CHATGPT SUBSCRIPTION", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 199900, "kind": "merchant", "flow_type": "spending", "category": "spending.subscriptions"}
+{"text": "ZEE5", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 49900, "kind": "merchant", "flow_type": "spending", "category": "spending.subscriptions"}
+{"text": "CANVA PRO", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 49900, "kind": "merchant", "flow_type": "spending", "category": "spending.subscriptions"}
+{"text": "APOLLO PHARMACY", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 84000, "kind": "merchant", "flow_type": "spending", "category": "spending.health"}
+{"text": "PHARMEASY", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 62000, "kind": "merchant", "flow_type": "spending", "category": "spending.health"}
+{"text": "1MG", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 41000, "kind": "merchant", "flow_type": "spending", "category": "spending.health"}
+{"text": "NETMEDS", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 53000, "kind": "merchant", "flow_type": "spending", "category": "spending.health"}
+{"text": "PRACTO", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 60000, "kind": "merchant", "flow_type": "spending", "category": "spending.health"}
+{"text": "MEDPLUS", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 27500, "kind": "merchant", "flow_type": "spending", "category": "spending.health"}
+{"text": "LAL PATHLABS", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 145000, "kind": "merchant", "flow_type": "spending", "category": "spending.health"}
+{"text": "THYROCARE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 98000, "kind": "merchant", "flow_type": "spending", "category": "spending.health"}
+{"text": "FORTIS HOSPITAL", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 320000, "kind": "merchant", "flow_type": "spending", "category": "spending.health"}
+{"text": "CULTFIT", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 150000, "kind": "merchant", "flow_type": "spending", "category": "spending.health"}
+{"text": "BOOKMYSHOW", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 78000, "kind": "merchant", "flow_type": "spending", "category": "spending.entertainment"}
+{"text": "PVR CINEMAS", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 64000, "kind": "merchant", "flow_type": "spending", "category": "spending.entertainment"}
+{"text": "INOX MOVIES", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 56000, "kind": "merchant", "flow_type": "spending", "category": "spending.entertainment"}
+{"text": "DREAM11", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 20000, "kind": "merchant", "flow_type": "spending", "category": "spending.entertainment"}
+{"text": "STEAM GAMES", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 89900, "kind": "merchant", "flow_type": "spending", "category": "spending.entertainment"}
+{"text": "PLAYSTATION STORE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 199900, "kind": "merchant", "flow_type": "spending", "category": "spending.entertainment"}
+{"text": "MAKEMYTRIP", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 684000, "kind": "merchant", "flow_type": "spending", "category": "spending.travel"}
+{"text": "GOIBIBO", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 512000, "kind": "merchant", "flow_type": "spending", "category": "spending.travel"}
+{"text": "INDIGO AIRLINES", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 556000, "kind": "merchant", "flow_type": "spending", "category": "spending.travel"}
+{"text": "AIR INDIA", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 824000, "kind": "merchant", "flow_type": "spending", "category": "spending.travel"}
+{"text": "OYO ROOMS", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 199900, "kind": "merchant", "flow_type": "spending", "category": "spending.travel"}
+{"text": "AIRBNB", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 740000, "kind": "merchant", "flow_type": "spending", "category": "spending.travel"}
+{"text": "CLEARTRIP", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 432000, "kind": "merchant", "flow_type": "spending", "category": "spending.travel"}
+{"text": "VISTARA", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 610000, "kind": "merchant", "flow_type": "spending", "category": "spending.travel"}
+{"text": "YATRA ONLINE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 390000, "kind": "merchant", "flow_type": "spending", "category": "spending.travel"}
+{"text": "LIC PREMIUM", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 1200000, "kind": "merchant", "flow_type": "spending", "category": "spending.insurance"}
+{"text": "HDFC LIFE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 1500000, "kind": "merchant", "flow_type": "spending", "category": "spending.insurance"}
+{"text": "ICICI PRUDENTIAL LIFE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 900000, "kind": "merchant", "flow_type": "spending", "category": "spending.insurance"}
+{"text": "STAR HEALTH INSURANCE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 1450000, "kind": "merchant", "flow_type": "spending", "category": "spending.insurance"}
+{"text": "ACKO INSURANCE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 520000, "kind": "merchant", "flow_type": "spending", "category": "spending.insurance"}
+{"text": "DIGIT INSURANCE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 310000, "kind": "merchant", "flow_type": "spending", "category": "spending.insurance"}
+{"text": "UDEMY", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 44900, "kind": "merchant", "flow_type": "spending", "category": "spending.education"}
+{"text": "BYJUS", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 1200000, "kind": "merchant", "flow_type": "spending", "category": "spending.education"}
+{"text": "COURSERA", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 330000, "kind": "merchant", "flow_type": "spending", "category": "spending.education"}
+{"text": "UNACADEMY", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 199900, "kind": "merchant", "flow_type": "spending", "category": "spending.education"}
+{"text": "SCHOOL FEE PAYMENT", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 2500000, "kind": "merchant", "flow_type": "spending", "category": "spending.education"}
+{"text": "COLLEGE FEES", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 6000000, "kind": "merchant", "flow_type": "spending", "category": "spending.education"}
+{"text": "URBAN COMPANY", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 89900, "kind": "merchant", "flow_type": "spending", "category": "spending.personal_care"}
+{"text": "LOOKS SALON", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 75000, "kind": "merchant", "flow_type": "spending", "category": "spending.personal_care"}
+{"text": "NATURALS SALON", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 120000, "kind": "merchant", "flow_type": "spending", "category": "spending.personal_care"}
+{"text": "TONI AND GUY", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 185000, "kind": "merchant", "flow_type": "spending", "category": "spending.personal_care"}
+{"text": "JAWED HABIB", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 60000, "kind": "merchant", "flow_type": "spending", "category": "spending.personal_care"}
+{"text": "NOBROKER", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 150000, "kind": "merchant", "flow_type": "spending", "category": "spending.rent_and_housing"}
+{"text": "SOCIETY MAINTENANCE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 320000, "kind": "merchant", "flow_type": "spending", "category": "spending.rent_and_housing"}
+{"text": "MYGATE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 45000, "kind": "merchant", "flow_type": "spending", "category": "spending.rent_and_housing"}
+{"text": "APARTMENT ASSOCIATION", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 280000, "kind": "merchant", "flow_type": "spending", "category": "spending.rent_and_housing"}
+{"text": "ATM WDL", "codes": ["ATM"], "mode": "atm", "direction": "debit", "amount_paise": 200000, "kind": "merchant", "flow_type": "spending", "category": "spending.cash"}
+{"text": "ATM CASH WITHDRAWAL", "codes": ["ATM"], "mode": "atm", "direction": "debit", "amount_paise": 500000, "kind": "merchant", "flow_type": "spending", "category": "spending.cash"}
+{"text": "NFS CASH WDL", "codes": ["ATM"], "mode": "atm", "direction": "debit", "amount_paise": 1000000, "kind": "merchant", "flow_type": "spending", "category": "spending.cash"}
+{"text": "ATM WDL MG ROAD", "codes": ["ATM"], "mode": "atm", "direction": "debit", "amount_paise": 300000, "kind": "merchant", "flow_type": "spending", "category": "spending.cash"}
+{"text": "CASH WITHDRAWAL SELF", "codes": ["ATM"], "mode": "atm", "direction": "debit", "amount_paise": 400000, "kind": "merchant", "flow_type": "spending", "category": "spending.cash"}
+{"text": "ANNUAL FEE CREDIT CARD", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 118000, "kind": "merchant", "flow_type": "spending", "category": "spending.fees_and_charges"}
+{"text": "SMS CHARGES", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 1770, "kind": "merchant", "flow_type": "spending", "category": "spending.fees_and_charges"}
+{"text": "DEBIT CARD ANNUAL FEE", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 35400, "kind": "merchant", "flow_type": "spending", "category": "spending.fees_and_charges"}
+{"text": "MIN BAL PENALTY", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 59000, "kind": "merchant", "flow_type": "spending", "category": "spending.fees_and_charges"}
+{"text": "CHEQUE BOOK CHARGES", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 11800, "kind": "merchant", "flow_type": "spending", "category": "spending.fees_and_charges"}
+{"text": "LATE PAYMENT CHARGES", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 95000, "kind": "merchant", "flow_type": "spending", "category": "spending.fees_and_charges"}
+{"text": "INCOME TAX PAYMENT", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 4000000, "kind": "merchant", "flow_type": "spending", "category": "spending.tax"}
+{"text": "ADVANCE TAX", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 2500000, "kind": "merchant", "flow_type": "spending", "category": "spending.tax"}
+{"text": "GST PAYMENT", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 800000, "kind": "merchant", "flow_type": "spending", "category": "spending.tax"}
+{"text": "GIVEINDIA", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 100000, "kind": "merchant", "flow_type": "spending", "category": "spending.gifts_and_donations"}
+{"text": "CRY DONATION", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 50000, "kind": "merchant", "flow_type": "spending", "category": "spending.gifts_and_donations"}
+{"text": "TEMPLE TRUST DONATION", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 110000, "kind": "merchant", "flow_type": "spending", "category": "spending.gifts_and_donations"}
+{"text": "PM CARES", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 200000, "kind": "merchant", "flow_type": "spending", "category": "spending.gifts_and_donations"}
+{"text": "SHREE GANESH KIRANA", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 64000, "kind": "merchant", "flow_type": "spending", "category": "spending.groceries"}
+{"text": "SAI SUPER MARKET", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 132000, "kind": "merchant", "flow_type": "spending", "category": "spending.groceries"}
+{"text": "NEW BOMBAY PROVISION STORE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 78000, "kind": "merchant", "flow_type": "spending", "category": "spending.groceries"}
+{"text": "LAKSHMI STORES", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 45000, "kind": "merchant", "flow_type": "spending", "category": "spending.groceries"}
+{"text": "FRESH VEG CORNER", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 21000, "kind": "merchant", "flow_type": "spending", "category": "spending.groceries"}
+{"text": "ANNAPURNA GENERAL STORE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 56000, "kind": "merchant", "flow_type": "spending", "category": "spending.groceries"}
+{"text": "RAJU MILK DAIRY", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 14000, "kind": "merchant", "flow_type": "spending", "category": "spending.groceries"}
+{"text": "BALAJI FRUITS", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 26000, "kind": "merchant", "flow_type": "spending", "category": "spending.groceries"}
+{"text": "HOTEL SAGAR", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 48000, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "MAA TARA RESTAURANT", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 69000, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "CHAI SUTTA BAR", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 12000, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "ANDHRA MESS", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 25000, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "DOSA CORNER", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 16000, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "PUNJABI DHABA", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 52000, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "SWEET HOUSE BAKERY", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 34000, "kind": "merchant", "flow_type": "spending", "category": "spending.food_and_dining"}
+{"text": "SRI SAI MEDICALS", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 38000, "kind": "merchant", "flow_type": "spending", "category": "spending.health"}
+{"text": "CITY CLINIC", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 50000, "kind": "merchant", "flow_type": "spending", "category": "spending.health"}
+{"text": "DR MEHTA DENTAL CARE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 180000, "kind": "merchant", "flow_type": "spending", "category": "spending.health"}
+{"text": "LIFELINE DIAGNOSTICS", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 120000, "kind": "merchant", "flow_type": "spending", "category": "spending.health"}
+{"text": "MAHAVIR PHARMA", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 29500, "kind": "merchant", "flow_type": "spending", "category": "spending.health"}
+{"text": "KRISHNA AUTO SERVICE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 145000, "kind": "merchant", "flow_type": "spending", "category": "spending.transport_and_fuel"}
+{"text": "SHARMA TYRES", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 320000, "kind": "merchant", "flow_type": "spending", "category": "spending.transport_and_fuel"}
+{"text": "CITY PARKING", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 4000, "kind": "merchant", "flow_type": "spending", "category": "spending.transport_and_fuel"}
+{"text": "TOLL PLAZA", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 13500, "kind": "merchant", "flow_type": "spending", "category": "spending.transport_and_fuel"}
+{"text": "QUICK CAR WASH", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 30000, "kind": "merchant", "flow_type": "spending", "category": "spending.transport_and_fuel"}
+{"text": "R K ENTERPRISES", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 230000, "kind": "merchant", "flow_type": "spending", "category": "spending.shopping"}
+{"text": "NEW FASHION HOUSE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 150000, "kind": "merchant", "flow_type": "spending", "category": "spending.shopping"}
+{"text": "GOLDEN MOBILES", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 89900, "kind": "merchant", "flow_type": "spending", "category": "spending.shopping"}
+{"text": "SUPER ELECTRONICS", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 340000, "kind": "merchant", "flow_type": "spending", "category": "spending.shopping"}
+{"text": "STATIONERY WORLD", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 22000, "kind": "merchant", "flow_type": "spending", "category": "spending.shopping"}
+{"text": "9876543210@ybl", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 150000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "9123456780@paytm", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 80000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "8800112233@okicici", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 35000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "7000123456@axl", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 200000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "9988776655@oksbi", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 60000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "9090909090@ibl", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 25000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "9811122233@okhdfcbank", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 120000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "7878787878@ybl", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 40000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "RAHUL KUMAR", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 100000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "PRIYA SHARMA", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 50000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "AMIT PATEL", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 250000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "SNEHA REDDY", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 75000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "VIKRAM SINGH", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 180000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "ANJALI NAIR", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 30000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "MOHAMMED IRFAN", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 120000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "DEEPAK VERMA", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 90000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "KAVITA IYER", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 65000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "SURESH BABU", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 110000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "MOTHER", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 500000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.family"}
+{"text": "FATHER", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 300000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.family"}
+{"text": "PAPA", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 200000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.family"}
+{"text": "MUMMY", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 150000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.family"}
+{"text": "BHAIYA", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 100000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.family"}
+{"text": "DIDI", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 80000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.family"}
+{"text": "WIFE", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 250000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.family"}
+{"text": "HUSBAND", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 220000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.family"}
+{"text": "BROTHER", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 120000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.family"}
+{"text": "SISTER", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 90000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.family"}
+{"text": "RENT FOR DEC", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 1800000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.rent_to_landlord"}
+{"text": "HOUSE RENT PAYMENT", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 2200000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.rent_to_landlord"}
+{"text": "RENT NOV 2026", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 1500000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.rent_to_landlord"}
+{"text": "FLAT RENT", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 2500000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.rent_to_landlord"}
+{"text": "LOAN TO FRIEND", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 500000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.lending"}
+{"text": "BORROWED RETURN", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 300000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.lending"}
+{"text": "HAND LOAN", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 1000000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.lending"}
+{"text": "BAJAJ FINANCE EMI", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 1523400, "kind": "merchant", "flow_type": "emi", "category": "emi.personal_loan"}
+{"text": "TATA CAPITAL EMI", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 820000, "kind": "merchant", "flow_type": "emi", "category": "emi.personal_loan"}
+{"text": "HDB FINANCIAL EMI", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 650000, "kind": "merchant", "flow_type": "emi", "category": "emi.personal_loan"}
+{"text": "FULLERTON INDIA EMI", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 740000, "kind": "merchant", "flow_type": "emi", "category": "emi.personal_loan"}
+{"text": "MONEYVIEW EMI", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 430000, "kind": "merchant", "flow_type": "emi", "category": "emi.personal_loan"}
+{"text": "KREDITBEE EMI", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 280000, "kind": "merchant", "flow_type": "emi", "category": "emi.personal_loan"}
+{"text": "NACH DEBIT PERSONAL LOAN", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 910000, "kind": "merchant", "flow_type": "emi", "category": "emi.personal_loan"}
+{"text": "HDFC HOME LOAN EMI", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 4200000, "kind": "merchant", "flow_type": "emi", "category": "emi.home_loan"}
+{"text": "SBI HOME LOAN EMI", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 3850000, "kind": "merchant", "flow_type": "emi", "category": "emi.home_loan"}
+{"text": "LIC HOUSING FINANCE EMI", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 3100000, "kind": "merchant", "flow_type": "emi", "category": "emi.home_loan"}
+{"text": "ICICI HOME LOAN EMI", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 4500000, "kind": "merchant", "flow_type": "emi", "category": "emi.home_loan"}
+{"text": "PNB HOUSING EMI", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 2700000, "kind": "merchant", "flow_type": "emi", "category": "emi.home_loan"}
+{"text": "HDFC CAR LOAN EMI", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 1650000, "kind": "merchant", "flow_type": "emi", "category": "emi.car_loan"}
+{"text": "MAHINDRA FINANCE EMI", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 1420000, "kind": "merchant", "flow_type": "emi", "category": "emi.car_loan"}
+{"text": "TOYOTA FINANCIAL EMI", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 1890000, "kind": "merchant", "flow_type": "emi", "category": "emi.car_loan"}
+{"text": "AUTO LOAN EMI", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 1200000, "kind": "merchant", "flow_type": "emi", "category": "emi.car_loan"}
+{"text": "EDUCATION LOAN EMI", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 980000, "kind": "merchant", "flow_type": "emi", "category": "emi.education_loan"}
+{"text": "SBI EDU LOAN EMI", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 760000, "kind": "merchant", "flow_type": "emi", "category": "emi.education_loan"}
+{"text": "CREDIT CARD EMI", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 420000, "kind": "merchant", "flow_type": "emi", "category": "emi.card_emi"}
+{"text": "HDFC CARD EMI CONVERSION", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 310000, "kind": "merchant", "flow_type": "emi", "category": "emi.card_emi"}
+{"text": "AMAZON PAY EMI", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 290000, "kind": "merchant", "flow_type": "emi", "category": "emi.card_emi"}
+{"text": "ACH D LOAN EMI", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 540000, "kind": "merchant", "flow_type": "emi", "category": "emi.emi"}
+{"text": "ECS LOAN RECOVERY", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 380000, "kind": "merchant", "flow_type": "emi", "category": "emi.emi"}
+{"text": "EMI AUTO DEBIT", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 610000, "kind": "merchant", "flow_type": "emi", "category": "emi.emi"}
+{"text": "ZERODHA COIN SIP", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 500000, "kind": "merchant", "flow_type": "investment", "category": "investment.mutual_funds"}
+{"text": "GROWW MUTUAL FUND", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 1000000, "kind": "merchant", "flow_type": "investment", "category": "investment.mutual_funds"}
+{"text": "SIP HDFC MUTUAL FUND", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 300000, "kind": "merchant", "flow_type": "investment", "category": "investment.mutual_funds"}
+{"text": "ICICI PRUDENTIAL MF SIP", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 500000, "kind": "merchant", "flow_type": "investment", "category": "investment.mutual_funds"}
+{"text": "KUVERA", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 200000, "kind": "merchant", "flow_type": "investment", "category": "investment.mutual_funds"}
+{"text": "PAYTM MONEY SIP", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 100000, "kind": "merchant", "flow_type": "investment", "category": "investment.mutual_funds"}
+{"text": "SBI MUTUAL FUND", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 400000, "kind": "merchant", "flow_type": "investment", "category": "investment.mutual_funds"}
+{"text": "AXIS MUTUAL FUND SIP", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 250000, "kind": "merchant", "flow_type": "investment", "category": "investment.mutual_funds"}
+{"text": "NIPPON INDIA MF", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 350000, "kind": "merchant", "flow_type": "investment", "category": "investment.mutual_funds"}
+{"text": "MIRAE ASSET SIP", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 500000, "kind": "merchant", "flow_type": "investment", "category": "investment.mutual_funds"}
+{"text": "PARAG PARIKH FLEXI CAP", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 700000, "kind": "merchant", "flow_type": "investment", "category": "investment.mutual_funds"}
+{"text": "UTI MUTUAL FUND", "codes": ["NACH"], "mode": "nach", "direction": "debit", "amount_paise": 150000, "kind": "merchant", "flow_type": "investment", "category": "investment.mutual_funds"}
+{"text": "ZERODHA BROKING", "codes": ["NEFT"], "mode": "neft", "direction": "debit", "amount_paise": 2500000, "kind": "merchant", "flow_type": "investment", "category": "investment.stocks_and_etfs"}
+{"text": "UPSTOX", "codes": ["NEFT"], "mode": "neft", "direction": "debit", "amount_paise": 1500000, "kind": "merchant", "flow_type": "investment", "category": "investment.stocks_and_etfs"}
+{"text": "ANGEL ONE", "codes": ["NEFT"], "mode": "neft", "direction": "debit", "amount_paise": 1200000, "kind": "merchant", "flow_type": "investment", "category": "investment.stocks_and_etfs"}
+{"text": "GROWW STOCKS", "codes": ["NEFT"], "mode": "neft", "direction": "debit", "amount_paise": 800000, "kind": "merchant", "flow_type": "investment", "category": "investment.stocks_and_etfs"}
+{"text": "ICICI DIRECT", "codes": ["NEFT"], "mode": "neft", "direction": "debit", "amount_paise": 3000000, "kind": "merchant", "flow_type": "investment", "category": "investment.stocks_and_etfs"}
+{"text": "5PAISA", "codes": ["NEFT"], "mode": "neft", "direction": "debit", "amount_paise": 500000, "kind": "merchant", "flow_type": "investment", "category": "investment.stocks_and_etfs"}
+{"text": "PPF DEPOSIT", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 1250000, "kind": "merchant", "flow_type": "investment", "category": "investment.ppf"}
+{"text": "PUBLIC PROVIDENT FUND", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 500000, "kind": "merchant", "flow_type": "investment", "category": "investment.ppf"}
+{"text": "PPF ACCOUNT CREDIT", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 15000000, "kind": "merchant", "flow_type": "investment", "category": "investment.ppf"}
+{"text": "NPS TIER 1 CONTRIBUTION", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 500000, "kind": "merchant", "flow_type": "investment", "category": "investment.nps"}
+{"text": "NATIONAL PENSION SYSTEM", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 400000, "kind": "merchant", "flow_type": "investment", "category": "investment.nps"}
+{"text": "NPS TRUST", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 600000, "kind": "merchant", "flow_type": "investment", "category": "investment.nps"}
+{"text": "EPF VOLUNTARY CONTRIBUTION", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 300000, "kind": "merchant", "flow_type": "investment", "category": "investment.epf"}
+{"text": "VPF CONTRIBUTION", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 500000, "kind": "merchant", "flow_type": "investment", "category": "investment.epf"}
+{"text": "FIXED DEPOSIT OPENING", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 10000000, "kind": "merchant", "flow_type": "investment", "category": "investment.fd_and_rd"}
+{"text": "RD INSTALMENT", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 500000, "kind": "merchant", "flow_type": "investment", "category": "investment.fd_and_rd"}
+{"text": "FD BOOKING", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 5000000, "kind": "merchant", "flow_type": "investment", "category": "investment.fd_and_rd"}
+{"text": "RECURRING DEPOSIT", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 200000, "kind": "merchant", "flow_type": "investment", "category": "investment.fd_and_rd"}
+{"text": "SOVEREIGN GOLD BOND", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 6000000, "kind": "merchant", "flow_type": "investment", "category": "investment.gold"}
+{"text": "DIGITAL GOLD", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 300000, "kind": "merchant", "flow_type": "investment", "category": "investment.gold"}
+{"text": "TANISHQ", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 4500000, "kind": "merchant", "flow_type": "investment", "category": "investment.gold"}
+{"text": "AUGMONT GOLD", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 200000, "kind": "merchant", "flow_type": "investment", "category": "investment.gold"}
+{"text": "MALABAR GOLD", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 3800000, "kind": "merchant", "flow_type": "investment", "category": "investment.gold"}
+{"text": "HDFC CREDIT CARD PAYMENT", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 1840000, "kind": "merchant", "own_payment_id_kind": "card", "flow_type": "own_move", "category": "own_move.credit_card_bill"}
+{"text": "ICICI CARD BILL PAYMENT", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 2210000, "kind": "merchant", "own_payment_id_kind": "card", "flow_type": "own_move", "category": "own_move.credit_card_bill"}
+{"text": "SBI CARD PAYMENT", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 980000, "kind": "merchant", "own_payment_id_kind": "card", "flow_type": "own_move", "category": "own_move.credit_card_bill"}
+{"text": "AXIS CC BILL", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 1430000, "kind": "merchant", "own_payment_id_kind": "card", "flow_type": "own_move", "category": "own_move.credit_card_bill"}
+{"text": "CC PAYMENT BILLDESK", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 760000, "kind": "merchant", "own_payment_id_kind": "card", "flow_type": "own_move", "category": "own_move.credit_card_bill"}
+{"text": "CRED CREDIT CARD BILL", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 2600000, "kind": "merchant", "own_payment_id_kind": "card", "flow_type": "own_move", "category": "own_move.credit_card_bill"}
+{"text": "KOTAK CREDIT CARD BILL", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 1120000, "kind": "merchant", "own_payment_id_kind": "card", "flow_type": "own_move", "category": "own_move.credit_card_bill"}
+{"text": "AMEX CARD PAYMENT", "codes": [], "mode": "other", "direction": "debit", "amount_paise": 3100000, "kind": "merchant", "own_payment_id_kind": "card", "flow_type": "own_move", "category": "own_move.credit_card_bill"}
+{"text": "SELF TRANSFER", "codes": ["NEFT"], "mode": "neft", "direction": "debit", "amount_paise": 1000000, "kind": "merchant", "own_payment_id_kind": "upi", "flow_type": "own_move", "category": "own_move.self_transfer"}
+{"text": "TRANSFER TO OWN ACCOUNT", "codes": ["NEFT"], "mode": "neft", "direction": "debit", "amount_paise": 2500000, "kind": "merchant", "own_payment_id_kind": "upi", "flow_type": "own_move", "category": "own_move.self_transfer"}
+{"text": "OWN ACCOUNT TRANSFER", "codes": ["NEFT"], "mode": "neft", "direction": "debit", "amount_paise": 1500000, "kind": "merchant", "own_payment_id_kind": "upi", "flow_type": "own_move", "category": "own_move.self_transfer"}
+{"text": "SELF", "codes": ["NEFT"], "mode": "neft", "direction": "debit", "amount_paise": 500000, "kind": "merchant", "own_payment_id_kind": "upi", "flow_type": "own_move", "category": "own_move.self_transfer"}
+{"text": "TRANSFER TO SAVINGS", "codes": ["NEFT"], "mode": "neft", "direction": "debit", "amount_paise": 2000000, "kind": "merchant", "own_payment_id_kind": "upi", "flow_type": "own_move", "category": "own_move.self_transfer"}
+{"text": "FUND TRANSFER OWN HDFC", "codes": ["NEFT"], "mode": "neft", "direction": "debit", "amount_paise": 800000, "kind": "merchant", "own_payment_id_kind": "upi", "flow_type": "own_move", "category": "own_move.self_transfer"}
+{"text": "TO MY KOTAK ACCOUNT", "codes": ["NEFT"], "mode": "neft", "direction": "debit", "amount_paise": 3000000, "kind": "merchant", "own_payment_id_kind": "upi", "flow_type": "own_move", "category": "own_move.self_transfer"}
+{"text": "SELF NEFT", "codes": ["NEFT"], "mode": "neft", "direction": "debit", "amount_paise": 5000000, "kind": "merchant", "own_payment_id_kind": "upi", "flow_type": "own_move", "category": "own_move.self_transfer"}
+{"text": "PAYTM WALLET LOAD", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 100000, "kind": "merchant", "own_payment_id_kind": "wallet", "flow_type": "own_move", "category": "own_move.wallet_top_up"}
+{"text": "AMAZON PAY BALANCE ADD", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 200000, "kind": "merchant", "own_payment_id_kind": "wallet", "flow_type": "own_move", "category": "own_move.wallet_top_up"}
+{"text": "PHONEPE WALLET TOP UP", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 50000, "kind": "merchant", "own_payment_id_kind": "wallet", "flow_type": "own_move", "category": "own_move.wallet_top_up"}
+{"text": "MOBIKWIK ADD MONEY", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 150000, "kind": "merchant", "own_payment_id_kind": "wallet", "flow_type": "own_move", "category": "own_move.wallet_top_up"}
+{"text": "FREECHARGE WALLET", "codes": ["UPI"], "mode": "upi", "direction": "debit", "amount_paise": 70000, "kind": "merchant", "own_payment_id_kind": "wallet", "flow_type": "own_move", "category": "own_move.wallet_top_up"}
+{"text": "NEFT CR ACME SOFTWARE SALARY", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 8500000, "kind": "merchant", "flow_type": "income", "category": "income.salary"}
+{"text": "SALARY CREDIT INFOSYS", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 12000000, "kind": "merchant", "flow_type": "income", "category": "income.salary"}
+{"text": "TCS SALARY", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 9800000, "kind": "merchant", "flow_type": "income", "category": "income.salary"}
+{"text": "WIPRO LTD SALARY", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 7600000, "kind": "merchant", "flow_type": "income", "category": "income.salary"}
+{"text": "SAL FOR DEC HCL TECH", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 9100000, "kind": "merchant", "flow_type": "income", "category": "income.salary"}
+{"text": "SALARY ACCENTURE", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 11000000, "kind": "merchant", "flow_type": "income", "category": "income.salary"}
+{"text": "PAYROLL COGNIZANT", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 8200000, "kind": "merchant", "flow_type": "income", "category": "income.salary"}
+{"text": "SALARY CREDIT DEC", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 6500000, "kind": "merchant", "flow_type": "income", "category": "income.salary"}
+{"text": "NEFT SALARY GLOBAL SOLUTIONS PVT LTD", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 7200000, "kind": "merchant", "flow_type": "income", "category": "income.salary"}
+{"text": "SALARY TECH MAHINDRA", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 8800000, "kind": "merchant", "flow_type": "income", "category": "income.salary"}
+{"text": "INT PD SAVINGS", "codes": [], "mode": "other", "direction": "credit", "amount_paise": 41200, "kind": "merchant", "flow_type": "income", "category": "income.interest"}
+{"text": "INTEREST CREDIT", "codes": [], "mode": "other", "direction": "credit", "amount_paise": 38900, "kind": "merchant", "flow_type": "income", "category": "income.interest"}
+{"text": "SAVINGS INTEREST", "codes": [], "mode": "other", "direction": "credit", "amount_paise": 52000, "kind": "merchant", "flow_type": "income", "category": "income.interest"}
+{"text": "INT ON FD", "codes": [], "mode": "other", "direction": "credit", "amount_paise": 310000, "kind": "merchant", "flow_type": "income", "category": "income.interest"}
+{"text": "INTEREST PAID QTR", "codes": [], "mode": "other", "direction": "credit", "amount_paise": 64000, "kind": "merchant", "flow_type": "income", "category": "income.interest"}
+{"text": "FD INTEREST CREDIT", "codes": [], "mode": "other", "direction": "credit", "amount_paise": 285000, "kind": "merchant", "flow_type": "income", "category": "income.interest"}
+{"text": "INT PD TILL DEC", "codes": [], "mode": "other", "direction": "credit", "amount_paise": 27500, "kind": "merchant", "flow_type": "income", "category": "income.interest"}
+{"text": "DIVIDEND RELIANCE INDUSTRIES", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 180000, "kind": "merchant", "flow_type": "income", "category": "income.dividend"}
+{"text": "DIVIDEND TCS", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 240000, "kind": "merchant", "flow_type": "income", "category": "income.dividend"}
+{"text": "DIV INFOSYS", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 95000, "kind": "merchant", "flow_type": "income", "category": "income.dividend"}
+{"text": "DIVIDEND HDFC BANK", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 110000, "kind": "merchant", "flow_type": "income", "category": "income.dividend"}
+{"text": "DIVIDEND ITC", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 70000, "kind": "merchant", "flow_type": "income", "category": "income.dividend"}
+{"text": "MF DIVIDEND PAYOUT", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 150000, "kind": "merchant", "flow_type": "income", "category": "income.dividend"}
+{"text": "CASHBACK CREDIT", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 5000, "kind": "merchant", "flow_type": "income", "category": "income.cashback"}
+{"text": "PAYTM CASHBACK", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 2500, "kind": "merchant", "flow_type": "income", "category": "income.cashback"}
+{"text": "PHONEPE REWARD", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 3000, "kind": "merchant", "flow_type": "income", "category": "income.cashback"}
+{"text": "GPAY CASHBACK", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 2000, "kind": "merchant", "flow_type": "income", "category": "income.cashback"}
+{"text": "AMAZON PAY CASHBACK", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 8000, "kind": "merchant", "flow_type": "income", "category": "income.cashback"}
+{"text": "CRED CASHBACK", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 15000, "kind": "merchant", "flow_type": "income", "category": "income.cashback"}
+{"text": "FREELANCE PAYMENT", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 1500000, "kind": "merchant", "flow_type": "income", "category": "income.other_income"}
+{"text": "CONSULTING FEES RECEIVED", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 2500000, "kind": "merchant", "flow_type": "income", "category": "income.other_income"}
+{"text": "BONUS CREDIT", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 4000000, "kind": "merchant", "flow_type": "income", "category": "income.other_income"}
+{"text": "RENT RECEIVED", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 1200000, "kind": "merchant", "flow_type": "income", "category": "income.other_income"}
+{"text": "PROFESSIONAL FEES", "codes": ["NEFT"], "mode": "neft", "direction": "credit", "amount_paise": 1800000, "kind": "merchant", "flow_type": "income", "category": "income.other_income"}
+{"text": "REFUND AMAZON", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 189900, "kind": "merchant", "flow_type": "refund", "category": "refund.refund"}
+{"text": "REFUND FLIPKART", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 249900, "kind": "merchant", "flow_type": "refund", "category": "refund.refund"}
+{"text": "REFUND MYNTRA", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 159900, "kind": "merchant", "flow_type": "refund", "category": "refund.refund"}
+{"text": "REFUND SWIGGY", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 34200, "kind": "merchant", "flow_type": "refund", "category": "refund.refund"}
+{"text": "ORDER REFUND ZOMATO", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 51800, "kind": "merchant", "flow_type": "refund", "category": "refund.refund"}
+{"text": "MAKEMYTRIP REFUND", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 684000, "kind": "merchant", "flow_type": "refund", "category": "refund.refund"}
+{"text": "REFUND NYKAA", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 89900, "kind": "merchant", "flow_type": "refund", "category": "refund.refund"}
+{"text": "RETURN REFUND MEESHO", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 39900, "kind": "merchant", "flow_type": "refund", "category": "refund.refund"}
+{"text": "REFUND IRCTC TICKET", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 84500, "kind": "merchant", "flow_type": "refund", "category": "refund.refund"}
+{"text": "REFUND INDIGO", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 556000, "kind": "merchant", "flow_type": "refund", "category": "refund.refund"}
+{"text": "REVERSAL OF FAILED TXN", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 50000, "kind": "merchant", "flow_type": "refund", "category": "refund.reversal"}
+{"text": "UPI REVERSAL", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 25000, "kind": "merchant", "flow_type": "refund", "category": "refund.reversal"}
+{"text": "TXN REVERSAL CREDIT", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 100000, "kind": "merchant", "flow_type": "refund", "category": "refund.reversal"}
+{"text": "FAILED TRANSACTION REVERSAL", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 75000, "kind": "merchant", "flow_type": "refund", "category": "refund.reversal"}
+{"text": "REV UPI PAYMENT", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 30000, "kind": "merchant", "flow_type": "refund", "category": "refund.reversal"}
+{"text": "9876501234@ybl", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 200000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "RAHUL KUMAR", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 150000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "PRIYA SHARMA", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 70000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "9988001122@paytm", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 50000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "AMIT PATEL", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 300000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "8899776655@oksbi", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 100000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.other_person"}
+{"text": "MOTHER", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 1000000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.family"}
+{"text": "FATHER", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 500000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.family"}
+{"text": "BROTHER", "codes": ["UPI"], "mode": "upi", "direction": "credit", "amount_paise": 200000, "kind": "person", "flow_type": "transfer_person", "category": "transfer_person.family"}

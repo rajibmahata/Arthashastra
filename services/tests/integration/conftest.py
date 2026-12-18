@@ -70,7 +70,7 @@ def migrated(pg_url: str) -> str:
 
 @pytest.fixture
 def settings(migrated: str) -> Settings:
-    return make_settings(migrated, allow_signup=True)
+    return make_settings(migrated, allow_signup=True, shortcut_enabled=True)
 
 
 @pytest.fixture
