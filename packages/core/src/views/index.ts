@@ -3,6 +3,7 @@
 import type { Row, SqlDb, SqlValue } from "../db/types";
 import { addDays, addMonths, dayDiff } from "../agents/days";
 import { istDay } from "../agents/ledger";
+import { institutionName } from "../agents/sms-headers";
 import { openAlerts, textFor } from "../agents/alerts";
 import { netWorth, type NetWorth } from "../agents/portfolio";
 
@@ -523,6 +524,36 @@ const LABEL_WORDS: Record<string, string> = {
   llm: "The AI helper",
 };
 
+export interface TransactionOrigin {
+  /** "Bank message", "Bank statement", ... */
+  kind: string;
+  /** Bank message only, null when its text is not on this device (read on another phone, or before v6). */
+  message: { sender: string; bank: string | null; day: string; time: string; text: string } | null;
+}
+
+const istTime = (iso: string): string => new Date(Date.parse(iso) + 330 * 60_000).toISOString().slice(11, 16);
+
+function originsOf(db: SqlDb, id: string): TransactionOrigin[] {
+  return db
+    .all<Row>(
+      `SELECT ts.source, m.sender, m.body, m.received_at FROM transaction_sources ts
+         LEFT JOIN sms_source m ON m.source_hash = ts.source_hash
+        WHERE ts.deleted = 0 AND ts.transaction_id = ?
+        ORDER BY m.received_at IS NULL, m.received_at, ts.source, ts.id`,
+      [id],
+    )
+    .map((r) => {
+      const source = str(r["source"]);
+      const at = typeof r["received_at"] === "string" ? r["received_at"] : null;
+      const sender = str(r["sender"]);
+      const code = /^(?:[A-Z]{2}-)?([A-Z0-9]{6})/.exec(sender)?.[1] ?? "";
+      return {
+        kind: SOURCE_WORDS[source] ?? source,
+        message: at ? { sender, bank: institutionName(code), day: istDay(at), time: istTime(at), text: str(r["body"]) } : null,
+      };
+    });
+}
+
 export interface TransactionDetail {
   id: string;
   payee: string;
@@ -542,6 +573,8 @@ export interface TransactionDetail {
   ruleId: string | null;
   labelledBy: string;
   sources: string[];
+  /** Each input this payment was read from, oldest first: a bank message, a statement line, a manual entry. */
+  origins: TransactionOrigin[];
   notes: string;
   balancePaise: number | null;
   /** The other leg of a move between your own accounts, or null. */
@@ -567,7 +600,7 @@ export function transactionDetail(db: SqlDb, id: string): TransactionDetail | nu
     amountPaise: num(t["amount_paise"]),
     direction: t["direction"] === "credit" ? "credit" : "debit",
     day: istDay(at),
-    time: new Date(Date.parse(at) + 330 * 60_000).toISOString().slice(11, 16),
+    time: istTime(at),
     account: t["last4"] ? `${str(t["aname"]) || str(t["ainst"])} xx${str(t["last4"])}` : null,
     mode: MODE_WORDS[str(t["mode"])] ?? "Other",
     codes,
@@ -579,6 +612,7 @@ export function transactionDetail(db: SqlDb, id: string): TransactionDetail | nu
     ruleId: typeof t["rule_id"] === "string" ? t["rule_id"] : null,
     labelledBy: LABEL_WORDS[str(t["label_source"])] ?? "Not labelled yet",
     sources,
+    origins: originsOf(db, id),
     notes: str(t["notes"]),
     balancePaise: typeof t["balance_after_paise"] === "number" ? t["balance_after_paise"] : null,
     pairedWith: pairedLeg(db, t["paired_with"]),

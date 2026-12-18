@@ -71,6 +71,36 @@ export default function Transaction() {
         {t.sources.length > 0 ? <Line label="Seen in" value={t.sources.join(" and ")} /> : null}
         {t.balancePaise !== null ? <Line label="Balance after" value={formatINR(t.balancePaise)} /> : null}
       </Card>
+      {t.origins.length > 0 ? (
+        <Card>
+          <Text variant="title-md">{t.origins.length > 1 ? `Read from ${t.origins.length} sources` : "Where this came from"}</Text>
+          {t.origins.length > 1 ? (
+            <Text variant="body-sm" className="mt-1 text-on-surface-variant">
+              The same payment was reported more than once, so these were joined into one
+            </Text>
+          ) : null}
+          {t.origins.map((o, i) => (
+            <View key={i} className={`py-2 ${i > 0 ? "mt-2 border-t border-outline-variant" : ""}`}>
+              <Line label="Source" value={o.kind} />
+              {o.message ? (
+                <>
+                  <Line label="Sent by" value={o.message.bank ? `${o.message.bank} (${o.message.sender})` : o.message.sender} />
+                  <Line label="Received" value={`${formatDay(o.message.day, true)} at ${o.message.time}`} />
+                  <View className="mt-2 rounded-lg bg-surface-container-high p-3">
+                    <Text variant="body-md" selectable>
+                      {o.message.text}
+                    </Text>
+                  </View>
+                </>
+              ) : o.kind === "Bank message" ? (
+                <Text variant="body-sm" className="mt-1 text-on-surface-variant">
+                  The message text is kept only on the phone that read it. Open this payment there to see it
+                </Text>
+              ) : null}
+            </View>
+          ))}
+        </Card>
+      ) : null}
       {t.pairedWith ? (
         <Card>
           <Text variant="title-md">Moved between your own accounts</Text>

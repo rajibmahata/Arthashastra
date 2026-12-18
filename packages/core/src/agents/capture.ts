@@ -50,6 +50,29 @@ export const isKnown = (db: SqlDb, hash: string): boolean =>
   db.all("SELECT 1 FROM sms_log WHERE source_hash = ?", [hash]).length > 0 ||
   db.all("SELECT 1 FROM transaction_sources WHERE deleted = 0 AND source_hash = ?", [hash]).length > 0;
 
+const ACCOUNT_NUMBER = /\b((?:a\/?c|acct|account|card)(?:\s*(?:no|number|ending|ending\s+with))?\.?[\s:#-]*)(\d[\d -]{7,}\d)/gi;
+
+/** A long account or card number in a message becomes XX and its last 4 digits (rule 4: never a full number). */
+export function maskAccountNumbers(body: string): string {
+  return body.replace(ACCOUNT_NUMBER, (whole, prefix: string, digits: string) => {
+    const only = digits.replace(/\D/g, "");
+    return only.length >= 9 ? `${prefix}XX${only.slice(-4)}` : whole;
+  });
+}
+
+/** Keep the message behind a recorded transaction, on this device only, so the owner can check it later. */
+export function keepSource(db: SqlDb, hash: string, m: { sender: string; body: string }, at: string): void {
+  db.run("INSERT OR IGNORE INTO sms_source (source_hash, sender, body, received_at) VALUES (?, ?, ?, ?)", [
+    hash,
+    m.sender.toUpperCase(),
+    maskAccountNumbers(m.body),
+    at,
+  ]);
+}
+
+const recordedFrom = (db: SqlDb, hash: string): boolean =>
+  db.all("SELECT 1 FROM transaction_sources WHERE deleted = 0 AND source_hash = ?", [hash]).length > 0;
+
 function logIgnored(db: SqlDb, hash: string, reason: string, receivedAt: string): void {
   db.run(
     "INSERT OR REPLACE INTO sms_log (source_hash, status, reason, sender, body, received_at) VALUES (?, 'ignored', ?, NULL, NULL, ?)",
@@ -71,6 +94,7 @@ async function apply(env: CaptureEnv, items: Item[], results: SmsResult[], repor
     if (!r) throw new Error("the server answered for fewer messages than were sent");
     if (r.status === "parsed" && r.transaction) {
       const out = await recordParsed(env, r.transaction, { source: "sms", sourceHash: item.hash, header: item.header });
+      keepSource(env.db, item.hash, item.message, item.at);
       if (retry) env.db.run("DELETE FROM sms_log WHERE source_hash = ?", [item.hash]);
       if (out.created) report.created += 1;
       else report.merged += 1;
@@ -114,6 +138,8 @@ export async function captureSms(env: CaptureEnv, messages: SmsMessage[]): Promi
     }
     const hash = await sourceHash(message);
     if (seen.has(hash) || isKnown(env.db, hash)) {
+      // A payment recorded before its text was kept (or on another device) gets its message now.
+      if (recordedFrom(env.db, hash)) keepSource(env.db, hash, message, new Date(message.receivedAt).toISOString());
       report.known += 1;
       continue;
     }
