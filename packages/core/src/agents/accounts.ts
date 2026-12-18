@@ -38,7 +38,8 @@ export async function updateAccount(env: AccountEnv, id: string, changes: Accoun
     patch["institution"] = name;
   }
   if (changes.last4 !== undefined) {
-    if (!/^\d{4}$/.test(changes.last4)) throw new Error("Enter only the last 4 digits");
+    // ICICI prints only 3 digits (XX234), so an account found from its messages has 3.
+    if (!/^\d{3,4}$/.test(changes.last4)) throw new Error("Enter only the last 4 digits");
     patch["last4"] = changes.last4;
   }
   if (changes.kind !== undefined) {

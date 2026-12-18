@@ -5,6 +5,7 @@ import { labelPending } from "./label";
 import { applyCashTracking, cashTracking } from "./cash";
 import { notifyDue, raiseDueAlerts, type Notifier } from "./alerts";
 import { pairOwnMoves } from "./own-moves";
+import { labelOwnNameMoves } from "./own-name";
 import { confirmSips } from "./portfolio";
 import { detectRecurring } from "./recurring";
 import { validate } from "./validate";
@@ -20,6 +21,7 @@ export interface PipelineReport {
 }
 
 export async function runPipeline(env: LabelEnv, notifier: Notifier, now: number): Promise<PipelineReport> {
+  await labelOwnNameMoves(env); // money from or to your own name: a move between your accounts, before any other label
   const labels = await labelPending(env);
   if (cashTracking(env.db)) await applyCashTracking(env); // ATM withdrawals are cash in hand, not spending
   const moves = await pairOwnMoves(env); // after labels: a match overrides a rule label, never your own

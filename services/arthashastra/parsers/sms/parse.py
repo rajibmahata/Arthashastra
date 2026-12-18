@@ -44,25 +44,30 @@ class ParseFailed:
 
 _I = re.IGNORECASE
 _AMOUNT = r"([\d,]*\d(?:\.\d{1,2})?)"
-_CURRENCY = r"(?:\b(?:rs|inr)(?![a-z])\.?|₹)\s*"
+_CURRENCY = r"(?:\b(?:rs|inr)(?![a-z])[.:]?|₹)\s*"
 _MONEY = re.compile(rf"(?:{_CURRENCY}|\b(?:debited|credited)\s+(?:by|with|for)\s+){_AMOUNT}", _I)
 _MAX_PAISE = 10**13  # Rs 10,000 crore: anything above is not a real amount
 _FOREIGN = re.compile(r"\b(?:USD|EUR|GBP|AED|SGD)\s*\d", _I)
 # Words right before an amount that make it a balance or a limit.
 _NOT_PAID = re.compile(r"\b(?:bal|balance|lmt|limit|due|outstanding)\b[^\d!]{0,15}$", _I)
+_BAL_WORD = r"(?:\b|(?<=avl)|(?<=avbl))bal(?:ance)?\b"
 _VERB_WORDS = r"(?:debited|credited|spent|withdrawn|paid)"
 _BALANCE = re.compile(
-    rf"\bbal(?:ance)?\b(?:(?!{_VERB_WORDS})[^\n!]){{0,60}}?(?:{_CURRENCY}){_AMOUNT}(\s*DR\b)?"
-    rf"|\bbal(?:ance)?\b\.?\s*(?:(?:is|of)\s+)?[:-]?\s*{_AMOUNT}(\s*DR\b)?",
+    rf"{_BAL_WORD}(?:(?!{_VERB_WORDS})[^\n!]){{0,60}}?(?:{_CURRENCY}){_AMOUNT}(\s*DR\b)?"
+    rf"|{_BAL_WORD}\.?\s*(?:(?:is|of)\s+)?[:-]?\s*{_AMOUNT}(\s*DR\b)?",
     _I,
 )
 _DEBIT = re.compile(
     r"\b(?:debited|debit\s+(?:of|by)|a\s+debit|transferred|spent|withdrawn|sent|paid|purchase|"
-    r"charged|deducted|used)\b",
+    r"charged|deducted|used)\b"
+    # Bank of Baroda: "Rs 250 Dr. from A/C"; HDFC card UPI: a message that opens with "Txn Rs".
+    r"|\bdr\b\.?(?=\s+from\b)|^\s*txn\s+(?:rs|inr)\b",
     _I,
 )
 _CREDIT = re.compile(
-    r"\b(?:credited|credit\s+of|received|deposited|deposit\s+of|refunded|reversed)\b", _I
+    r"\b(?:credited|credit\s+of|received|deposited|deposit\s+of|refunded|reversed)\b"
+    r"|\bcr\b\.?(?=\s+(?:to|in)\s+(?:your\s+)?a/?c\b)",
+    _I,
 )
 _DECLINED = re.compile(r"\b(?:declined|failed|unsuccessful|could\s+not\s+be|not\s+processed)\b", _I)
 # Proof that money did move, even in a message about a failure.
@@ -98,14 +103,21 @@ _TO_MINE = re.compile(
 # Card or account, an optional masked prefix, then the last digits.
 _ACCOUNT = re.compile(
     r"\b(a/c|acct|account|ac|card)(?![a-wyz])\.?\s*(?:(?:no|number)\b\.?\s*)?"
-    r"(?:ending\s*(?:with\s+|in\s+)?)?[:-]?\s*(?:\d{4}[ -]?(?=[x*]))?"
-    r"(?:[x*](?:[x*]|[ -](?=[x*\d]))*)?(\d{4,})(?!\d)",
+    r"(?:ending\s*(?:with\s+|in\s+)?)?[:-]?\s*(?:\d{1,6}[ -]?(?=[x*]))?"
+    # ICICI writes three digits after the mask (XX234); Bank of Baroda masks with dots (...1234).
+    r"(?:(?:[x*]|\.{2,})(?:[x*.]|[ -](?=[x*\d]))*(\d{3,})|(\d{4,}))(?!\d)",
     _I,
 )
+_YOUR_BEFORE = re.compile(r"\byour\s+$", _I)
 _FROM_BEFORE = re.compile(r"\bfrom\s+(?:\w+\s+){0,3}$", _I)
 _TO_BEFORE = re.compile(r"\b(?:to|in|into)\s+(?:(?:the|your|beneficiary|payee|bank)\s+){0,2}$", _I)
 _REF = (
-    re.compile(r"\bUPI[:/]\s*(?:P2[AM]/)?(\d{9,})", _I),
+    re.compile(r"\bUPI(?:\s*[:/]\s*|\s+)(?:P2[AM]/)?(\d{9,})", _I),
+    # HDFC: "For IMPS -NAME- 634810634341"; ICICI: "IMPS:634812345687"; Axis: "NEFT/AXOIC12345678/"
+    re.compile(r"\bIMPS\s*-[^-\n]{1,50}-\s*(\d{9,})", _I),
+    re.compile(r"\b(?:IMPS|NEFT|RTGS)\s*[:/]\s*((?=[A-Z]*\d)[A-Z0-9]{8,})(?![A-Z0-9])", _I),
+    # HDFC: "NEFT Cr-IFSC-PAYER-PAYEE-UTR"
+    re.compile(r"\bNEFT\s*Cr-[A-Z]{4}0[A-Z0-9]{6}-(?:[^-\n]*-)*?([A-Z]{4}[A-Z0-9]*\d{8,})", _I),
     re.compile(
         r"\b(?:ref(?:erence|no)?|rrn|utr|txn\s*(?:id|no))\b\.?\s*(?:(?:no|number|id)\b\.?\s*)?"
         r"(?:is\s+)?[:#-]?\s*([A-Z]{0,8}\d{6,}[A-Z0-9]*)",
@@ -114,7 +126,8 @@ _REF = (
 )
 _VPA = re.compile(r"(?<![\w.-])([\w.-]{2,}@[a-z]{2,})\b(?!\.\w)", _I)
 _NAME = (
-    r"(?!(?:a/c|ac|acct|account|your|you|the|card|vpa|block|rs|inr|neft|imps|rtgs|upi)\b)"
+    r"(?!(?:a/c|ac|acct|account|your|you|the|card|vpa|block|rs|inr|neft|imps|rtgs|upi)\b"
+    r"|(?:rs|inr)\.?\s*\d)"
     r"(?:transfer\s+(?:from|to)\s+)?([A-Za-z][\w &'*./-]{1,40}?)"
 )
 _NAME_END = (
@@ -123,20 +136,40 @@ _NAME_END = (
 )
 _PATH_NAME = re.compile(r"\bUPI/(?:P2[AM]/)?\d{6,}/([^/\n.]{2,40})", _I)
 _ICICI_NAME = re.compile(rf";\s*{_NAME}\s+credited\b", _I)
-_DEBIT_NAME = re.compile(rf"\b(?:trf\s+to|towards|at|to|info:)\s+{_NAME}{_NAME_END}", _I)
+_DEBIT_NAME = re.compile(rf"\b(?:trf\s+to|txn\s+with|towards|at|to|info:)\s+{_NAME}{_NAME_END}", _I)
+# ICICI card: "on 14-Dec-26 on AMAZON"
+_ON_NAME = re.compile(rf"(?<=\d)\s+on\s+{_NAME}{_NAME_END}", _I)
+# Axis card: the shop stands alone on the line after the date and time.
+_LINE_NAME = re.compile(
+    r"\d\d:\d\d(?::\d\d)?(?:\s*IST)?\s*\n(?!\s*(?:avl|avbl|not\s+you|bal)\b)"
+    r"([A-Za-z][^\n]{1,40}?)\s*\n",
+    _I,
+)
 _CREDIT_NAME = re.compile(rf"\b(?:from|by|info:)\s+{_NAME}{_NAME_END}", _I)
 # Wordings that carry the other side in a code, a mobile mask or only as an account tail (CR-026).
 _END_OF_NAME = r"(?=\s+(?:Kotak|HDFC|SBI|ICICI|Axis|Bank)\b|\s*[.;,(\n]|\s*$)"
 _NACH_NAME = re.compile(
-    rf"\btowards\s+NACH-(?:[A-Za-z]{{2,5}}|\d+)-([A-Za-z][^\n(;,]{{2,50}}?){_END_OF_NAME}", _I
+    rf"\btowards\s+NACH-(?:[A-Za-z]{{2,5}}|\d+)-\s*([A-Za-z][^\n(;,]{{2,50}}?){_END_OF_NAME}", _I
 )
 _MOBILE_NAME = re.compile(
     r"\blinked\s+to\s+mobile(?:\s+(?:no|number)\.?)?\s*[\dXx*]+-"
     r"([A-Za-z][A-Za-z .]{1,40}?)(?=\s*[(.;,\n]|\s*$)",
     _I,
 )
+# NEFT: HDFC "NEFT Cr-IFSC-PAYER-", Axis "NEFT/UTR/PAYER", ICICI and others "NEFT-PAYER".
+_NEFT_NAME = (
+    re.compile(r"\bNEFT\s*Cr-[A-Z]{4}0[A-Z0-9]{6}-([A-Za-z][^-\n]{1,50}?)\s*-", _I),
+    re.compile(r"\b(?:NEFT|RTGS)/[A-Z0-9]{8,}/([A-Za-z][^/\n.]{1,40})", _I),
+    re.compile(
+        r"\b(?:NEFT|RTGS)-(?!Cr\b)([A-Za-z][A-Za-z0-9 &]{1,40}?)"
+        r"(?=\s*[.,;(\n-]|\s+(?:avl|avbl|on|ref|bal)\b|\s*$)",
+        _I,
+    ),
+)
 _IMPS_NAME = re.compile(r"\bIMPS\s*-\s*([A-Za-z][A-Za-z .]{1,40}?)\s*-", _I)
-_TO_ACCOUNT = re.compile(r"\b(?:to|and)\s+a/?c\s*(?:no\.?\s*)?[x*]*(\d{3,4})(?!\d)", _I)
+_TO_ACCOUNT = re.compile(
+    r"(?:\b(?:to|and)|&)\s+(?:a/?c|acct)\s*(?:no\.?\s*)?[x*]*(\d{3,4})(?!\d)", _I
+)
 _NACH = re.compile(r"\bNACH\b", _I)
 # The bank gives no name at all: say how the money moved instead of leaving the payee unknown.
 _UNNAMED = (
@@ -234,7 +267,30 @@ def _account(text: str, direction: str) -> re.Match[str] | None:
     for match, before in mentions:
         if near.search(before):
             return match
-    return next((match for match, before in mentions if not far.search(before)), None)
+
+    def other_side(before: str) -> bool:
+        # "DEBITED to your account XXX1234" (Canara): "to your" never names the payee.
+        return bool(far.search(before)) and not (
+            direction == "debit" and _YOUR_BEFORE.search(before)
+        )
+
+    return next((match for match, before in mentions if not other_side(before)), None)
+
+
+_CARD_BEFORE = re.compile(r"\bcard\s+(?:no\.?\s*)?$", _I)
+
+
+def _account_kind(text: str, account: re.Match[str] | None) -> str:
+    """A card, also when the bank writes "Credit Card Account 4xxx5678"."""
+    if account is None:
+        return "bank"
+    if account[1].lower() == "card":
+        return "card"
+    return (
+        "card"
+        if _CARD_BEFORE.search(text[max(0, account.start() - 20) : account.start()])
+        else "bank"
+    )
 
 
 def _counterparty(text: str, direction: str) -> str | None:
@@ -250,7 +306,17 @@ def _counterparty(text: str, direction: str) -> str | None:
             name = " ".join(found[1].split()).strip(" .-/")
             if len(name) > 1 and not _NOT_A_NAME.search(name):
                 return name
-    patterns = (_ICICI_NAME, _DEBIT_NAME) if direction == "debit" else (_CREDIT_NAME,)
+    for pattern in _NEFT_NAME:
+        found = pattern.search(text)
+        if found:
+            name = " ".join(found[1].split()).strip(" .-/")
+            if len(name) > 1 and not _NOT_A_NAME.search(name):
+                return name
+    patterns = (
+        (_ICICI_NAME, _DEBIT_NAME, _ON_NAME, _LINE_NAME)
+        if direction == "debit"
+        else (_CREDIT_NAME,)
+    )
     for pattern in patterns:
         for match in pattern.finditer(text):
             name = " ".join(match[1].split()).strip(" .-/")
@@ -306,15 +372,17 @@ def parse_sms(body: str, received_at: datetime) -> ParsedSms | Ignored | ParseFa
         return ParseFailed("no_account")  # a notice, not a transaction
     codes = extract_codes(text)
     mode = mode_for(codes)
+    kind = _account_kind(text, account)
     return ParsedSms(
         amount_paise=amount,
         direction=direction,
         mode=mode,
-        account_last4=account[2][-4:] if account else None,
-        account_kind="card" if account and account[1].lower() == "card" else "bank",
+        account_last4=(account[2] or account[3])[-4:] if account else None,
+        account_kind=kind,
         counterparty_raw=None if mode == "atm" else _counterparty(text, direction),
         ref_no=ref,
-        balance_after_paise=_balance(text)[0],
+        # On a card the figure is a limit or an outstanding, never the balance of an account.
+        balance_after_paise=None if kind == "card" else _balance(text)[0],
         occurred_at=_occurred_at(text, received_at),
         codes=tuple(codes),
     )

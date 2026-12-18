@@ -14,6 +14,8 @@ export * from "./recurring";
 export * from "./validate";
 export * from "./accounts";
 export * from "./own-moves";
+export * from "./own-name";
+export * from "./balances";
 export * from "./savings";
 export * from "./unusual";
 export * from "./cash";

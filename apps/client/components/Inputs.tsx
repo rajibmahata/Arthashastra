@@ -13,7 +13,7 @@ interface FieldProps {
   placeholder?: string;
   secure?: boolean;
   error?: string;
-  keyboardType?: "default" | "email-address" | "number-pad" | "phone-pad";
+  keyboardType?: "default" | "email-address" | "number-pad" | "decimal-pad" | "phone-pad";
   autoComplete?: "email" | "current-password" | "new-password" | "one-time-code" | "off";
   multiline?: boolean;
   onSubmit?: () => void;

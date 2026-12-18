@@ -9,7 +9,7 @@
 import { sha256Hex } from "../crypto/index";
 import type { SqlDb } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
-import { recordParsed } from "./ledger";
+import { recordParsed, refreshParsed } from "./ledger";
 import { SMS_BATCH, type ProcessApi, type SmsResult } from "./process-api";
 import { bankHeader, headerCode, isOtp, isScam } from "./sms-filter";
 
@@ -150,19 +150,81 @@ export async function captureSms(env: CaptureEnv, messages: SmsMessage[]): Promi
   return report;
 }
 
-/** Try the failed messages again, for example after the server parsers were updated. */
-export async function retryFailedSms(env: CaptureEnv): Promise<CaptureReport> {
+/** Try the failed messages again, for example after the server parsers were updated. Messages in `skip` were
+ * already sent again in this pass. */
+export async function retryFailedSms(env: CaptureEnv, skip: ReadonlySet<string> = new Set()): Promise<CaptureReport> {
   const report = emptyReport();
   const rows = env.db.all<{ source_hash: string; sender: string; body: string; received_at: string }>(
     "SELECT source_hash, sender, body, received_at FROM sms_log WHERE status = 'failed' ORDER BY received_at",
   );
   const items: Item[] = rows.flatMap((r) => {
     const header = bankHeader(r.sender);
-    return header === null
+    return header === null || skip.has(r.source_hash)
       ? []
       : [{ hash: r.source_hash, message: { sender: r.sender, body: r.body, receivedAt: r.received_at }, at: r.received_at, header: headerCode(header) }];
   });
   await send(env, items, report, true);
+  return report;
+}
+
+export interface RereadReport extends CaptureReport {
+  /** Payments already recorded that the second reading made more complete (payee, reference, balance, account). */
+  updated: number;
+}
+
+export const emptyReread = (): RereadReport => ({ ...emptyReport(), updated: 0 });
+
+const transactionOf = (db: SqlDb, hash: string): string | null =>
+  db.all<{ transaction_id: string }>("SELECT transaction_id FROM transaction_sources WHERE deleted = 0 AND source_hash = ? LIMIT 1", [hash])[0]
+    ?.transaction_id ?? null;
+
+/**
+ * Read messages again with the current parsers (CR-045). A message never seen is recorded as usual. A message that
+ * was not understood, or set aside, is tried again. A message behind a recorded payment is read again and only adds
+ * what was missing (refreshParsed): nothing is recorded twice, and your own labels stay. `handled` collects the
+ * messages sent in this pass.
+ */
+export async function rereadSms(env: CaptureEnv, messages: SmsMessage[], handled: Set<string> = new Set()): Promise<RereadReport> {
+  const report = emptyReread();
+  const fresh: Item[] = [];
+  const logged: Item[] = [];
+  const recorded: Item[] = [];
+  for (const message of messages) {
+    const header = bankHeader(message.sender);
+    if (header === null || isOtp(message.body)) {
+      report.dropped += 1;
+      continue;
+    }
+    if (isScam(message.body)) {
+      report.scam += 1;
+      continue;
+    }
+    const hash = await sourceHash(message);
+    if (handled.has(hash)) {
+      report.known += 1;
+      continue;
+    }
+    handled.add(hash);
+    const item: Item = { hash, message, at: new Date(message.receivedAt).toISOString(), header: headerCode(header) };
+    if (recordedFrom(env.db, hash)) {
+      keepSource(env.db, hash, message, item.at);
+      recorded.push(item);
+    } else if (env.db.all("SELECT 1 FROM sms_log WHERE source_hash = ?", [hash]).length > 0) logged.push(item);
+    else fresh.push(item);
+  }
+  await send(env, fresh, report, false);
+  await send(env, logged, report, true);
+  for (let start = 0; start < recorded.length; start += SMS_BATCH) {
+    const chunk = recorded.slice(start, start + SMS_BATCH);
+    const results = await env.api.sms(chunk.map((c) => ({ sender: c.message.sender, body: c.message.body, received_at: c.at })));
+    const byIndex = new Map(results.map((r) => [r.index, r]));
+    for (const [i, item] of chunk.entries()) {
+      const r = byIndex.get(i);
+      const id = transactionOf(env.db, item.hash);
+      if (r?.status === "parsed" && r.transaction && id !== null && (await refreshParsed(env, id, r.transaction, item.header))) report.updated += 1;
+      else report.known += 1;
+    }
+  }
   return report;
 }
 

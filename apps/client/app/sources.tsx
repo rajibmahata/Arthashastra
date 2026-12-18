@@ -2,10 +2,10 @@ import { SHORTCUT_ENABLED } from "../lib/config";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import { Card, GroupLabel, Hero, HeroChip, NavRow, SourceRow, SubScreen, Text } from "../components";
+import { Card, GroupLabel, Hero, HeroChip, NavRow, SecondaryButton, SourceRow, SubScreen, Text } from "../components";
 import { useAuth } from "../lib/auth-context";
 import { useDevice } from "../lib/device";
-import { hasSmsPermission, importSms, requestSmsPermission, smsSupported } from "../lib/sms";
+import { hasSmsPermission, importSms, requestSmsPermission, rereadAllSms, smsSupported } from "../lib/sms";
 import { openingTick } from "../lib/tick";
 
 const SYNC = { syncing: "Syncing now", synced: "Up to date", offline: "Not synced", local: "Demo data" } as const;
@@ -17,6 +17,7 @@ export default function Sources() {
   const device = useDevice();
   const [perm, setPerm] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     void hasSmsPermission().then(setPerm);
   }, []);
@@ -32,10 +33,31 @@ export default function Sources() {
       setNote("Could not read messages. Check your connection and try again");
     }
   };
+  /** Read the last 90 days again with the current reader: what was missed is added, nothing is recorded twice (CR-045). */
+  const reread = async () => {
+    if (!device.env || !auth.vault || busy) return;
+    setBusy(true);
+    setNote("Reading the last 90 days of bank messages again");
+    try {
+      const r = await rereadAllSms(device.env, auth.vault.email, device.now());
+      await openingTick(device.env, auth.vault.email, device.now);
+      device.refresh();
+      setNote(
+        r
+          ? `${r.read} messages read again: ${r.created + r.merged} new transactions, ${r.updated} made more complete, ${r.known} already right${r.failed > 0 ? `, ${r.failed} still could not be read` : ""}`
+          : "Messages are not allowed yet",
+      );
+    } catch {
+      setNote("Could not read messages again. Check your connection and try again");
+    } finally {
+      setBusy(false);
+    }
+  };
   const sms = {
     perm,
     note,
     read,
+    reread,
     allow: async () => {
       const ok = await requestSmsPermission();
       setPerm(ok);
@@ -62,6 +84,11 @@ export default function Sources() {
         ) : (
           <SourceRow title="Android app" icon="smartphone" sub="Reads bank messages on your phone. Only bank senders are read" actionLabel="Install" onAction={go("/android-install")} />
         )}
+        {sms.perm && smsSupported ? (
+          <View className="self-start px-1 pb-2">
+            <SecondaryButton label="Read all messages again" icon="refresh" loading={busy} onPress={() => void sms.reread()} />
+          </View>
+        ) : null}
         {sms.note ? <Text variant="body-sm" className="px-1 pb-2 text-on-surface-variant">{sms.note}</Text> : null}
         {SHORTCUT_ENABLED ? (
           <SourceRow title="iPhone Shortcut" icon="smartphone" sub="Forward bank messages from an iPhone. Kept encrypted until your devices collect them" actionLabel="Set up" onAction={go("/shortcut")} />
