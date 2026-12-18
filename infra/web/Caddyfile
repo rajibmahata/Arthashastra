@@ -25,6 +25,17 @@
 	@shell not path /_expo/* /assets/*
 	header @shell Cache-Control "no-cache"
 
-	try_files {path} /index.html
-	file_server
+	# Downloads (the Android APK and its .sha256) are real files only. A missing one must be a 404:
+	# falling back to index.html would hand out a web page named arthashastra.apk, which phones cannot install.
+	handle /downloads/* {
+		@apk path *.apk
+		header @apk Content-Type "application/vnd.android.package-archive"
+		header @apk Content-Disposition "attachment; filename=arthashastra.apk"
+		file_server
+	}
+
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
 }
