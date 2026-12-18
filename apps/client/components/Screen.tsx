@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "./Icon";
+import { KeyboardScroll } from "./KeyboardScroll";
 import { Text } from "./Text";
 
 /** Page frame: safe area, 16 px margins, content no wider than 480 px so the laptop view stays readable. */
@@ -9,7 +10,7 @@ export function Screen({ title, subtitle, step, children, footer, brand }: { tit
   const insets = useSafeAreaInsets();
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
-      <ScrollView contentContainerClassName="items-center px-4 py-6" keyboardShouldPersistTaps="handled">
+      <KeyboardScroll contentContainerClassName="items-center px-4 py-6" keyboardShouldPersistTaps="handled">
         <View className="w-full max-w-[480px] gap-5">
           <View className="gap-1">
             {brand ? (
@@ -40,7 +41,7 @@ export function Screen({ title, subtitle, step, children, footer, brand }: { tit
           </View>
           {children}
         </View>
-      </ScrollView>
+      </KeyboardScroll>
       {footer ? <View className="items-center px-4 pb-4"><View className="w-full max-w-[480px]">{footer}</View></View> : null}
     </View>
   );
