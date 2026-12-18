@@ -101,12 +101,14 @@ def evaluate(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
     right: Counter[str] = Counter()
     auto: Counter[str] = Counter()
+    flow_right = 0
     for i, (category, confidence) in guesses.items():
         if confidence < AUTO_THRESHOLD:
             continue
         flow = flow_of(category)
         auto[flow] += 1
         right[flow] += category == rows[i]["category"]
+        flow_right += flow == rows[i]["flow_type"]
     by_flow = {f: right[f] / auto[f] for f in auto}
     total_auto = sum(auto.values())
     precision = sum(right.values()) / total_auto if total_auto else 0.0
@@ -124,6 +126,9 @@ def evaluate(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "lines": len(rows),
         "coverage": total_auto / len(rows),
         "precision": precision,
+        # Right flow (spending, income, emi ...) even if the sub category differs:
+        # this is what the totals depend on.
+        "flow_precision": flow_right / total_auto if total_auto else 0.0,
         "by_flow": by_flow,
         "gold_by_flow": dict(gold),
         "failures": failures,
@@ -138,7 +143,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     result = evaluate(rows)
     print(f"lines {result['lines']}, automatic {result['coverage']:.1%}")
-    print(f"precision of automatic labels {result['precision']:.1%}")
+    print(f"precision of automatic labels {result['precision']:.1%} (exact category)")
+    print(f"  same flow type (what the totals use): {result['flow_precision']:.1%}")
     for flow, value in sorted(result["by_flow"].items()):
         print(f"  {flow}: {value:.1%} of {result['gold_by_flow'].get(flow, 0)} lines")
     for failure in result["failures"]:

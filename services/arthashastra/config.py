@@ -63,6 +63,9 @@ class Settings(BaseSettings):
     openai_api_key: SecretStr | None = None
     allowed_origins: str = ""
 
+    # The public endpoint the iPhone Shortcut calls. Off by default (owner request 2026-12-18):
+    # when false the route does not exist and returns 404, so nothing from an iPhone is accepted.
+    shortcut_enabled: bool = False
     # iPhone Shortcut inbox (M13). How long sealed items wait for a device, in days.
     inbox_retention_days: int = Field(default=14, ge=1, le=90)
     # Keep a message the server could not parse (sealed, unreadable) so a device can retry it after

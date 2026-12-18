@@ -25,6 +25,7 @@ x-app: &app
     SMTP_FROM: ${SMTP_FROM:-no-reply@localhost}
     ADMIN_EMAILS: ${ADMIN_EMAILS:-}
     ALLOW_SIGNUP: ${ALLOW_SIGNUP:-false}
+    SHORTCUT_ENABLED: ${SHORTCUT_ENABLED:-false}
     INBOX_RETENTION_DAYS: ${INBOX_RETENTION_DAYS:-14}
     INBOX_KEEP_FAILED: ${INBOX_KEEP_FAILED:-true}
   secrets: [db_password, master_key, hmac_key, jwt_key]
