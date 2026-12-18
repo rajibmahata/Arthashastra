@@ -97,11 +97,14 @@ def evaluate(rows: list[dict[str, Any]]) -> dict[str, Any]:
             guesses[i] = (label.category_key, label.confidence)
         else:
             rest.append(i)
+    from_rules = set(guesses)
     guesses.update(_learned(rows, rest))
 
     right: Counter[str] = Counter()
     auto: Counter[str] = Counter()
     flow_right = 0
+    # per source: [automatic labels, exact category right, same flow right]
+    by_source: dict[str, list[int]] = {"rules": [0, 0, 0], "model": [0, 0, 0]}
     for i, (category, confidence) in guesses.items():
         if confidence < AUTO_THRESHOLD:
             continue
@@ -109,6 +112,10 @@ def evaluate(rows: list[dict[str, Any]]) -> dict[str, Any]:
         auto[flow] += 1
         right[flow] += category == rows[i]["category"]
         flow_right += flow == rows[i]["flow_type"]
+        part = by_source["rules" if i in from_rules else "model"]
+        part[0] += 1
+        part[1] += category == rows[i]["category"]
+        part[2] += flow == rows[i]["flow_type"]
     by_flow = {f: right[f] / auto[f] for f in auto}
     total_auto = sum(auto.values())
     precision = sum(right.values()) / total_auto if total_auto else 0.0
@@ -128,6 +135,14 @@ def evaluate(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "precision": precision,
         # Right flow (spending, income, emi ...) even if the sub category differs:
         # this is what the totals depend on.
+        "by_source": {
+            k: {
+                "lines": v[0],
+                "category": v[1] / v[0] if v[0] else 0.0,
+                "flow": v[2] / v[0] if v[0] else 0.0,
+            }
+            for k, v in by_source.items()
+        },
         "flow_precision": flow_right / total_auto if total_auto else 0.0,
         "by_flow": by_flow,
         "gold_by_flow": dict(gold),
@@ -145,6 +160,11 @@ def main(argv: list[str] | None = None) -> int:
     print(f"lines {result['lines']}, automatic {result['coverage']:.1%}")
     print(f"precision of automatic labels {result['precision']:.1%} (exact category)")
     print(f"  same flow type (what the totals use): {result['flow_precision']:.1%}")
+    for name, part in result["by_source"].items():
+        print(
+            f"  from {name}: {part['lines']} labels, exact category {part['category']:.1%}, "
+            f"same flow {part['flow']:.1%}"
+        )
     for flow, value in sorted(result["by_flow"].items()):
         print(f"  {flow}: {value:.1%} of {result['gold_by_flow'].get(flow, 0)} lines")
     for failure in result["failures"]:

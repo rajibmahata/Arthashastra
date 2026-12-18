@@ -171,7 +171,7 @@ describe("learned model on the device", () => {
     api.trainWith = { trained: true, reason: null, weights: parity.weights as unknown as Record<string, unknown>, eval_accuracy: 0.9 };
     expect(await retrainIfDue(env, 21)).toEqual({ trained: false, reason: "not-enough-new-labels" });
     expect(await retrainIfDue(env)).toEqual({ trained: true });
-    const id = await mk(env, "BIGBASKET", { mode: "card", codes: "[]", amount_paise: 150_000 });
+    const id = await mk(env, "FRESH MART", { mode: "upi", codes: '["UPI"]', amount_paise: 20_000 });
     const r = await labelPending(env);
     expect(r.byModel).toBe(1);
     expect(row(env, id)).toMatchObject({ category_id: "cat:spending.groceries", label_source: "ml", status: "auto" });

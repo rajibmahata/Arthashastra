@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from typing import Any
 
 import httpx
@@ -180,17 +181,33 @@ async def test_train_returns_weights_and_keeps_nothing(
 
 def _python_predict(w: dict[str, Any], features: str) -> tuple[str, float]:
     """The arithmetic the device repeats, written out once more as a check of the export."""
-    counts: dict[int, float] = {}
+
+    def tfidf(counts: dict[int, float], idf: list[float], offset: int) -> dict[int, float]:
+        x = {i: c * idf[i] for i, c in counts.items()}
+        norm = math.sqrt(sum(v * v for v in x.values())) or 1.0
+        return {offset + i: v / norm for i, v in x.items()}
+
+    chars: dict[int, float] = {}
     for word in features.split():
         padded = f" {word} "
         for n in range(w["ngram_range"][0], w["ngram_range"][1] + 1):
-            grams = [padded[i : i + n] for i in range(max(1, len(padded) - n + 1))]
-            for g in grams:
+            for g in [padded[i : i + n] for i in range(max(1, len(padded) - n + 1))]:
                 if g in w["vocab"]:
-                    counts[w["vocab"][g]] = counts.get(w["vocab"][g], 0) + 1
-    x = {i: c * w["idf"][i] for i, c in counts.items()}
-    norm = math.sqrt(sum(v * v for v in x.values())) or 1.0
-    x = {i: v / norm for i, v in x.items()}
+                    chars[w["vocab"][g]] = chars.get(w["vocab"][g], 0) + 1
+    x = tfidf(chars, w["idf"], 0)
+    if w.get("version", 1) >= 2:  # whole words and pairs of words, after the character columns
+        tokens = re.findall(r"[A-Z0-9_]+", features)
+        lo, hi = w["word_ngram_range"]
+        grams = [
+            " ".join(tokens[i : i + n])
+            for n in range(lo, hi + 1)
+            for i in range(len(tokens) - n + 1)
+        ]
+        words: dict[int, float] = {}
+        for g in grams:
+            if g in w["word_vocab"]:
+                words[w["word_vocab"][g]] = words.get(w["word_vocab"][g], 0) + 1
+        x.update(tfidf(words, w["word_idf"], len(w["idf"])))
     logits = [
         sum(row[i] * v for i, v in x.items()) + b
         for row, b in zip(w["coef"], w["intercept"], strict=True)
