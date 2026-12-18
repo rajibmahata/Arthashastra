@@ -1,6 +1,6 @@
 import { Linking, View } from "react-native";
 import { Card, InfoBanner, PrimaryButton, SubScreen, Text } from "../components";
-import { APK_URL as APK, useApkFingerprint } from "../lib/apk";
+import { APK_URL as APK, useApk } from "../lib/apk";
 
 const STEPS = [
   "Open this page on your phone and tap Download the app.",
@@ -16,13 +16,17 @@ const PERMISSIONS = [
 
 /** S12: how to install the Android app. The file is served from the same site (infra/web/downloads) and is signed by us, not by Google Play. */
 export default function AndroidInstall() {
-  const sha = useApkFingerprint();
+  const { sha, status } = useApk();
   return (
     <SubScreen title="Install the Android app">
       <Text variant="body-md" className="text-on-surface-variant">
         The Android app reads your bank messages and shows reminders. It is shared directly, not through Google Play, so Android will ask you to allow the install.
       </Text>
-      <PrimaryButton label="Download the app" onPress={() => void Linking.openURL(APK)} />
+      {status === "missing" ? (
+        <InfoBanner tone="warning" text="The Android app is not published on this site yet. Ask the owner for the file" />
+      ) : (
+        <PrimaryButton label="Download the app" disabled={status === "checking"} onPress={() => void Linking.openURL(APK)} />
+      )}
       {sha ? (
         <Card tone="low">
           <Text variant="label-md" className="text-on-surface-variant">

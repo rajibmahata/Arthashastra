@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { Linking, View } from "react-native";
 import { Card, Icon, InfoBanner, PrimaryButton, QrCode, Screen, Text } from "../../components";
-import { APK_URL, useApkFingerprint } from "../../lib/apk";
+import { APK_URL, useApk } from "../../lib/apk";
 
 const STEPS = [
   "Download the file on your phone.",
@@ -20,7 +20,7 @@ const PROMISES = [
 
 /** The public front page of the web app: what it is, how to get the Android app, and how data is protected. */
 export default function Welcome() {
-  const sha = useApkFingerprint();
+  const { sha, status } = useApk();
   const router = useRouter();
   return (
     <Screen
@@ -37,7 +37,11 @@ export default function Welcome() {
       <Text variant="body-md" className="text-on-surface-variant">
         The Android app reads bank messages and shows reminders. It needs Android 8 or newer.
       </Text>
-      <PrimaryButton label="Download for Android" icon="download" onPress={() => void Linking.openURL(APK_URL)} />
+      {status === "missing" ? (
+        <InfoBanner tone="warning" text="The Android app is not published on this site yet. Ask the owner for the file" />
+      ) : (
+        <PrimaryButton label="Download for Android" icon="download" disabled={status === "checking"} onPress={() => void Linking.openURL(APK_URL)} />
+      )}
       <Card>
         {STEPS.map((s, i) => (
           <View key={s} className="flex-row gap-3 py-2">
@@ -50,6 +54,7 @@ export default function Welcome() {
           </View>
         ))}
       </Card>
+      {status === "ready" ? (
       <Card tone="low">
         <View className="items-center gap-2">
           <QrCode text={APK_URL} size={160} label="QR code that opens the Android app download" />
@@ -58,6 +63,7 @@ export default function Welcome() {
           </Text>
         </View>
       </Card>
+      ) : null}
       {sha ? (
         <Card tone="low">
           <Text variant="label-md" className="text-on-surface-variant">
