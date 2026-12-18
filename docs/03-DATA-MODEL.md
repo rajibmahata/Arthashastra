@@ -28,7 +28,7 @@ SQLite on Android (SQLCipher) and in-memory SQLite in the PWA, same schema and m
 | local_audit | action, entity, entity_id, detail JSON, at |
 | sync_state | last_pulled_seq, pending_count, last_snapshot_seq |
 
-Device-only, never synced: `sync_outbox` (queued ciphertext), `sms_log` (source_hash, status failed or ignored, reason, and for failed messages only the sender, body and received time, kept for retry and purged after 90 days; ignored rows hold no text), Android secure-store DK entry.
+Device-only, never synced: `sync_outbox` (queued ciphertext), `sms_log` (source_hash, status failed or ignored, reason, and for failed messages only the sender, body and received time, kept for retry and purged after 90 days; ignored rows hold no text), `sms_source` (source_hash, sender, body with long account or card numbers masked to the last 4 digits, received time: the bank message behind a recorded transaction, shown on the transaction details so the owner can check where a payment came from; kept as long as the device database), `device_flags` (one-off markers of this device), Android secure-store DK entry.
 
 Seed data shipped with the app and refreshed from `GET /reference/*`: categories, merchant directory, system rules, bank short codes.
 

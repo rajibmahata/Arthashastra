@@ -41,6 +41,7 @@ https://github.com/rajibmahata/Arthashastra/pull/N. Secrets and personal data ne
 | CR-036 | 2026-12-18 | Home graphs do not look good; all expenses linked with details | Built, awaiting phone check | #43 | Redesign of daily and category charts, tap through to payments |
 | CR-037 | 2026-12-18 | UI and UX review for personal finance, more effective and easy to understand | Built, awaiting phone check | #43 | Concrete fixes listed in the pull request |
 | CR-038 | 2026-12-18 | Better analytics from small data; nothing missed (small amounts, charges, fees) | Built, awaiting phone check | #43 | Audit of rounding and hidden rows |
+| CR-039 | 2026-12-18 | The same expense shows more than once. The details of a transaction must show which message it was read from: who sent it, the date and time, and the message text, so it can be checked | In review | PR 45 | New card Where this came from on the transaction details. Message text kept on the phone that read it only (never synced), account numbers masked. Older payments get their message on the next inbox read |
 
 ## Standing items the owner has to do
 
