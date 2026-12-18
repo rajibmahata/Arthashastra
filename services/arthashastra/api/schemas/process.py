@@ -68,7 +68,17 @@ class StatementLineOut(BaseModel):
     codes: list[str]
 
 
+class AccountHintOut(BaseModel):
+    """Which account a statement belongs to, read from its header. Only the bank name and the
+    last 4 digits ever leave the parser (hard rule 4)."""
+
+    bank: str | None = Field(default=None, max_length=80)
+    last4: str | None = Field(default=None, pattern=r"^\d{4}$")
+    kind: Literal["bank", "card"] = "bank"
+
+
 class StatementOut(BaseModel):
+    account_hint: AccountHintOut = Field(default_factory=AccountHintOut)
     lines: list[StatementLineOut]
     period_from: date
     period_to: date

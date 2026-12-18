@@ -123,3 +123,15 @@ def test_zip_bomb_is_refused() -> None:
 
 def test_header_constant_is_used() -> None:
     assert lines(as_csv(header=HEADER))
+
+
+def test_a_page_drawn_as_one_table_row() -> None:
+    """HDFC draws every transaction of a page as ONE row with many lines in each cell."""
+    from ..statements import as_merged_pdf
+
+    merged = lines(as_merged_pdf())
+    assert [(x.date, x.amount_paise, x.direction, x.balance_paise) for x in merged] == [
+        (x.date, x.amount_paise, x.direction, x.balance_paise) for x in lines(as_csv())
+    ]
+    assert merged[1].narration.endswith("CONTINUED")  # a wrapped narration stays with its line
+    assert merged[0].ref_no == "633512345678"

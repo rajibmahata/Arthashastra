@@ -39,7 +39,16 @@ export interface StatementLineIn {
   codes: string[];
 }
 
+/** Which account a statement is for, read from its header. Only the bank name and the last 4 digits. */
+export interface StatementAccountHint {
+  bank: string | null;
+  last4: string | null;
+  kind: "bank" | "card";
+}
+
 export interface StatementResult {
+  /** Absent from an older server: then the owner picks the account. */
+  account_hint?: StatementAccountHint;
   lines: StatementLineIn[];
   period_from: string;
   period_to: string;

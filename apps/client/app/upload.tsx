@@ -4,7 +4,7 @@ import { View } from "react-native";
 import { runPipeline } from "@arthashastra/core/src/agents/pipeline";
 import { ProcessHttpError, type ExcelMapping } from "@arthashastra/core/src/agents/process-api";
 import { importCas, importExcel, proposeExcel, saveMapping, savedMapping, NoMapping } from "@arthashastra/core/src/agents/portfolio";
-import { importStatement } from "@arthashastra/core/src/agents/statement";
+import { AccountMismatch, importStatement, NeedAccount } from "@arthashastra/core/src/agents/statement";
 import { accountList } from "@arthashastra/core/src/views/index";
 import { Card, FilterChips, FormError, InfoBanner, PrimaryButton, SecondaryButton, SubScreen, Text, TextField, ToggleRow } from "../components";
 import { pickNamedFile, useAction } from "../lib/account";
@@ -53,14 +53,18 @@ export default function Upload() {
   const [file, setFile] = useState<{ bytes: Uint8Array; name: string } | null>(null);
   const [locked, setLocked] = useState(false);
   const [password, setPassword] = useState("");
-  const [accountId, setAccountId] = useState<string | null>(null);
+  // "auto" reads the account from the statement; "new" adds one by hand; otherwise an account id.
+  const [accountId, setAccountId] = useState<string>("auto");
+  const [newBank, setNewBank] = useState("");
+  const [newLast4, setNewLast4] = useState("");
+  const [warn, setWarn] = useState<string | null>(null);
+  const [confirmMismatch, setConfirmMismatch] = useState(false);
   const [card, setCard] = useState(false);
   const [proposal, setProposal] = useState<ExcelMapping | null>(null);
   const [result, setResult] = useState<string[] | null>(null);
   const { busy, error, setError, run } = useAction();
 
   const hasMapping = !!device.db && savedMapping(device.db) !== null;
-  const chosen = accountId ?? accounts?.[0]?.id ?? null;
   const request = () => ({ file: file!.bytes, filename: file!.name, passwordProtected: locked, ...(locked && password ? { password } : {}) });
 
   const finish = async (lines: string[]) => {
@@ -79,9 +83,18 @@ export default function Upload() {
       try {
         const env = device.env;
         if (kind === "statement") {
-          if (!chosen) return void setError("Add an account first, so the lines know where they belong");
-          const r = await importStatement(env, chosen, { ...request(), card });
+          let chosen: string | null = accountId === "auto" ? null : accountId;
+          if (accountId === "new") {
+            const bank = newBank.trim();
+            if (bank.length < 2) return void setError("Enter the bank name");
+            if (!/^\d{4}$/.test(newLast4)) return void setError("Enter only the last 4 digits of the account");
+            chosen = await device.engine.upsert("accounts", { kind: card ? "card" : "bank", institution: bank, last4: newLast4, is_own: 1, source: "manual" });
+          }
+          setWarn(null);
+          const r = await importStatement(env, chosen, { ...request(), card }, { confirmMismatch });
+          setConfirmMismatch(false);
           await finish([
+            ...(r.accountAdded ? ["Added a new account from the statement. Check it in Accounts: you can keep, change or delete it"] : []),
             `${r.lines} lines read, covering ${formatDay(r.periodFrom, true)} to ${formatDay(r.periodTo, true)}`,
             `${r.created} new, ${r.merged} matched a bank message, ${r.known} were already here`,
           ]);
@@ -112,6 +125,16 @@ export default function Upload() {
           setProposal(p.proposed);
         }
       } catch (e) {
+        if (e instanceof NeedAccount) {
+          setWarn("We could not tell which account this statement is for. Choose one below, or add it. Nothing was imported yet");
+          setAccountId(accounts && accounts.length > 0 ? accounts[0]!.id : "new");
+          return;
+        }
+        if (e instanceof AccountMismatch) {
+          setWarn(`This statement looks like it is for an account ending ${e.hint.last4 ?? ""}, but you chose one ending ${e.chosenLast4}. Choose the right account, or import anyway`);
+          setConfirmMismatch(true);
+          return;
+        }
         setError(uploadError(e));
       } finally {
         setPassword(""); // the password is never kept
@@ -138,17 +161,37 @@ export default function Upload() {
             {HELP[kind]}
           </Text>
           {kind === "statement" ? (
-            accounts && accounts.length > 0 ? (
-              <View className="gap-2">
-                <Text variant="label-md" className="text-on-surface-variant">
-                  Which account is this for?
+            <View className="gap-2">
+              <Text variant="label-md" className="text-on-surface-variant">
+                Which account is this for?
+              </Text>
+              <FilterChips
+                options={[
+                  { id: "auto", label: "Read it from the statement" },
+                  ...(accounts ?? []).map((a) => ({ id: a.id, label: a.last4 ? `${a.name} xx${a.last4}` : a.name })),
+                  { id: "new", label: "Add a new account" },
+                ]}
+                selected={accountId}
+                onSelect={(id) => {
+                  setAccountId(id);
+                  setConfirmMismatch(false);
+                  setWarn(null);
+                }}
+              />
+              {accountId === "auto" ? (
+                <Text variant="body-sm" className="text-on-surface-variant">
+                  The bank and the last 4 digits are read from the top of the statement, and the account is added for you if it is new. You can keep, change or delete it later in Accounts. Only the last 4 digits are kept
                 </Text>
-                <FilterChips options={accounts.map((a) => ({ id: a.id, label: a.last4 ? `${a.name} xx${a.last4}` : a.name }))} selected={chosen ?? ""} onSelect={setAccountId} />
-                <ToggleRow icon="credit_card" title="This is a credit card statement" sub="Amounts without Dr or Cr are purchases" value={card} onChange={setCard} />
-              </View>
-            ) : (
-              <InfoBanner tone="warning" text="Add an account first, so the lines know where they belong" />
-            )
+              ) : null}
+              {accountId === "new" ? (
+                <>
+                  <TextField label="Bank name" value={newBank} onChangeText={setNewBank} icon="account_balance" autoComplete="off" />
+                  <TextField label="Last 4 digits" value={newLast4} onChangeText={(t) => setNewLast4(t.replace(/\D/g, "").slice(0, 4))} icon="key" keyboardType="number-pad" autoComplete="off" />
+                </>
+              ) : null}
+              {warn ? <InfoBanner tone="warning" text={warn} /> : null}
+              <ToggleRow icon="credit_card" title="This is a credit card statement" sub="Amounts without Dr or Cr are purchases" value={card} onChange={setCard} />
+            </View>
           ) : null}
           <Card>
             <Text variant="title-md">{file ? file.name : "No file chosen"}</Text>

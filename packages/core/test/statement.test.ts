@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   captureSms,
   httpProcessApi,
+  deleteAccount,
+  ensureCategories,
+  pairOwnMoves,
   importStatement,
+  NeedAccount,
+  AccountMismatch,
   ProcessHttpError,
   reconcileReport,
   type ParsedTxn,
@@ -37,6 +42,7 @@ function line(over: Partial<StatementLineIn> = {}): StatementLineIn {
 
 class Fake implements ProcessApi {
   lines: StatementLineIn[] = [];
+  hint: StatementResult["account_hint"] = undefined;
   smsAnswers = new Map<string, ParsedTxn>();
   requests: StatementRequest[] = [];
   async sms(messages: SmsIn[]): Promise<SmsResult[]> {
@@ -62,7 +68,7 @@ class Fake implements ProcessApi {
   async statement(req: StatementRequest): Promise<StatementResult> {
     this.requests.push(req);
     const days = this.lines.map((l) => l.occurred_at.slice(0, 10)).sort();
-    return { lines: this.lines, period_from: days[0]!, period_to: days[days.length - 1]! };
+    return { ...(this.hint ? { account_hint: this.hint } : {}), lines: this.lines, period_from: days[0]!, period_to: days[days.length - 1]! };
   }
 }
 
@@ -255,5 +261,95 @@ describe("file upload from raw bytes (Android cannot make a Blob from bytes)", (
     expect(seen!.headers["Authorization"]).toBe("Bearer tok");
     const text = Array.from(seen!.body as Uint8Array, (b) => String.fromCharCode(b)).join("");
     expect(text).toContain('name="password"\r\n\r\np');
+  });
+});
+
+describe("the account comes from the statement (CR-028)", () => {
+  const accounts = (): Record<string, unknown>[] => env.db.all("SELECT * FROM accounts WHERE deleted = 0 ORDER BY id");
+
+  it("uses the account the header names, without asking", async () => {
+    api.lines = [line()];
+    api.hint = { bank: "HDFC Bank", last4: "1234", kind: "bank" };
+    const r = await importStatement(env, null, FILE);
+    expect(r).toMatchObject({ accountId: account, accountAdded: false, created: 1 });
+    expect(accounts()).toHaveLength(1);
+  });
+
+  it("adds the account for the owner to keep or delete when it is new", async () => {
+    api.lines = [line()];
+    api.hint = { bank: "Kotak Mahindra Bank", last4: "7890", kind: "bank" };
+    const r = await importStatement(env, null, FILE);
+    expect(r.accountAdded).toBe(true);
+    const added = accounts().find((a) => a["id"] === r.accountId)!;
+    expect(added).toMatchObject({ institution: "Kotak Mahindra Bank", last4: "7890", kind: "bank", source: "statement", needs_review: 1 });
+    expect(txns()[0]).toMatchObject({ account_id: r.accountId });
+    // the same statement again reuses it and adds nothing
+    const again = await importStatement(env, null, FILE);
+    expect(again).toMatchObject({ accountId: r.accountId, accountAdded: false, known: 1, created: 0 });
+    expect(accounts()).toHaveLength(2);
+  });
+
+  it("a card statement makes a card account", async () => {
+    api.lines = [line()];
+    api.hint = { bank: "SBI Card", last4: "1122", kind: "card" };
+    const r = await importStatement(env, null, FILE);
+    expect(accounts().find((a) => a["id"] === r.accountId)).toMatchObject({ kind: "card", institution: "SBI Card" });
+  });
+
+  it("asks the owner when the header does not say, and records nothing", async () => {
+    api.lines = [line()];
+    api.hint = { bank: null, last4: null, kind: "bank" };
+    await expect(importStatement(env, null, FILE)).rejects.toBeInstanceOf(NeedAccount);
+    api.hint = undefined; // an older server
+    await expect(importStatement(env, null, FILE)).rejects.toBeInstanceOf(NeedAccount);
+    expect(txns()).toHaveLength(0);
+  });
+
+  it("does not add an account the owner deleted before", async () => {
+    api.lines = [line()];
+    api.hint = { bank: "Kotak Mahindra Bank", last4: "7890", kind: "bank" };
+    const first = await importStatement(env, null, FILE);
+    await deleteAccount(env, first.accountId);
+    await expect(importStatement(env, null, FILE)).rejects.toBeInstanceOf(NeedAccount);
+  });
+
+  it("only the last 4 digits are used when the bank is not named and one account matches", async () => {
+    api.lines = [line()];
+    api.hint = { bank: null, last4: "1234", kind: "bank" };
+    expect((await importStatement(env, null, FILE)).accountId).toBe(account);
+  });
+
+  it("two accounts that fit are not guessed between", async () => {
+    await env.engine.upsert("accounts", { kind: "bank", institution: "HDFC Bank", last4: "1234" });
+    api.lines = [line()];
+    api.hint = { bank: "HDFC Bank", last4: "1234", kind: "bank" };
+    await expect(importStatement(env, null, FILE)).rejects.toBeInstanceOf(NeedAccount);
+  });
+
+  it("a chosen account that the header contradicts needs a yes", async () => {
+    api.lines = [line()];
+    api.hint = { bank: "HDFC Bank", last4: "9999", kind: "bank" };
+    await expect(importStatement(env, account, FILE)).rejects.toBeInstanceOf(AccountMismatch);
+    expect(txns()).toHaveLength(0);
+    const r = await importStatement(env, account, FILE, { confirmMismatch: true });
+    expect(r).toMatchObject({ accountId: account, created: 1 });
+  });
+
+  it("a chosen account with no header is used as before", async () => {
+    api.lines = [line()];
+    expect((await importStatement(env, account, FILE)).created).toBe(1);
+  });
+
+  it("a move between two accounts found from two statements is balance management, not spending", async () => {
+    await ensureCategories({ db: env.db, engine: env.engine });
+    api.hint = { bank: "HDFC Bank", last4: "1234", kind: "bank" };
+    api.lines = [line({ ref_no: "R1", narration: "IMPS TO ACCOUNT 7890", counterparty_raw: null, amount_paise: 500000 })];
+    await importStatement(env, null, FILE);
+    api.hint = { bank: "Kotak Mahindra Bank", last4: "7890", kind: "bank" };
+    api.lines = [line({ ref_no: "R2", narration: "IMPS FROM ACCOUNT 1234", counterparty_raw: null, amount_paise: 500000, direction: "credit", occurred_at: "2026-12-01T12:05:00+05:30" })];
+    await importStatement(env, null, FILE);
+    expect((await pairOwnMoves(env)).paired).toBe(1);
+    const flows = txns().map((t) => t["flow_type"]);
+    expect(flows).toEqual(["own_move", "own_move"]);
   });
 });

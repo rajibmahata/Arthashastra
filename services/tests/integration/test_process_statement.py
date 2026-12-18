@@ -61,7 +61,14 @@ async def test_statement_formats_equivalent(
         (await _post(client, h, data, name)).json()
         for data, name in ((as_csv(), "a.csv"), (as_xlsx(), "a.xlsx"), (as_pdf(), "a.pdf"))
     ]
-    assert out[0] == out[1] == out[2]
+    # the account hint is read from the header text, which the test PDF does not have
+    body = [{k: v for k, v in o.items() if k != "account_hint"} for o in out]
+    assert body[0] == body[1] == body[2]
+    assert (
+        out[0]["account_hint"]
+        == out[1]["account_hint"]
+        == {"bank": None, "last4": "1234", "kind": "bank"}
+    )
     first = out[0]["lines"][0]
     assert first["amount_paise"] == 25000 and first["direction"] == "debit"
     assert first["mode"] == "upi" and first["counterparty_raw"] == "SWIGGY"
@@ -80,7 +87,9 @@ async def test_password_protected_pdf_and_xlsx(
     ):
         r = await _post(client, h, data, name, password_protected="true", password=PASSWORD)
         assert r.status_code == 200, r.text
-        assert r.json() == plain
+        assert {k: v for k, v in r.json().items() if k != "account_hint"} == {
+            k: v for k, v in plain.items() if k != "account_hint"
+        }
 
 
 async def test_wrong_and_missing_password(
