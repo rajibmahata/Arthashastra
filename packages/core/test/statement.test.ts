@@ -3,6 +3,8 @@ import {
   captureSms,
   httpProcessApi,
   deleteAccount,
+  ensureCategories,
+  pairOwnMoves,
   importStatement,
   NeedAccount,
   AccountMismatch,
@@ -336,5 +338,18 @@ describe("the account comes from the statement (CR-028)", () => {
   it("a chosen account with no header is used as before", async () => {
     api.lines = [line()];
     expect((await importStatement(env, account, FILE)).created).toBe(1);
+  });
+
+  it("a move between two accounts found from two statements is balance management, not spending", async () => {
+    await ensureCategories({ db: env.db, engine: env.engine });
+    api.hint = { bank: "HDFC Bank", last4: "1234", kind: "bank" };
+    api.lines = [line({ ref_no: "R1", narration: "IMPS TO ACCOUNT 7890", counterparty_raw: null, amount_paise: 500000 })];
+    await importStatement(env, null, FILE);
+    api.hint = { bank: "Kotak Mahindra Bank", last4: "7890", kind: "bank" };
+    api.lines = [line({ ref_no: "R2", narration: "IMPS FROM ACCOUNT 1234", counterparty_raw: null, amount_paise: 500000, direction: "credit", occurred_at: "2026-12-01T12:05:00+05:30" })];
+    await importStatement(env, null, FILE);
+    expect((await pairOwnMoves(env)).paired).toBe(1);
+    const flows = txns().map((t) => t["flow_type"]);
+    expect(flows).toEqual(["own_move", "own_move"]);
   });
 });
