@@ -77,7 +77,7 @@ export default function Gallery() {
           Component gallery, {scheme} theme
         </Text>
         <Card>
-          <DailyBars data={GALLERY_DAILY} onPick={setPicked} selected={picked} />
+          <DailyBars data={GALLERY_DAILY} onPick={setPicked} selected={picked} today="2026-12-16" />
         </Card>
         <Card>
           <CategoryBars items={GALLERY_CATS} onPick={() => undefined} />
