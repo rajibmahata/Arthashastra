@@ -1,7 +1,7 @@
 import { PermissionsAndroid } from "react-native";
 import type { CaptureEnv } from "@arthashastra/core/src/agents/capture";
 import { BANK_HEADERS } from "@arthashastra/core/src/agents/sms-headers";
-import { syncInbox, type InboxReport } from "@arthashastra/core/src/agents/sms-sync";
+import { rereadInbox, syncInbox, type Cursor, type InboxReader, type InboxReport, type RereadInboxReport } from "@arthashastra/core/src/agents/sms-sync";
 import ArthashastraSms from "../modules/arthashastra-sms";
 import { kv } from "./kv";
 
@@ -39,22 +39,29 @@ export function publishBankHeaders(): void {
   }
 }
 
+const inbox: InboxReader = { readInbox: (since, limit) => ArthashastraSms.readInbox(since, limit) };
+
+function cursorOf(email: string): Cursor {
+  const key = `arthashastra.sms.cursor.${email}`;
+  return {
+    async get() {
+      const v = await kv.get(key);
+      return v ? Number(v) : null;
+    },
+    async set(ms) {
+      await kv.set(key, String(ms));
+    },
+  };
+}
+
 /** Reads new messages since the last pass (the first pass reads 90 days). Returns null when permission is missing. */
 export async function importSms(env: CaptureEnv, email: string, now: number): Promise<InboxReport | null> {
   if (!(await hasSmsPermission())) return null;
-  const key = `arthashastra.sms.cursor.${email}`;
-  return syncInbox(
-    env,
-    { readInbox: (since, limit) => ArthashastraSms.readInbox(since, limit) },
-    {
-      async get() {
-        const v = await kv.get(key);
-        return v ? Number(v) : null;
-      },
-      async set(ms) {
-        await kv.set(key, String(ms));
-      },
-    },
-    now,
-  );
+  return syncInbox(env, inbox, cursorOf(email), now);
+}
+
+/** Reads the last 90 days again with the current parsers (CR-045). Returns null when permission is missing. */
+export async function rereadAllSms(env: CaptureEnv, email: string, now: number): Promise<RereadInboxReport | null> {
+  if (!(await hasSmsPermission())) return null;
+  return rereadInbox(env, inbox, cursorOf(email), now);
 }

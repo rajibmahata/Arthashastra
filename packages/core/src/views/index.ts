@@ -6,6 +6,7 @@ import { istDay } from "../agents/ledger";
 import { institutionName } from "../agents/sms-headers";
 import { openAlerts, textFor } from "../agents/alerts";
 import { cashInHand } from "../agents/cash";
+import { accountBalance, type BalanceBasis } from "../agents/balances";
 import { netWorth, type NetWorth } from "../agents/portfolio";
 
 export const MODULE = "views" as const;
@@ -291,9 +292,9 @@ export interface WealthAccount {
   name: string;
   kind: string;
   last4: string | null;
-  /** The latest balance a message or statement gave, or null when none has. */
+  /** The balance now (the latest one a message, a statement or you gave, plus the payments after it), or null. */
   balancePaise: number | null;
-  /** The day that balance was given. It is not a live bank balance. */
+  /** The day of that latest balance. It is not a live bank balance. */
   balanceDay: string | null;
   needsReview: boolean;
   /** The Cash wallet: its figure is cash in hand, not a bank balance. */
@@ -362,7 +363,7 @@ export function wealthView(db: SqlDb): WealthView {
           last4: typeof a["last4"] === "string" ? a["last4"] : null,
           needsReview: num(a["needs_review"]) === 1,
           isCash,
-          ...(isCash ? { balancePaise: hand.tracking ? hand.inHandPaise : null, balanceDay: null } : balanceOf(db, str(a["id"]))),
+          ...(isCash ? { balancePaise: hand.tracking ? hand.inHandPaise : null, balanceDay: null } : pickBalance(balanceOf(db, str(a["id"])))),
         },
       ];
     })
@@ -444,9 +445,14 @@ export interface AccountItem {
   last4: string | null;
   /** Found from a message and not yet kept by the owner. */
   needsReview: boolean;
-  /** The balance the latest message or statement line gave for this account, and the day it was given. */
+  /** The balance now: the latest one a message, a statement line or you gave, plus the payments after it. */
   balancePaise: number | null;
+  /** The day of that latest balance. */
   balanceDay: string | null;
+  /** "bank": from a message or statement; "set": you set it. */
+  balanceBasis: BalanceBasis | null;
+  /** Payments after that balance, already added in. */
+  balanceSince: number;
   /** Money that left to, and arrived from, your other accounts in the month. Not spending, not income. */
   movedOutPaise: number;
   movedInPaise: number;
@@ -481,12 +487,11 @@ export function accountList(db: SqlDb, month?: string): AccountItem[] {
   }));
 }
 
-function balanceOf(db: SqlDb, id: string): { balancePaise: number | null; balanceDay: string | null } {
-  const r = db.all<Row>(
-    "SELECT balance_after_paise AS b, occurred_at AS at FROM transactions WHERE deleted = 0 AND account_id = ? AND balance_after_paise IS NOT NULL ORDER BY datetime(occurred_at) DESC, id DESC LIMIT 1",
-    [id],
-  )[0];
-  return r ? { balancePaise: num(r["b"]), balanceDay: istDay(str(r["at"])) } : { balancePaise: null, balanceDay: null };
+const pickBalance = (b: { balancePaise: number | null; balanceDay: string | null }) => ({ balancePaise: b.balancePaise, balanceDay: b.balanceDay });
+
+function balanceOf(db: SqlDb, id: string): { balancePaise: number | null; balanceDay: string | null; balanceBasis: BalanceBasis | null; balanceSince: number } {
+  const b = accountBalance(db, id);
+  return { balancePaise: b.balancePaise, balanceDay: b.anchorAt ? istDay(b.anchorAt) : null, balanceBasis: b.basis, balanceSince: b.since };
 }
 
 function movedOf(db: SqlDb, id: string, from: string, to: string): { movedOutPaise: number; movedInPaise: number } {

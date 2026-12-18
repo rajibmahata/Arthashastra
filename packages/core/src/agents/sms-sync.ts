@@ -2,7 +2,7 @@
  * sms-sync: read the phone inbox in pages, keep only what capture accepts, remember how far we got.
  * The cursor is only a shortcut. Everything is idempotent by source_hash, so a lost cursor means a longer read, never a duplicate (AC2.2).
  */
-import { captureSms, emptyReport, type CaptureEnv, type CaptureReport } from "./capture";
+import { captureSms, emptyReport, emptyReread, rereadSms, retryFailedSms, type CaptureEnv, type CaptureReport, type RereadReport } from "./capture";
 
 export interface InboxReader {
   readInbox(sinceMs: number, limit: number): Promise<{ sender: string; body: string; receivedAtMs: number }[]>;
@@ -49,5 +49,37 @@ export async function syncInbox(env: CaptureEnv, reader: InboxReader, cursor: Cu
   }
   // Any complete read from here on keeps the text of what it records, so the backfill is never needed again.
   if (backfill || saved === null) env.db.run("INSERT OR REPLACE INTO device_flags (key, value) VALUES (?, ?)", [SOURCE_BACKFILL, new Date(now).toISOString()]);
+  return total;
+}
+
+export interface RereadInboxReport extends RereadReport {
+  read: number;
+}
+
+/**
+ * "Read messages again" (CR-045): the last HISTORY_DAYS days of the inbox, from the start, with the current parsers.
+ * New messages are recorded, messages that were not understood are tried again, and recorded payments get what the
+ * first reading missed. Then the failed messages older than that window are tried again too. The cursor only moves
+ * forward, so the next normal read starts where it would have.
+ */
+export async function rereadInbox(env: CaptureEnv, reader: InboxReader, cursor: Cursor, now: number): Promise<RereadInboxReport> {
+  const total: RereadInboxReport = { ...emptyReread(), read: 0 };
+  const handled = new Set<string>();
+  const saved = await cursor.get();
+  let since = now - HISTORY_DAYS * 86_400_000;
+  const add = (r: CaptureReport | RereadReport): void => {
+    for (const k of ["dropped", "scam", "known", "created", "merged", "ignored", "failed"] as const) total[k] += r[k];
+    if ("updated" in r) total.updated += r.updated;
+  };
+  for (;;) {
+    const page = await reader.readInbox(since, PAGE);
+    if (page.length === 0) break;
+    add(await rereadSms(env, page.map((m) => ({ sender: m.sender, body: m.body, receivedAt: new Date(m.receivedAtMs).toISOString() })), handled));
+    total.read += page.length;
+    since = Math.max(...page.map((m) => m.receivedAtMs));
+    await cursor.set(Math.max(since, saved ?? 0));
+    if (page.length < PAGE) break;
+  }
+  add(await retryFailedSms(env, handled));
   return total;
 }

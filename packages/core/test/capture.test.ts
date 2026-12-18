@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { captureSms, maskAccountNumbers, purgeFailedSms, recordParsed, retryFailedSms, type CaptureEnv } from "../src/agents/index";
 import { transactionDetail } from "../src/views/index";
 import type { ParsedTxn, ProcessApi, SmsIn, SmsResult } from "../src/agents/process-api";
-import { syncInbox, PAGE } from "../src/agents/sms-sync";
+import { rereadInbox, syncInbox, PAGE } from "../src/agents/sms-sync";
 import { FakeServer, USER, device, newKey } from "./helpers";
 
 const START = Date.parse("2026-12-01T10:00:00+05:30");
@@ -312,6 +312,53 @@ describe("inbox sync (AC2.1, AC2.3)", () => {
     const again = await syncInbox(env, r, cursor(), START);
     expect(again).toMatchObject({ read: 1, known: 1, created: 0 });
     expect(txns()).toHaveLength(1);
+  });
+
+  it("reading again records what was missed, adds what the first reading lacked, and never doubles a payment (CR-045)", async () => {
+    // First reading: an older parser read "a" without payee or reference, and could not read "b" at all.
+    api.parse("a", parsed({ ref_no: null, counterparty_raw: null }));
+    const c = cursor();
+    const inbox = [raw(1, "a"), raw(2, "b")];
+    const r = reader(inbox);
+    await syncInbox(env, r, c, START);
+    expect(txns()).toHaveLength(1);
+    expect(env.db.all("SELECT 1 FROM sms_log WHERE status = 'failed'")).toHaveLength(1);
+    // A label the rules gave stays only while the payee stays the same.
+    await env.engine.upsert("transactions", { id: String(txns()[0]!["id"]), category_id: "cat:spending.food", flow_type: "spending", label_source: "rule", rule_id: "x" });
+
+    // Better parsers: both are read now. A new message "c" arrived too.
+    api.parse("a", parsed({ ref_no: "634812345678", counterparty_raw: "SWIGGY", balance_after_paise: 100000 }));
+    api.parse("b", parsed({ ref_no: "r2", amount_paise: 50000, direction: "credit", counterparty_raw: "RAMESH" }));
+    api.parse("c", parsed({ ref_no: "r3", amount_paise: 70000 }));
+    inbox.push(raw(5, "c"));
+    const again = await rereadInbox(env, r, c, START + 10_000);
+    expect(r.asked.at(-1)).toBeLessThan(START); // from the start of the 90 days, not from the cursor
+    expect(again).toMatchObject({ read: 3, updated: 1, created: 2, failed: 0 });
+    expect(txns()).toHaveLength(3);
+    const a = txns().find((t) => t["amount_paise"] === 25000)!;
+    expect(a).toMatchObject({ ref_no: "634812345678", balance_after_paise: 100000, category_id: null, label_source: null });
+    expect(env.db.all("SELECT 1 FROM sms_log WHERE status = 'failed'")).toHaveLength(0);
+    expect(c.value()).toBe(START + 5000);
+
+    // Reading again once more changes nothing.
+    const third = await rereadInbox(env, r, c, START + 20_000);
+    expect(third).toMatchObject({ created: 0, updated: 0, known: 3 });
+    expect(txns()).toHaveLength(3);
+  });
+
+  it("reading again keeps your own label and never changes amount or direction", async () => {
+    api.parse("a", parsed({ ref_no: null, counterparty_raw: null }));
+    const r = reader([raw(1, "a")]);
+    await syncInbox(env, r, cursor(), START);
+    const id = String(txns()[0]!["id"]);
+    await env.engine.upsert("transactions", { id, category_id: "cat:spending.food", flow_type: "spending", label_source: "user", status: "confirmed" });
+    api.parse("a", parsed({ ref_no: "r9", counterparty_raw: "SWIGGY" }));
+    await rereadInbox(env, r, cursor(), START);
+    expect(txns()[0]).toMatchObject({ ref_no: "r9", category_id: "cat:spending.food", label_source: "user" });
+    api.parse("a", parsed({ amount_paise: 99900 }));
+    const out = await rereadInbox(env, r, cursor(), START);
+    expect(out.updated).toBe(0);
+    expect(txns()[0]!["amount_paise"]).toBe(25000);
   });
 
   it("reads a big inbox in pages", async () => {

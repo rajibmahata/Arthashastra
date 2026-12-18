@@ -9,6 +9,7 @@ import type { SqlDb, SqlValue } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 import { addDays, dayDiff } from "./days";
 import { istDay } from "./ledger";
+import { accountBalance } from "./balances";
 
 export interface AlertEnv {
   db: SqlDb;
@@ -101,12 +102,9 @@ function accountOfSeries(db: SqlDb, seriesId: string, counterpartyId: SqlValue):
 }
 
 /** The balance after the latest transaction of an account that states one. */
+/** The balance of the account now: the latest one a bank message or you gave, plus the payments after it. */
 export function lastBalance(db: SqlDb, accountId: string): number | null {
-  const row = db.all<{ b: number }>(
-    "SELECT balance_after_paise AS b FROM transactions WHERE deleted = 0 AND account_id = ? AND balance_after_paise IS NOT NULL ORDER BY datetime(occurred_at) DESC, id DESC LIMIT 1",
-    [accountId],
-  )[0];
-  return row ? row.b : null;
+  return accountBalance(db, accountId).balancePaise;
 }
 
 export interface Notification {

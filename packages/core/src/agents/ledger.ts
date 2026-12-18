@@ -31,9 +31,11 @@ export function normalizeName(name: string): string {
 async function accountFor(ctx: Ctx, p: ParsedTxn, header: string | null): Promise<string | null> {
   if (p.account_last4 === null) return null;
   const kinds = p.account_kind === "card" ? ["card"] : ["bank", "wallet"];
+  // ICICI prints three digits (XX234): they match an account whose last 4 end with them.
   const rows = ctx.db.all<{ id: string; institution: string }>(
-    `SELECT id, institution FROM accounts WHERE deleted = 0 AND last4 = ? AND kind IN (${kinds.map(() => "?").join(",")})`,
-    [p.account_last4, ...kinds],
+    `SELECT id, institution FROM accounts WHERE deleted = 0 AND (last4 = ? OR (length(?) = 3 AND substr(last4, -3) = ?))
+        AND kind IN (${kinds.map(() => "?").join(",")})`,
+    [p.account_last4, p.account_last4, p.account_last4, ...kinds],
   );
   const matches = rows.filter((r) => header === null || isInstitution(header, r.institution));
   if (matches.length === 1) return matches[0]!.id;
@@ -156,6 +158,39 @@ export async function recordParsed(
   await link(id);
   const survivor = await mergeStatement(ctx, await mergeClose(ctx, id));
   return { id: survivor, created: survivor === id, merged: survivor !== id };
+}
+
+/**
+ * The same message read again with better parsers (CR-045 "Read messages again"). Only what the reader adds is
+ * written: the payee, the reference, the balance, the account, how the money moved. Amount, direction and time are
+ * never changed. A new payee clears a label that a rule or the model gave, so the payment is labelled again;
+ * your own label and a pairing of own moves stay. Returns true when something changed.
+ */
+export async function refreshParsed(ctx: Ctx, transactionId: string, p: ParsedTxn, header: string | null): Promise<boolean> {
+  const t = ctx.engine.get("transactions", transactionId) as TxnRow | undefined;
+  if (!t || t["deleted"] === 1 || t["amount_paise"] !== p.amount_paise || t["direction"] !== p.direction) return false;
+  const patch: Record<string, SqlValue> = {};
+  const ref = (p.ref_no ?? "").replace(/^0+/, "") || null;
+  if (t["ref_no"] === null && ref !== null) patch["ref_no"] = ref;
+  if (t["balance_after_paise"] === null && p.balance_after_paise !== null) patch["balance_after_paise"] = p.balance_after_paise;
+  if ((t["mode"] === null || t["mode"] === "other") && p.mode !== "other") patch["mode"] = p.mode;
+  if (t["account_id"] === null) {
+    const account = await accountFor(ctx, p, header);
+    if (account !== null) patch["account_id"] = account;
+  }
+  const codes = mergeCodes(t["codes"] ?? null, p.codes);
+  if (codes !== (t["codes"] ?? JSON.stringify([]))) patch["codes"] = codes;
+  const payee = await counterpartyFor(ctx, p.counterparty_raw);
+  if (payee !== null && payee !== t["counterparty_id"]) {
+    patch["counterparty_id"] = payee;
+    const paired = typeof t["paired_with"] === "string" && t["paired_with"] !== "-";
+    if (t["label_source"] !== "user" && !paired && t["status"] !== "confirmed" && t["status"] !== "excluded") {
+      Object.assign(patch, { flow_type: null, category_id: null, subcategory_id: null, rule_id: null, confidence: null, label_source: null, status: "auto" });
+    }
+  }
+  if (Object.keys(patch).length === 0) return false;
+  await ctx.engine.upsert("transactions", { id: transactionId, ...patch });
+  return true;
 }
 
 const compatible = (a: TxnRow, b: TxnRow): boolean =>

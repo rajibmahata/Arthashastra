@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { deleteAccount, keepAccount, updateAccount } from "@arthashastra/core/src/agents/accounts";
+import { clearAccountBalance, rupeesToPaise, setAccountBalance } from "@arthashastra/core/src/agents/balances";
+import { ownNameProblem, ownNames, setOwnNames } from "@arthashastra/core/src/agents/own-name";
 import { accountList, maskUpi, monthOf, type AccountItem } from "@arthashastra/core/src/views/index";
 import { Card, EmptyState, FilterChips, FormError, InfoBanner, PrimaryButton, SecondaryButton, Sheet, SubScreen, Text, TextField } from "../components";
 import { useAction } from "../lib/account";
@@ -46,13 +48,24 @@ function UpiAdder({ accountId }: { accountId: string }) {
   );
 }
 
-/** The last balance a message gave, and money moved to or from your other accounts this month. */
+/** Where the balance comes from, in plain words. */
+function balanceSource(a: AccountItem): string {
+  const from = a.balanceBasis === "set" ? `the balance you set on ${formatDay(a.balanceDay!)}` : `your bank on ${formatDay(a.balanceDay!)}`;
+  if (a.balanceSince === 0) return `from ${from}`;
+  return `from ${from}, with ${a.balanceSince} ${a.balanceSince === 1 ? "payment" : "payments"} after it`;
+}
+
+/** The balance now, and money moved to or from your other accounts this month. */
 function Balances({ a }: { a: AccountItem }) {
   return (
     <>
       {a.balancePaise !== null && a.balanceDay ? (
         <Text variant="body-sm" className="mt-1 text-on-surface-variant">
-          Balance {formatINR(a.balancePaise)} as of {formatDay(a.balanceDay)}, the last one in your messages or statements
+          Balance {formatINR(a.balancePaise)}, worked out {balanceSource(a)}
+        </Text>
+      ) : a.kind !== "card" ? (
+        <Text variant="body-sm" className="mt-1 text-on-surface-variant">
+          No balance yet. Set it with Change, or it comes with the next bank message that shows one
         </Text>
       ) : null}
       {a.movedOutPaise > 0 || a.movedInPaise > 0 ? (
@@ -66,6 +79,47 @@ function Balances({ a }: { a: AccountItem }) {
   );
 }
 
+/** Your name as banks print it: money from or to it is a move between your own accounts, not income or spending. */
+function OwnNames() {
+  const device = useDevice();
+  const { data: names } = useView((db) => ownNames(db));
+  const [value, setValue] = useState("");
+  const { error, setError, run } = useAction();
+  const env = () => ({ db: device.db!, engine: device.engine! });
+  return (
+    <Card>
+      <Text variant="title-md">Your name as banks write it</Text>
+      <Text variant="body-sm" className="text-on-surface-variant">
+        Money that comes from or goes to this name is counted as a move between your own accounts, not as income or spending
+      </Text>
+      {(names ?? []).map((n) => (
+        <View key={n} className="mt-2 flex-row items-center justify-between gap-3">
+          <Text variant="body-md">{n}</Text>
+          <SecondaryButton label="Remove" onPress={() => void run(async () => { await setOwnNames(env(), (names ?? []).filter((x) => x !== n)); device.refresh(); })} />
+        </View>
+      ))}
+      <View className="mt-2 gap-2">
+        <TextField label="Add a name" value={value} onChangeText={setValue} placeholder="First and last name" autoComplete="off" error={error ?? undefined} />
+        <View className="self-start">
+          <SecondaryButton
+            label="Add name"
+            disabled={value.trim().length === 0}
+            onPress={() =>
+              void run(async () => {
+                const problem = ownNameProblem(value);
+                if (problem) return void setError(problem);
+                await setOwnNames(env(), [...(names ?? []), value]);
+                setValue("");
+                device.refresh();
+              })
+            }
+          />
+        </View>
+      </View>
+    </Card>
+  );
+}
+
 /** Change the details of an account, or delete it. Delete keeps every transaction, only the account goes. */
 function AccountEditor({ account, onClose }: { account: AccountItem; onClose: () => void }) {
   const device = useDevice();
@@ -74,10 +128,38 @@ function AccountEditor({ account, onClose }: { account: AccountItem; onClose: ()
   const [last4, setLast4] = useState(account.last4 ?? "");
   const [kind, setKind] = useState<"bank" | "card" | "wallet">(account.kind === "card" || account.kind === "wallet" ? account.kind : "bank");
   const [confirm, setConfirm] = useState(false);
+  const [balance, setBalance] = useState("");
   const { error, setError, run } = useAction();
   const env = () => ({ db: device.db!, engine: device.engine! });
+  const saveBalance = () =>
+    run(async () => {
+      const paise = rupeesToPaise(balance);
+      if (paise === null) return void setError("Enter the balance in rupees, for example 12500.50");
+      await setAccountBalance(env(), account.id, paise, new Date(device.now()));
+      setBalance("");
+      device.refresh();
+      onClose();
+    });
   return (
     <View className="gap-3">
+      {account.kind !== "card" ? (
+        <Card>
+          <Text variant="title-md">Balance</Text>
+          <Text variant="body-sm" className="text-on-surface-variant">
+            {account.balancePaise !== null && account.balanceDay ? `Now ${formatINR(account.balancePaise)}, worked out ${balanceSource(account)}.` : "No balance yet."} Type what your bank app shows now. Every payment after it is added or taken away
+          </Text>
+          <View className="mt-2 gap-3">
+            <TextField label="Balance now in rupees" value={balance} onChangeText={setBalance} keyboardType="decimal-pad" placeholder="12500.50" />
+            <PrimaryButton label="Set balance" disabled={balance.trim().length === 0} onPress={() => void saveBalance()} />
+            {account.balanceBasis === "set" ? (
+              <SecondaryButton
+                label="Go back to the bank balance"
+                onPress={() => void run(async () => { await clearAccountBalance(env(), account.id); device.refresh(); onClose(); })}
+              />
+            ) : null}
+          </View>
+        </Card>
+      ) : null}
       <FilterChips options={KINDS} selected={kind} onSelect={setKind} />
       <TextField label="Bank or wallet name" value={institution} onChangeText={setInstitution} />
       <TextField label="Last 4 digits" value={last4} onChangeText={(v) => setLast4(v.replace(/\D/g, "").slice(0, 4))} keyboardType="number-pad" />
@@ -118,6 +200,7 @@ export default function Accounts() {
   const [institution, setInstitution] = useState("");
   const [last4, setLast4] = useState("");
   const [name, setName] = useState("");
+  const [opening, setOpening] = useState("");
   const [editing, setEditing] = useState<AccountItem | null>(null);
   const { error, setError, run } = useAction();
   const found = accounts?.filter((a) => a.needsReview) ?? [];
@@ -127,13 +210,17 @@ export default function Accounts() {
     run(async () => {
       if (institution.trim().length < 2) return void setError("Enter the bank or wallet name");
       if (LONG_NUMBER.test(institution) || LONG_NUMBER.test(name)) return void setError(NUMBER_WARNING);
-      if (!/^\d{4}$/.test(last4)) return void setError("Enter only the last 4 digits");
+      if (!/^\d{3,4}$/.test(last4)) return void setError("Enter only the last 4 digits");
+      const paise = opening.trim() === "" || kind === "card" ? null : rupeesToPaise(opening);
+      if (opening.trim() !== "" && kind !== "card" && paise === null) return void setError("Enter the balance in rupees, for example 12500.50");
       const same = accounts?.some((a) => a.kind === kind && a.last4 === last4 && a.institution.toLowerCase() === institution.trim().toLowerCase());
       if (same) return void setError("This account is already added");
-      await device.engine!.upsert("accounts", { kind, institution: institution.trim(), last4, display_name: name.trim() || null, is_own: 1 });
+      const id = await device.engine!.upsert("accounts", { kind, institution: institution.trim(), last4, display_name: name.trim() || null, is_own: 1 });
+      if (paise !== null) await setAccountBalance({ db: device.db!, engine: device.engine! }, id, paise, new Date(device.now()));
       setInstitution("");
       setLast4("");
       setName("");
+      setOpening("");
       setAdding(false);
       device.refresh();
     });
@@ -195,6 +282,9 @@ export default function Accounts() {
           <TextField label="Bank or wallet name" value={institution} onChangeText={setInstitution} placeholder="Your bank" />
           <TextField label="Last 4 digits" value={last4} onChangeText={(v) => setLast4(v.replace(/\D/g, "").slice(0, 4))} keyboardType="number-pad" placeholder="1234" />
           <TextField label="Nickname (optional)" value={name} onChangeText={setName} placeholder="Salary account" />
+          {kind !== "card" ? (
+            <TextField label="Balance now in rupees (optional)" value={opening} onChangeText={setOpening} keyboardType="decimal-pad" placeholder="12500.50" />
+          ) : null}
           <FormError message={error} />
           <View className="gap-3">
             <PrimaryButton label="Save account" onPress={() => void save()} />
@@ -204,6 +294,7 @@ export default function Accounts() {
       ) : (
         <PrimaryButton label="Add an account" onPress={() => setAdding(true)} />
       )}
+      <OwnNames />
       <Sheet visible={editing !== null} title="Change or delete account" onClose={() => setEditing(null)}>
         {editing ? <AccountEditor key={editing.id} account={editing} onClose={() => setEditing(null)} /> : null}
       </Sheet>

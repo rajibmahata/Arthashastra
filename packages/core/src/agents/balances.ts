@@ -1,0 +1,114 @@
+/**
+ * balances: what is in each of your accounts, from what you told the app and what your bank told it (CR-045).
+ *
+ * Two kinds of anchor give a balance at one moment:
+ *   - a bank message or statement line that states the balance after a payment (balance_after_paise);
+ *   - a balance you set yourself on the Accounts screen ("there is ₹X in this account now").
+ * The latest anchor wins. Every payment of the account after it is added (credits) or taken away (debits), so the
+ * figure moves with your payments even when the bank does not print a balance. An excluded payment never counts.
+ *
+ * A balance you set is kept in settings (key balance:<account id>), so it syncs encrypted like everything else and
+ * needs no new column: a phone on an older version still reads rows from a newer one.
+ */
+import type { SqlDb } from "../db/types";
+import type { SyncEngine } from "../sync/engine";
+
+export interface BalanceEnv {
+  db: SqlDb;
+  engine: SyncEngine;
+}
+
+/** Where a balance comes from: a bank message or statement, a balance you set, or nothing yet. */
+export type BalanceBasis = "bank" | "set";
+
+export interface AccountBalance {
+  balancePaise: number | null;
+  /** When the anchor was given (ISO). Payments after it are already added in. */
+  anchorAt: string | null;
+  basis: BalanceBasis | null;
+  /** Payments after the anchor that moved the figure. */
+  since: number;
+}
+
+const KEY = (accountId: string): string => `balance:${accountId}`;
+/** Rs 1,000 crore: anything larger is a typing slip. */
+const MAX_PAISE = 10 ** 12;
+
+interface SetBalance {
+  paise: number;
+  at: string;
+}
+
+function setting(db: SqlDb, key: string): { id: string; value: string } | undefined {
+  return db.all<{ id: string; value: string }>("SELECT id, value FROM settings WHERE deleted = 0 AND key = ? ORDER BY hlc DESC LIMIT 1", [key])[0];
+}
+
+function savedBalance(db: SqlDb, accountId: string): SetBalance | null {
+  const row = setting(db, KEY(accountId));
+  if (!row) return null;
+  try {
+    const v = JSON.parse(row.value) as Partial<SetBalance>;
+    return Number.isSafeInteger(v.paise) && typeof v.at === "string" ? { paise: v.paise!, at: v.at } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** "There is this much in the account now." Whole paise only; an overdrawn account may be below zero. */
+export async function setAccountBalance(env: BalanceEnv, accountId: string, paise: number, at: Date): Promise<void> {
+  if (!Number.isSafeInteger(paise) || Math.abs(paise) > MAX_PAISE) throw new Error("Enter the balance in rupees, for example 12500.50");
+  const account = env.engine.get("accounts", accountId);
+  if (!account || account["deleted"] === 1) throw new Error("This account is no longer here");
+  if (account["kind"] === "card") throw new Error("A credit card has a limit and a bill, not a balance");
+  const row = setting(env.db, KEY(accountId));
+  await env.engine.upsert("settings", { ...(row ? { id: row.id } : {}), key: KEY(accountId), value: JSON.stringify({ paise, at: at.toISOString() }) });
+}
+
+/** Forget the balance you set: the figure goes back to what the bank messages say. */
+export async function clearAccountBalance(env: BalanceEnv, accountId: string): Promise<void> {
+  const row = setting(env.db, KEY(accountId));
+  if (row) await env.engine.remove("settings", row.id);
+}
+
+const time = (iso: string): number => {
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? 0 : t;
+};
+
+/** The balance of one account now: the latest anchor plus every payment after it. */
+export function accountBalance(db: SqlDb, accountId: string): AccountBalance {
+  const bank = db.all<{ id: string; b: number; at: string }>(
+    `SELECT id, balance_after_paise AS b, occurred_at AS at FROM transactions
+      WHERE deleted = 0 AND account_id = ? AND balance_after_paise IS NOT NULL AND status != 'excluded'
+      ORDER BY datetime(occurred_at) DESC, id DESC LIMIT 1`,
+    [accountId],
+  )[0];
+  const mine = savedBalance(db, accountId);
+  let anchor: { paise: number; at: string; basis: BalanceBasis; skip: string | null } | null = null;
+  if (bank) anchor = { paise: bank.b, at: bank.at, basis: "bank", skip: bank.id };
+  if (mine && (!anchor || time(mine.at) >= time(anchor.at))) anchor = { paise: mine.paise, at: mine.at, basis: "set", skip: null };
+  if (!anchor) return { balancePaise: null, anchorAt: null, basis: null, since: 0 };
+  const after = db.all<{ id: string; direction: string; amount_paise: number; occurred_at: string }>(
+    "SELECT id, direction, amount_paise, occurred_at FROM transactions WHERE deleted = 0 AND account_id = ? AND status != 'excluded'",
+    [accountId],
+  );
+  const from = time(anchor.at);
+  let balance = anchor.paise;
+  let since = 0;
+  for (const t of after) {
+    if (t.id === anchor.skip || time(t.occurred_at) <= from) continue;
+    balance += t.direction === "credit" ? t.amount_paise : -t.amount_paise;
+    since += 1;
+  }
+  return { balancePaise: balance, anchorAt: anchor.at, basis: anchor.basis, since };
+}
+
+/** Rupees as typed ("12,500.50", "-300") to paise, without floats. Null when it is not an amount. */
+export function rupeesToPaise(text: string): number | null {
+  const m = /^\s*(-)?\s*(?:₹|rs\.?|inr)?\s*(\d[\d,]*)(?:\.(\d{1,2}))?\s*$/i.exec(text);
+  if (!m) return null;
+  const whole = m[2]!.replace(/,/g, "");
+  if (whole.length > 12) return null;
+  const paise = Number(whole) * 100 + Number((m[3] ?? "").padEnd(2, "0"));
+  return m[1] ? -paise : paise;
+}
