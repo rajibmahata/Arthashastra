@@ -42,6 +42,7 @@ export function AccountBalanceRow({
   balancePaise,
   balanceDay,
   needsReview,
+  cash = false,
   onPress,
 }: {
   name: string;
@@ -49,6 +50,8 @@ export function AccountBalanceRow({
   balancePaise: number | null;
   balanceDay: string | null;
   needsReview: boolean;
+  /** The Cash wallet: a figure of cash in hand, or not tracked yet. */
+  cash?: boolean;
   onPress?: () => void;
 }) {
   const sub = [last4 ? maskLast4(last4) : null, balanceDay ? `as of ${formatDay(balanceDay)}` : null, needsReview ? "check this account" : null]
@@ -64,12 +67,12 @@ export function AccountBalanceRow({
           {name}
         </Text>
         <Text variant="body-sm" className="text-on-surface-variant" numberOfLines={1}>
-          {sub || "Bank account"}
+          {cash ? "Cash in hand. Tap to add a cash spend" : sub || "Bank account"}
         </Text>
       </View>
       {balancePaise === null ? (
         <Text variant="body-sm" className="text-on-surface-variant">
-          No balance yet
+          {cash ? "Not tracked" : "No balance yet"}
         </Text>
       ) : (
         <Money text={formatINR(balancePaise, { compact: true })} />

@@ -4,7 +4,8 @@ import { Pressable, View } from "react-native";
 import { reportMonthFor } from "@arthashastra/core/src/insights/index";
 import { homeView, monthOf, shiftMonth, type FlowGroup } from "@arthashastra/core/src/views/index";
 import { dismissSuggestion, needsAndWants, setWantsTarget, suggestionsFor } from "@arthashastra/core/src/agents/savings";
-import { categorySpend, dailySpend, dayDetail } from "@arthashastra/core/src/views/spend";
+import { categoryDetail, categorySpend, dailySpend, dayDetail } from "@arthashastra/core/src/views/spend";
+import { findUnusual, markFine } from "@arthashastra/core/src/agents/unusual";
 import { AgentCard, BiggestDays, CategoryBars, Card, DailyBars, DueRow, EmptyState, FormError, MoneyFlowBar, MonthSwitcher, NeedsWantsBar, PrimaryButton, SecondaryButton, Sheet, TabScreen, TargetBar, Text, TextField, Money, type Segment, type SegmentTone } from "../../components";
 import { useAction } from "../../lib/account";
 import { useDevice, useView } from "../../lib/device";
@@ -37,6 +38,9 @@ export default function Home() {
   const [targetText, setTargetText] = useState("");
   const { error: targetError, setError: setTargetError, run } = useAction();
   const [pickedDay, setPickedDay] = useState<string | null>(null);
+  const [pickedCategory, setPickedCategory] = useState<{ key: string | null } | null>(null);
+  const { data: unusual } = useView((db, now) => findUnusual(db, now));
+  const { data: catDetail } = useView((db) => (pickedCategory ? categoryDetail(db, month, pickedCategory.key) : null), [pickedCategory, month]);
   const { data: detail } = useView((db) => (pickedDay ? dayDetail(db, pickedDay) : null), [pickedDay]);
 
   const segments: Segment[] = [];
@@ -63,9 +67,9 @@ export default function Home() {
             <View className="flex-row items-start justify-between">
               <View>
                 <Text variant="label-md" className="text-on-surface-variant">
-                  Monthly income
+                  Spent this month
                 </Text>
-                <Money text={formatINR(h.incomePaise)} variant="display-lg-mobile" />
+                <Money text={formatINR(h.spentPaise)} variant="display-lg-mobile" />
               </View>
               {saved !== null ? (
                 <Text variant="label-md" className="rounded-full bg-success-container px-3 py-1 text-on-success-container">
@@ -73,14 +77,22 @@ export default function Home() {
                 </Text>
               ) : null}
             </View>
+            <View className="mt-3 flex-row gap-3">
+              <View className="flex-1 rounded-md bg-surface-container-low px-3 py-2">
+                <Text variant="label-sm" className="text-on-surface-variant">
+                  Income
+                </Text>
+                <Money text={formatINR(h.incomePaise, { compact: true })} variant="title-md" />
+              </View>
+              <View className="flex-1 rounded-md bg-surface-container-low px-3 py-2">
+                <Text variant="label-sm" className="text-on-surface-variant">
+                  {h.leftPaise >= 0 ? "Left to spend" : "Over income by"}
+                </Text>
+                <Money text={formatINR(Math.abs(h.leftPaise), { compact: true })} variant="title-md" />
+              </View>
+            </View>
             <View className="mt-4">
               <MoneyFlowBar segments={segments} />
-            </View>
-            <View className="mt-4 flex-row items-center justify-between rounded-md bg-surface-container-low px-4 py-3">
-              <Text variant="body-md" className="text-on-surface-variant">
-                {h.leftPaise >= 0 ? "Left to spend" : "Spent more than income"}
-              </Text>
-              <Money text={formatINR(Math.abs(h.leftPaise))} variant="title-lg" />
             </View>
             {h.movedPaise > 0 ? (
               <View className="mt-2 flex-row items-center justify-between px-1">
@@ -91,6 +103,46 @@ export default function Home() {
               </View>
             ) : null}
           </Card>
+          <View className="flex-row gap-3">
+            <View className="flex-1">
+              <PrimaryButton label="Add cash spend" icon="add" onPress={() => router.push("/cash")} />
+            </View>
+            <View className="flex-1">
+              <SecondaryButton label="Upload statement" onPress={() => router.push({ pathname: "/upload", params: { kind: "statement" } })} />
+            </View>
+          </View>
+          {unusual && unusual.length > 0 ? (
+            <>
+              <Text variant="title-lg" accessibilityRole="header">
+                Worth a look
+              </Text>
+              {unusual.map((u) => (
+                <Card key={u.id}>
+                  <View className="flex-row items-start justify-between">
+                    <View className="flex-1 pr-2">
+                      <Text variant="title-md">{u.payee ?? "Unknown payee"}</Text>
+                      <Text variant="body-sm" className="text-on-surface-variant">
+                        {formatDay(u.occurredAt)}
+                      </Text>
+                    </View>
+                    <Money text={formatINR(u.amountPaise)} variant="title-md" />
+                  </View>
+                  {u.reasons.map((r) => (
+                    <Text key={r.kind} variant="body-md" className="mt-1">
+                      {r.text.replace(/\bRs /g, "₹")}
+                    </Text>
+                  ))}
+                  <View className="mt-2 flex-row gap-3">
+                    <SecondaryButton label="See the payment" onPress={() => router.push({ pathname: "/transaction", params: { id: u.id } })} />
+                    <SecondaryButton label="This is fine" onPress={() => void run(async () => { await markFine({ db: device.db!, engine: device.engine! }, u.id); device.refresh(); })} />
+                  </View>
+                </Card>
+              ))}
+              <Text variant="body-sm" className="text-on-surface-variant">
+                These look different from your usual pattern. That does not mean something is wrong. If a payment is not yours, contact your bank straight away.
+              </Text>
+            </>
+          ) : null}
           {daily && daily.totalPaise > 0 ? (
             <>
               <Text variant="title-lg" accessibilityRole="header">
@@ -108,7 +160,7 @@ export default function Home() {
                 Where it went
               </Text>
               <Card>
-                <CategoryBars items={cats} />
+                <CategoryBars items={cats} onPick={(key) => setPickedCategory({ key })} />
               </Card>
             </>
           ) : null}
@@ -241,6 +293,39 @@ export default function Home() {
             <SecondaryButton label="Remove the limit" onPress={() => void run(async () => { await setWantsTarget({ db: device.db!, engine: device.engine! }, null); setSettingTarget(false); device.refresh(); })} />
           ) : null}
         </View>
+      </Sheet>
+      <Sheet visible={pickedCategory !== null} title={catDetail?.name ?? ""} onClose={() => setPickedCategory(null)}>
+        {catDetail ? (
+          <View className="gap-3">
+            <View className="flex-row items-center justify-between">
+              <Text variant="body-md" className="text-on-surface-variant">
+                {catDetail.items.length} {catDetail.items.length === 1 ? "payment" : "payments"} this month
+              </Text>
+              <Money text={formatINR(catDetail.totalPaise)} variant="title-lg" />
+            </View>
+            {catDetail.items.map((i) => (
+              <Pressable
+                key={i.id}
+                accessibilityRole="button"
+                onPress={() => {
+                  setPickedCategory(null);
+                  router.push({ pathname: "/transaction", params: { id: i.id } });
+                }}
+                className="min-h-[44px] flex-row items-center justify-between border-t border-outline-variant pt-2"
+              >
+                <View className="flex-1 pr-2">
+                  <Text variant="body-md">{i.payee}</Text>
+                  <Text variant="body-sm" className="text-on-surface-variant">
+                    {formatDay(i.day)} {i.time}
+                    {i.accountLast4 ? ` · xx${i.accountLast4}` : ""}
+                  </Text>
+                </View>
+                <Money text={formatINR(i.amountPaise)} variant="title-md" />
+              </Pressable>
+            ))}
+            <SecondaryButton label="Close" onPress={() => setPickedCategory(null)} />
+          </View>
+        ) : null}
       </Sheet>
       <Sheet visible={pickedDay !== null} title={pickedDay ? formatDay(pickedDay, true) : ""} onClose={() => setPickedDay(null)}>
         {detail ? (

@@ -29,7 +29,7 @@ export interface Line {
 export function lines(db: SqlDb, from: string, to: string): Line[] {
   return db
     .all<Row>(
-      `SELECT t.id, t.flow_type, t.counterparty_id, t.occurred_at, t.amount_paise, t.category_id, cat.name AS cat, c.alias AS calias, c.name AS cname, a.last4 AS last4
+      `SELECT t.id, t.flow_type, t.counterparty_id, t.occurred_at, t.amount_paise, t.category_id, cat.name AS cat, c.alias AS calias, c.name AS cname, a.last4 AS last4, t.mode AS mode
          FROM transactions t
          LEFT JOIN categories cat ON cat.id = t.category_id
          LEFT JOIN counterparties c ON c.id = t.counterparty_id
@@ -49,7 +49,7 @@ export function lines(db: SqlDb, from: string, to: string): Line[] {
         paise: num(r["amount_paise"]),
         categoryId: typeof r["category_id"] === "string" ? r["category_id"] : null,
         categoryName: str(r["cat"]) || NOT_LABELLED,
-        payee: str(r["calias"]) || str(r["cname"]) || "Unknown payee",
+        payee: str(r["calias"]) || str(r["cname"]) || (r["mode"] === "cash" ? "Cash" : "Unknown payee"),
         accountLast4: typeof r["last4"] === "string" ? r["last4"] : null,
       };
     });
@@ -151,5 +151,27 @@ export function dayDetail(db: SqlDb, day: string): DayDetail {
     totalPaise: all.reduce((a, l) => a + l.paise, 0),
     items: all.map((l) => ({ id: l.id, payee: l.payee, categoryLabel: l.categoryName, time: l.time, amountPaise: l.paise, accountLast4: l.accountLast4 })),
     categories: [...split.entries()].map(([name, paise]) => ({ name, paise })).sort((a, b) => b.paise - a.paise || a.name.localeCompare(b.name)),
+  };
+}
+
+export interface CategoryDetail {
+  key: string | null;
+  name: string;
+  totalPaise: number;
+  items: (DayItem & { day: string })[];
+}
+
+/** Every payment of one category in a month, newest first (key null: the ones not labelled yet). */
+export function categoryDetail(db: SqlDb, month: string, key: string | null): CategoryDetail {
+  const { from, to } = monthRange(month);
+  const id = key === null ? null : `cat:${key}`;
+  const all = lines(db, from, to).filter((l) => l.categoryId === id);
+  return {
+    key,
+    name: all[0]?.categoryName ?? (key === null ? NOT_LABELLED : key),
+    totalPaise: all.reduce((a, l) => a + l.paise, 0),
+    items: all
+      .map((l) => ({ id: l.id, day: l.day, payee: l.payee, categoryLabel: l.categoryName, time: l.time, amountPaise: l.paise, accountLast4: l.accountLast4 }))
+      .reverse(),
   };
 }
