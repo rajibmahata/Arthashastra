@@ -58,12 +58,22 @@ const v5: string[] = [
   `CREATE TABLE ignored_accounts (${base}, institution TEXT NOT NULL, last4 TEXT NOT NULL, kind TEXT NOT NULL)`,
 ];
 
+// v6 (CR-039): the bank message behind a transaction, so the owner can check where a payment came from.
+// Device-only like sms_log, never synced: the text stays on the phone that read it, inside the encrypted
+// database, with long account or card numbers masked to the last 4 digits. device_flags holds one-off
+// markers of this device (here: the inbox was read again once to fill sms_source for older payments).
+const v6: string[] = [
+  `CREATE TABLE sms_source (source_hash TEXT PRIMARY KEY, sender TEXT NOT NULL, body TEXT NOT NULL, received_at TEXT NOT NULL)`,
+  `CREATE TABLE device_flags (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+];
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, statements: v1 },
   { version: 2, statements: v2 },
   { version: 3, statements: v3 },
   { version: 4, statements: v4 },
   { version: 5, statements: v5 },
+  { version: 6, statements: v6 },
 ];
 
 /** Tables whose rows travel in change records. sync_state and sync_outbox never do. */

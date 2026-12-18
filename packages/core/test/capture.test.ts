@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { captureSms, purgeFailedSms, recordParsed, retryFailedSms, type CaptureEnv } from "../src/agents/index";
+import { captureSms, maskAccountNumbers, purgeFailedSms, recordParsed, retryFailedSms, type CaptureEnv } from "../src/agents/index";
+import { transactionDetail } from "../src/views/index";
 import type { ParsedTxn, ProcessApi, SmsIn, SmsResult } from "../src/agents/process-api";
 import { syncInbox, PAGE } from "../src/agents/sms-sync";
 import { FakeServer, USER, device, newKey } from "./helpers";
@@ -320,5 +321,57 @@ describe("inbox sync (AC2.1, AC2.3)", () => {
     const out = await syncInbox(env, r, c, START);
     expect(out.read).toBe(PAGE + 20);
     expect(r.asked).toHaveLength(2);
+  });
+});
+
+describe("source message behind a payment (CR-039)", () => {
+  const body = "Rs 250.00 debited from A/c 501004567891234 to SWIGGY UPI Ref 633512345678";
+
+  it("keeps sender, time and the text with the account number masked, on this device only", async () => {
+    api.parse(body, parsed());
+    await captureSms(env, [msg(body, 0)]);
+    const rows = env.db.all<{ sender: string; body: string; received_at: string }>("SELECT sender, body, received_at FROM sms_source");
+    expect(rows).toEqual([{ sender: "VM-HDFCBK", body: "Rs 250.00 debited from A/c XX1234 to SWIGGY UPI Ref 633512345678", received_at: iso(0) }]);
+    await env.engine.sync();
+    const text = (await server.stored()).map((b) => Buffer.from(b).toString("latin1")).join("");
+    expect(text).not.toContain("debited from");
+    const other = await device(server, dk, "dev-b", () => START);
+    await other.engine.sync();
+    expect(other.db.all("SELECT * FROM sms_source")).toHaveLength(0);
+    expect(other.db.all("SELECT * FROM transactions WHERE deleted = 0")).toHaveLength(1);
+    expect(transactionDetail(other.db, other.db.all<{ id: string }>("SELECT id FROM transactions")[0]!.id)!.origins).toEqual([{ kind: "Bank message", message: null }]);
+  });
+
+  it("shows every message joined into one payment in the detail view", async () => {
+    const second = "UPI txn Rs 250 to SWIGGY Ref 633512345678";
+    api.parse(body, parsed());
+    api.parse(second, parsed());
+    await captureSms(env, [msg(body, 0), msg(second, 20, "AD-HDFCBK-S")]);
+    const id = txns()[0]!["id"] as string;
+    const d = transactionDetail(env.db, id)!;
+    expect(d.origins).toHaveLength(2);
+    expect(d.origins[0]!.message).toMatchObject({ sender: "VM-HDFCBK", bank: "HDFC Bank", text: expect.stringContaining("XX1234") });
+    expect(d.origins[1]!.message).toMatchObject({ sender: "AD-HDFCBK-S", text: second });
+  });
+
+  it("fills the message of a payment recorded before the text was kept, when the inbox is read once more", async () => {
+    api.parse(body, parsed());
+    await captureSms(env, [msg(body, 0)]);
+    env.db.run("DELETE FROM sms_source");
+    const reader = { readInbox: async (since: number) => (Date.parse(iso(0)) > since ? [{ sender: "VM-HDFCBK", body, receivedAtMs: Date.parse(iso(0)) }] : []) };
+    let saved: number | null = Date.parse(iso(60));
+    const cursor = { get: async () => saved, set: async (ms: number) => void (saved = ms) };
+    const r = await syncInbox(env, reader, cursor, START + 3_600_000);
+    expect(r.known).toBe(1);
+    expect(api.sent).toHaveLength(1);
+    expect(env.db.all("SELECT 1 FROM sms_source")).toHaveLength(1);
+    expect(saved).toBe(Date.parse(iso(60)));
+    const again = await syncInbox(env, reader, cursor, START + 3_600_000);
+    expect(again.read).toBe(0);
+  });
+
+  it("never shortens a short number or a reference", () => {
+    expect(maskAccountNumbers("A/c XX1234 debited, Ref 633512345678, card ending 4321")).toBe("A/c XX1234 debited, Ref 633512345678, card ending 4321");
+    expect(maskAccountNumbers("Card no. 4321 5678 9012 3456 used")).toBe("Card no. XX3456 used");
   });
 });
