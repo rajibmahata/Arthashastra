@@ -44,6 +44,7 @@ https://github.com/rajibmahata/Arthashastra/pull/N. Secrets and personal data ne
 | CR-039 | 2026-12-18 | The same expense shows more than once. The details of a transaction must show which message it was read from: who sent it, the date and time, and the message text, so it can be checked | In review | PR 45 | New card Where this came from on the transaction details. Message text kept on the phone that read it only (never synced), account numbers masked. Older payments get their message on the next inbox read |
 | CR-040 | 2026-12-18 | Phone back button on a transaction opened from Activity goes to Home; it should go back to Activity | In review | #46 | The phone back button now does what the back arrow does on every sub page, and a transaction returns to the screen that opened it (Activity keeps its filter, Home, Ask) |
 | CR-041 | 2026-12-18 | Daily spend graph does not look good; make it a nice graph | In review | PR 47 | Drawn with SVG (already a dependency): round gridlines with short money labels, rounded bars, dashed average line with its value, amount over the biggest or picked day, Today marker, empty days as dots |
+| CR-042 | 2026-12-18 | Make the Home dashboard more attractive and eye catching, a place to manage expenses | In review | | Teal hero with left to spend, per day amount and a pace ring; quick actions; agent insights as swipe cards; category tiles with share rings and change chips; savings card; 7 day due strip |
 
 ## Standing items the owner has to do
 
