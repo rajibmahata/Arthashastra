@@ -133,7 +133,7 @@ export default function Home() {
                     </Text>
                   ))}
                   <View className="mt-2 flex-row gap-3">
-                    <SecondaryButton label="See the payment" onPress={() => router.push({ pathname: "/transaction", params: { id: u.id } })} />
+                    <SecondaryButton label="See the payment" onPress={() => router.push({ pathname: "/transaction", params: { id: u.id, from: "/(tabs)" } })} />
                     <SecondaryButton label="This is fine" onPress={() => void run(async () => { await markFine({ db: device.db!, engine: device.engine! }, u.id); device.refresh(); })} />
                   </View>
                 </Card>
@@ -309,7 +309,7 @@ export default function Home() {
                 accessibilityRole="button"
                 onPress={() => {
                   setPickedCategory(null);
-                  router.push({ pathname: "/transaction", params: { id: i.id } });
+                  router.push({ pathname: "/transaction", params: { id: i.id, from: "/(tabs)" } });
                 }}
                 className="min-h-[44px] flex-row items-center justify-between border-t border-outline-variant pt-2"
               >
@@ -356,7 +356,7 @@ export default function Home() {
                     accessibilityRole="button"
                     onPress={() => {
                       setPickedDay(null);
-                      router.push({ pathname: "/transaction", params: { id: i.id } });
+                      router.push({ pathname: "/transaction", params: { id: i.id, from: "/(tabs)" } });
                     }}
                     className="min-h-[44px] flex-row items-center justify-between border-t border-outline-variant pt-2"
                   >

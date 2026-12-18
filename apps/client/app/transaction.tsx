@@ -9,6 +9,7 @@ import { Card, EmptyState, FormError, InfoBanner, Money, PrimaryButton, Secondar
 import { useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
 import { formatDay, formatINR } from "../lib/format";
+import { backTarget } from "../lib/nav";
 
 const Line = ({ label, value }: { label: string; value: string }) => (
   <View className="flex-row justify-between gap-4 py-1">
@@ -23,7 +24,8 @@ const Line = ({ label, value }: { label: string; value: string }) => (
 
 /** S2 and the review step of S1: what the app knows about one payment, why it is labelled so, and a one-tap fix that can be remembered. */
 export default function Transaction() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, from } = useLocalSearchParams<{ id?: string; from?: string }>();
+  const back = backTarget(from, "/activity");
   const device = useDevice();
   const { data: t } = useView((db) => (id ? transactionDetail(db, id) : null), [id]);
   const { data: options } = useView((db) => categoryOptions(db));
@@ -34,8 +36,8 @@ export default function Transaction() {
   const [notes, setNotes] = useState<string | null>(null);
   const { error, run } = useAction();
 
-  if (t === null && device.phase === "ready") return <SubScreen title="Transaction" back="/activity"><EmptyState icon="receipt_long" title="Not found" text="This transaction is no longer on this device." /></SubScreen>;
-  if (!t) return <SubScreen title="Transaction" back="/activity"><Text variant="body-md">Loading</Text></SubScreen>;
+  if (t === null && device.phase === "ready") return <SubScreen title="Transaction" back={back}><EmptyState icon="receipt_long" title="Not found" text="This transaction is no longer on this device." /></SubScreen>;
+  if (!t) return <SubScreen title="Transaction" back={back}><Text variant="body-md">Loading</Text></SubScreen>;
 
   const preview = chosen && remember && device.env ? previewRemember(device.env, t.id, chosen) : null;
   const chosenName = options?.find((o) => o.key === chosen)?.name ?? "";
@@ -51,7 +53,7 @@ export default function Transaction() {
   const groups = [...new Set(options?.map((o) => o.group) ?? [])];
 
   return (
-    <SubScreen title={t.payee} back="/activity">
+    <SubScreen title={t.payee} back={back}>
       <Card>
         <Money text={formatINR(t.direction === "credit" ? t.amountPaise : -t.amountPaise, { signed: true })} variant="display-lg-mobile" />
         <Text variant="body-md" className="text-on-surface-variant">
