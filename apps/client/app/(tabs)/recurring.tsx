@@ -1,24 +1,30 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { dueCalendar, monthOf, recurringView, shiftMonth } from "@arthashastra/core/src/views/index";
-import { Card, CommitmentRow, DueRow, EmptyState, RadarAlertCard, SegmentedToggle, StatTile, TabScreen, Text } from "../../components";
-import type { IconName } from "../../components";
+import { Card, DueRow, EmptyState, Hero, HeroStat, InsightCard, InsightRow, SectionHeader, SegmentedToggle, StatGridTile, TabScreen, WeekStrip } from "../../components";
+import { useDevice } from "../../lib/device";
+import { Text } from "../../components";
+import { weekAhead } from "../../lib/home";
+import { istDay } from "@arthashastra/core/src/agents/ledger";
+import type { IconName, RingTone, TileTone } from "../../components";
 import { useView } from "../../lib/device";
-import { formatINR } from "../../lib/format";
+import { formatINR, percent } from "../../lib/format";
 import { Pressable } from "react-native";
 import { Icon } from "../../components";
 
 const ROWS = [
-  { id: "emis", label: "EMIs", icon: "real_estate_agent" },
-  { id: "subscriptions", label: "Subscriptions", icon: "subscriptions" },
-  { id: "bills", label: "Bills and utilities", icon: "bolt" },
-  { id: "sips", label: "SIPs", icon: "savings" },
-] as const satisfies readonly { id: string; label: string; icon: IconName }[];
+  { id: "emis", label: "EMIs", icon: "real_estate_agent", tone: "teal", ring: "primary" },
+  { id: "bills", label: "Bills and utilities", icon: "bolt", tone: "warning", ring: "warning" },
+  { id: "subscriptions", label: "Subscriptions", icon: "subscriptions", tone: "alert", ring: "secondary" },
+  { id: "sips", label: "SIPs", icon: "savings", tone: "success", ring: "success" },
+] as const satisfies readonly { id: string; label: string; icon: IconName; tone: TileTone; ring: RingTone }[];
 
 export default function Recurring() {
   const [view, setView] = useState<"list" | "calendar">("list");
   const [month, setMonth] = useState<string | null>(null);
+  const device = useDevice();
   const { data: r } = useView((db, now) => recurringView(db, now));
+  const week = weekAhead(istDay(new Date(device.now()).toISOString()), (r?.upcoming ?? []).map((d) => d.dueOn));
   const { data: cal } = useView((db, now) => dueCalendar(db, month ?? monthOf(new Date(now).toISOString())), [month]);
   return (
     <TabScreen title="Recurring radar">
@@ -26,36 +32,44 @@ export default function Recurring() {
         <EmptyState icon="event_repeat" title="Nothing repeats yet" text="After three payments to the same place at a steady gap, Arthashastra spots the pattern and shows it here." />
       ) : r ? (
         <>
+          <Hero label="Fixed costs a month" value={formatINR(r.fixedCostsPaise, { compact: true })} sub="EMIs, bills and subscriptions. SIPs are not counted">
+            <View className="flex-row gap-2">
+              <HeroStat label="Due this week" paise={r.upcoming.filter((d) => d.daysUntil <= 6).reduce((a, d) => a + d.amountPaise, 0)} />
+              <HeroStat label="SIPs a month" paise={r.groups.find((g) => g.id === "sips")?.monthlyPaise ?? 0} />
+            </View>
+          </Hero>
           <SegmentedToggle options={[{ id: "list", label: "List" }, { id: "calendar", label: "Calendar" }] as const} value={view} onChange={setView} />
           {view === "calendar" && cal ? (
             <Calendar cal={cal} onShift={(n) => setMonth(shiftMonth(cal.month, n))} />
-          ) : null}
-          <StatTile label="Fixed costs a month (excl. SIPs)" valuePaise={r.fixedCostsPaise} compact={false} />
-          {r.radar.length > 0 ? (
-            <View className="gap-2">
-              <Text variant="title-lg" accessibilityRole="header">
-                Radar alerts
-              </Text>
-              <RadarAlertCard alerts={r.radar} />
-            </View>
-          ) : null}
-          <Text variant="title-lg" accessibilityRole="header">
-            Monthly commitments
-          </Text>
-          <Card>
-            {ROWS.map((row) => {
-              const g = r.groups.find((x) => x.id === row.id);
-              return g && g.count > 0 ? <CommitmentRow key={row.id} group={row.label} count={g.count} amountPaise={g.monthlyPaise} icon={row.icon} /> : null;
-            })}
-          </Card>
-          <Text variant="title-lg" accessibilityRole="header">
-            Coming up
-          </Text>
-          <Card>
-            {r.upcoming.map((d) => (
-              <DueRow key={d.id} name={d.name} sub={d.accountLast4 ? `xx${d.accountLast4}` : undefined} amountPaise={d.amountPaise} daysUntil={d.daysUntil} tone={d.daysUntil < 0 ? "bad" : "neutral"} />
-            ))}
-          </Card>
+          ) : (
+            <>
+              <WeekStrip days={week} />
+              {r.radar.length > 0 ? (
+                <View className="gap-3">
+                  <SectionHeader title="Radar alerts" trailing={`${r.radar.length} ${r.radar.length === 1 ? "alert" : "alerts"}`} />
+                  <InsightRow>
+                    {r.radar.map((a) => (
+                      <InsightCard key={a.id} icon="event_repeat" tone="alert" title="Radar" text={a.text} />
+                    ))}
+                  </InsightRow>
+                </View>
+              ) : null}
+              <SectionHeader title="Monthly commitments" />
+              <View className="flex-row flex-wrap justify-between gap-y-3">
+                {ROWS.map((row) => {
+                  const g = r.groups.find((x) => x.id === row.id);
+                  const all = r.fixedCostsPaise + (r.groups.find((x) => x.id === "sips")?.monthlyPaise ?? 0);
+                  return g && g.count > 0 ? <StatGridTile key={row.id} icon={row.icon} tone={row.tone} pct={percent(g.monthlyPaise, all)} ringTone={row.ring} value={formatINR(g.monthlyPaise, { compact: true })} label={`${row.label} · ${g.count}`} /> : null;
+                })}
+              </View>
+              <SectionHeader title="Coming up" />
+              <Card>
+                {r.upcoming.map((d) => (
+                  <DueRow key={d.id} name={d.name} sub={d.accountLast4 ? `xx${d.accountLast4}` : undefined} amountPaise={d.amountPaise} daysUntil={d.daysUntil} tone={d.daysUntil < 0 ? "bad" : "neutral"} />
+                ))}
+              </Card>
+            </>
+          )}
         </>
       ) : null}
     </TabScreen>

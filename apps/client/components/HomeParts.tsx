@@ -16,7 +16,7 @@ import { Money, Text } from "./Text";
 const RING_BUDGET = COLORS.dark.primary;
 const RING_MONTH = COLORS.dark.secondary;
 
-function Ring({ size, stroke, pct, color, track }: { size: number; stroke: number; pct: number; color: string; track: string }) {
+export function Ring({ size, stroke, pct, color, track }: { size: number; stroke: number; pct: number; color: string; track: string }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const filled = (Math.min(100, Math.max(0, pct)) / 100) * c;
@@ -61,7 +61,7 @@ function PaceRing({ pace }: { pace: MonthPace }) {
   );
 }
 
-function HeroStat({ label, paise }: { label: string; paise: number }) {
+export function HeroStat({ label, paise }: { label: string; paise: number }) {
   return (
     <View className="flex-1 rounded-md bg-on-primary-container/10 px-3 py-2">
       <Text variant="label-sm" className="text-on-primary-container">

@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { groupHoldings, wealthView } from "@arthashastra/core/src/views/index";
 import { View } from "react-native";
-import { AccountBalanceRow, Card, EmptyState, HoldingRow, InfoBanner, MixBar, NetWorthCard, SecondaryButton, TabScreen, Text } from "../../components";
+import { AccountBalanceRow, Card, EmptyState, HoldingRow, InfoBanner, MixBar, NetWorthCard, SectionHeader, SecondaryButton, StatGridTile, TabScreen, Text } from "../../components";
 import { useView } from "../../lib/device";
 import { formatINR } from "../../lib/format";
 
@@ -18,18 +18,21 @@ export default function Wealth() {
           <NetWorthCard netPaise={w.netPaise} assetsPaise={w.totalPaise} loansPaise={w.loansPaise}>
             <MixBar mix={w.mix} />
           </NetWorthCard>
+          {w.mix.length > 1 ? (
+            <View className="gap-3">
+              <SectionHeader title="Where it sits" />
+              <View className="flex-row flex-wrap justify-between gap-y-3">
+                {w.mix.map((m) => (
+                  <StatGridTile key={m.key} icon={m.key === "cash" ? "account_balance" : m.key === "investments" ? "trending_up" : "savings"} tone={m.key === "cash" ? "teal" : m.key === "investments" ? "success" : "brown"} pct={m.pct} ringTone={m.key === "cash" ? "primary" : m.key === "investments" ? "success" : "tertiary"} value={formatINR(m.paise, { compact: true })} label={m.label} />
+                ))}
+              </View>
+            </View>
+          ) : null}
           {w.loansPaise > 0 ? <InfoBanner tone="info" text="Loans show the amount sanctioned, not what is left to pay." /> : null}
 
           {w.accounts.length > 0 ? (
             <View className="gap-2">
-              <View className="flex-row items-baseline justify-between">
-                <Text variant="title-lg" accessibilityRole="header">
-                  Bank and cash
-                </Text>
-                <Text variant="label-lg" className="text-on-surface-variant">
-                  {formatINR(w.cashPaise, { compact: true })}
-                </Text>
-              </View>
+              <SectionHeader title="Bank and cash" trailing={formatINR(w.cashPaise, { compact: true })} />
               <Card>
                 {w.accounts.map((a) => (
                   <AccountBalanceRow key={a.id} name={a.name} last4={a.last4} balancePaise={a.balancePaise} balanceDay={a.balanceDay} needsReview={a.needsReview} cash={a.isCash} onPress={() => router.push(a.isCash ? "/cash" : "/accounts")} />
@@ -48,15 +51,7 @@ export default function Wealth() {
 
           {groupHoldings(w.items).map((g) => (
             <View key={g.key} className="gap-2">
-              <View className="flex-row items-baseline justify-between">
-                <Text variant="title-lg" accessibilityRole="header">
-                  {g.title}
-                </Text>
-                <Text variant="label-lg" className="text-on-surface-variant">
-                  {g.items.length > 1 ? `${g.items.length} holdings, ` : ""}
-                  {formatINR(g.totalPaise, { compact: true })}
-                </Text>
-              </View>
+              <SectionHeader title={g.title} trailing={`${g.items.length > 1 ? `${g.items.length} holdings, ` : ""}${formatINR(g.totalPaise, { compact: true })}`} />
               <Card>
                 {g.items.map((i) => (
                   <HoldingRow key={i.id} name={i.name} source={i.source} asOf={i.asOf} valuePaise={i.valuePaise} />

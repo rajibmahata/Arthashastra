@@ -6,7 +6,7 @@ import { ProcessHttpError, type ExcelMapping } from "@arthashastra/core/src/agen
 import { importCas, importExcel, proposeExcel, saveMapping, savedMapping, NoMapping } from "@arthashastra/core/src/agents/portfolio";
 import { AccountMismatch, importStatement, NeedAccount } from "@arthashastra/core/src/agents/statement";
 import { accountList } from "@arthashastra/core/src/views/index";
-import { Card, FilterChips, FormError, InfoBanner, PrimaryButton, SecondaryButton, SubScreen, Text, TextField, ToggleRow } from "../components";
+import { Card, FilterChips, FormError, HeroChip, Icon, IconTile, InfoBanner, PrimaryButton, SecondaryButton, SubScreen, Text, TextField, ToggleRow } from "../components";
 import { pickNamedFile, useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
 import { formatDay, formatINR } from "../lib/format";
@@ -148,18 +148,27 @@ export default function Upload() {
           <InfoBanner tone="success" text="Done. Your records are updated" />
           <Card>
             {result.map((l) => (
-              <Text key={l} variant="body-md">
-                {l}
-              </Text>
+              <View key={l} className="flex-row items-start gap-2 py-1">
+                <Icon name="check_circle" size={20} tone="success" />
+                <Text variant="body-md" className="flex-1">
+                  {l}
+                </Text>
+              </View>
             ))}
           </Card>
           <PrimaryButton label="Upload another file" onPress={() => { setResult(null); setFile(null); setProposal(null); }} />
         </>
       ) : (
         <>
-          <Text variant="body-md" className="text-on-surface-variant">
-            {HELP[kind]}
-          </Text>
+          <View className="gap-3 overflow-hidden rounded-xl bg-primary-container p-5">
+            <Text variant="title-lg" className="text-on-primary-container">
+              {TITLE[kind]}
+            </Text>
+            <Text variant="body-md" className="text-on-primary-container">
+              {HELP[kind]}
+            </Text>
+            <HeroChip text="Read on this device, then forgotten" />
+          </View>
           {kind === "statement" ? (
             <View className="gap-2">
               <Text variant="label-md" className="text-on-surface-variant">
@@ -194,9 +203,12 @@ export default function Upload() {
             </View>
           ) : null}
           <Card>
-            <Text variant="title-md">{file ? file.name : "No file chosen"}</Text>
-            <View className="mt-2 self-start">
+            <View className="items-center gap-2 rounded-lg border-2 border-dashed border-outline-variant p-4">
+              <IconTile icon="upload_file" tone="teal" size={56} />
+              <Text variant="title-md">{file ? file.name : "No file chosen"}</Text>
+            <View className="mt-2 self-center">
               <SecondaryButton label={file ? "Choose another file" : "Choose a file"} onPress={() => void pickNamedFile(kind === "excel" ? ".xlsx,.xlsm" : ".pdf,.csv,.xlsx").then((f) => f && (setFile(f), setProposal(null)))} />
+            </View>
             </View>
           </Card>
           {kind !== "excel" || proposal === null ? (

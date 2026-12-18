@@ -9,13 +9,24 @@ import {
 import {
   Card,
   ChatBubble,
-  EmptyState,
+  HeroChip,
+  IconTile,
+  type TileTone,
+  type IconName,
   Icon,
   TabScreen,
   Text,
   TextField,
 } from "../../components";
+import { categoryLook } from "../../lib/categoryIcon";
 import { useDevice } from "../../lib/device";
+
+const TILES: { icon: IconName; tone: TileTone }[] = [
+  { icon: "restaurant", tone: "warning" },
+  { icon: "event_repeat", tone: "teal" },
+  { icon: "trending_up", tone: "alert" },
+  { icon: "savings", tone: "success" },
+];
 
 type Turn =
   | { id: number; from: "user"; text: string }
@@ -50,31 +61,34 @@ export default function Ask() {
 
   return (
     <TabScreen title="Ask">
-      <Text variant="body-md" className="text-on-surface-variant">
-        Answers come from your own transactions on this device. Read only.
-      </Text>
-      {turns.length === 0 ? (
-        <>
-          <EmptyState
-            icon="auto_awesome"
-            title="Ask about your money"
-            text="Totals, where it went, what is due, what is left. Try one of these."
-          />
-          <View className="gap-2">
-            {SUGGESTIONS.map((s) => (
-              <Pressable
-                key={s}
-                accessibilityRole="button"
-                onPress={() => ask(s)}
-                className="min-h-[44px] justify-center rounded-lg bg-surface-container-low px-4 py-3"
-              >
-                <Text variant="body-md" className="text-primary">
-                  {s}
-                </Text>
-              </Pressable>
-            ))}
+      <View className="gap-3 overflow-hidden rounded-xl bg-primary-container p-5">
+        <View className="flex-row items-center gap-3">
+          <IconTile icon="auto_awesome" tone="teal" size={40} />
+          <View className="flex-1">
+            <Text variant="title-lg" className="text-on-primary-container">
+              Ask about your money
+            </Text>
+            <Text variant="body-sm" className="text-on-primary-container">
+              Answers come from your own transactions on this device. Read only.
+            </Text>
           </View>
-        </>
+        </View>
+        <View className="flex-row flex-wrap gap-2">
+          <HeroChip text="Stays on this device" />
+          <HeroChip text="Every number comes from your data" />
+        </View>
+      </View>
+      {turns.length === 0 ? (
+        <View className="flex-row flex-wrap justify-between gap-y-3">
+          {SUGGESTIONS.map((s, i) => (
+            <Pressable key={s} accessibilityRole="button" onPress={() => ask(s)} className="min-h-[44px] w-[48.5%] gap-2 rounded-lg bg-surface-container-lowest p-3 active:opacity-90">
+              <IconTile icon={TILES[i % TILES.length]!.icon} tone={TILES[i % TILES.length]!.tone} size={32} />
+              <Text variant="label-lg" className="text-on-surface">
+                {s}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
       ) : (
         <>
           <View className="gap-3">
@@ -102,6 +116,9 @@ export default function Ask() {
                         }
                         className="min-h-[44px] flex-row items-center justify-between py-2"
                       >
+                        <View className="mr-3">
+                          <IconTile icon={categoryLook(x.payee).icon} tone={categoryLook(x.payee).tone} size={32} />
+                        </View>
                         <Text
                           variant="body-md"
                           className="flex-1 text-on-surface"
@@ -122,7 +139,7 @@ export default function Ask() {
                 key={s}
                 accessibilityRole="button"
                 onPress={() => ask(s)}
-                className="min-h-[44px] justify-center rounded-full bg-surface-container-low px-4"
+                className="min-h-[44px] justify-center rounded-full bg-surface-container-high px-4"
               >
                 <Text variant="label-md" className="text-primary">
                   {s}

@@ -1,36 +1,21 @@
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { formatINR } from "../lib/format";
+import { HeroStat } from "./HomeParts";
 import { Icon } from "./Icon";
+import { Hero } from "./ScreenParts";
 import { Card } from "./Surfaces";
-import { Money, Text } from "./Text";
+import { Text } from "./Text";
 
 export function NetWorthCard({ netPaise, assetsPaise, loansPaise, children }: { netPaise: number; assetsPaise: number; loansPaise: number; children?: ReactNode }) {
   return (
-    <Card tone="primary">
-      <Text variant="label-md" className="text-on-primary-container">
-        Net worth
-      </Text>
-      <Money text={formatINR(netPaise, { compact: true })} variant="display-lg-mobile" className="text-on-primary-container" />
-      <Text variant="body-sm" className="text-on-primary-container">
-        What you own, minus what you owe
-      </Text>
-      <View className="mt-3 flex-row gap-6">
-        <View>
-          <Text variant="label-sm" className="text-on-primary-container">
-            You own
-          </Text>
-          <Money text={formatINR(assetsPaise, { compact: true })} className="text-on-primary-container" />
-        </View>
-        <View>
-          <Text variant="label-sm" className="text-on-primary-container">
-            You owe (loans)
-          </Text>
-          <Money text={formatINR(-loansPaise, { compact: true })} className="text-on-primary-container" />
-        </View>
+    <Hero label="Net worth" value={formatINR(netPaise, { compact: true })} sub="What you own, minus what you owe">
+      <View className="flex-row gap-2">
+        <HeroStat label="You own" paise={assetsPaise} />
+        <HeroStat label="You owe (loans)" paise={loansPaise} />
       </View>
       {children}
-    </Card>
+    </Hero>
   );
 }
 
