@@ -1,16 +1,28 @@
 import * as SQLite from "expo-sqlite";
 import { sha256Hex } from "@arthashastra/core/src/crypto/index";
-import { openEncrypted } from "@arthashastra/core/src/db/expo";
+import { isWrongKeyError, openEncrypted } from "@arthashastra/core/src/db/expo";
 import type { SqlDb } from "@arthashastra/core/src/db/types";
 
 /** Android: a SQLCipher file in app storage, keyed from the Data Key. One file per account.
- * A file written under another key (another account on this phone) is only a cache of synced data, so it is replaced. */
+ * A file written under another key (another account on this phone) is only a cache of synced data, so it is replaced.
+ * Only that case deletes the file: any other error (locked by the background task, disk full) is thrown, because the
+ * device-only tables (message text, sms_log, device flags) are not synced and would be lost for good. */
 export async function openDeviceDb(dk: Uint8Array, owner: string): Promise<SqlDb> {
   const name = `arthashastra-${(await sha256Hex(owner)).slice(0, 16)}.db`;
-  const attempt = async (): Promise<SqlDb> => openEncrypted(SQLite.openDatabaseSync(name), dk);
+  let raw: SQLite.SQLiteDatabase | null = null;
+  const attempt = async (): Promise<SqlDb> => {
+    raw = SQLite.openDatabaseSync(name);
+    return openEncrypted(raw, dk);
+  };
   try {
     return await attempt();
-  } catch {
+  } catch (e) {
+    if (!isWrongKeyError(e)) throw e;
+    try {
+      (raw as SQLite.SQLiteDatabase | null)?.closeSync();
+    } catch {
+      // already closed
+    }
     await SQLite.deleteDatabaseAsync(name);
     return attempt();
   }

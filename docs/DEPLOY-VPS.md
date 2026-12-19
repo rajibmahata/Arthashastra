@@ -90,6 +90,22 @@ sudo nginx -t && sudo systemctl reload nginx
 sudo certbot --nginx -d arthashastra.learnzzy.com --redirect
 ```
 
+**Already installed before 2026-12-19 (CR-049):** nginx was writing uploads (statements, CAS, Excel and the
+PDF password sent with them) to `/var/lib/nginx/body` before passing them on. certbot has edited the site file,
+so do not copy over it. Add these lines by hand and reload:
+
+```sh
+sudo nano /etc/nginx/sites-available/arthashastra
+#   in the server block that has "listen 443", next to client_max_body_size 20m:
+#       client_body_buffer_size 20m;
+#       client_body_in_file_only off;
+#   inside "location / { ... }" of that same block:
+#       proxy_request_buffering off;
+sudo nginx -t && sudo systemctl reload nginx
+sudo rm -f /var/lib/nginx/body/*     # remove any upload that was spooled before the fix
+sh infra/vps/check.sh post            # run as a user that can read the site file (sudo -E works)
+```
+
 **If a host Caddy owns 80/443**: append `infra/vps/Caddyfile.host-snippet` to the host
 Caddyfile and `sudo systemctl reload caddy`. TLS is automatic.
 

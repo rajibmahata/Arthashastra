@@ -56,8 +56,13 @@ security:
 	docker run --rm -v "$(CURDIR):/src" -w /src $(SEMGREP_IMAGE) semgrep scan --metrics=off --error --config p/python --config p/owasp-top-ten services/arthashastra infra
 	docker run --rm -v "$(CURDIR):/repo" $(GITLEAKS_IMAGE) detect --source /repo --no-banner --redact
 
+# Browser tests, same as CI: build the web app (real and demo data) with the test vector admin key, then drive
+# Chrome against the real API. Needs TEST_DATABASE_URL and Google Chrome (or E2E_CHROME=/path/to/chromium).
+ADMIN_TEST_KEY = $$(node -p "require('../../fixtures/crypto-vectors.json').admin.public")
 e2e:
-	@if [ -d apps/client/e2e ]; then cd apps/client && npx playwright test; else echo "PENDING: no web app yet, Playwright suites start in M9 (no scenarios in scope for M0)"; fi
+	cd apps/client && EXPO_PUBLIC_ADMIN_PUBLIC_KEY="$(ADMIN_TEST_KEY)" npm run export:e2e
+	cd apps/client && EXPO_PUBLIC_ADMIN_PUBLIC_KEY="$(ADMIN_TEST_KEY)" EXPO_PUBLIC_DEMO=1 npm run export:demo
+	cd services && uv run pytest tests/integration/test_web_auth_e2e.py -p no:warnings -q
 
 accuracy:
 	cd services && uv run python -m arthashastra.classify.eval

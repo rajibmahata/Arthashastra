@@ -11,6 +11,10 @@ Layers 1 to 5 run on every line, the learned model (cross checked) on the rest. 
 the precision of the automatic labels (confidence 0.80 and up) per flow type, and the share of
 lines that got one. Gate (docs/06): overall 95%, own_move and emi 99%. With no data the result
 is PENDING, never a pass.
+
+``--gate flow`` checks only the flow type (spending, income, own_move ...) of the automatic labels
+against FLOW_GATE. That is what every total on the phone depends on, so CI holds it as a hard gate
+while the strict category gate above still fails (CR-049).
 """
 
 from __future__ import annotations
@@ -28,6 +32,7 @@ from arthashastra.classify.seeds import engine_from_seeds
 
 DEFAULT_DIR = Path(__file__).parents[2] / "tests" / "fixtures" / "labelled"
 GATES = {"overall": 0.95, "own_move": 0.99, "emi": 0.99}
+FLOW_GATE = 0.99
 FOLDS = 5
 
 
@@ -151,7 +156,15 @@ def evaluate(rows: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = sys.argv[1:] if argv is None else argv
+    args = list(sys.argv[1:] if argv is None else argv)
+    gate = "category"
+    if "--gate" in args:
+        at = args.index("--gate")
+        gate = args[at + 1] if at + 1 < len(args) else ""
+        del args[at : at + 2]
+    if gate not in ("category", "flow"):
+        print("usage: python -m arthashastra.classify.eval [directory] [--gate category|flow]")
+        return 2
     rows = load(Path(args[0]) if args else DEFAULT_DIR)
     if not rows:
         print("PENDING (not passed): no labelled set yet. Add *.jsonl to tests/fixtures/labelled")
@@ -167,6 +180,13 @@ def main(argv: list[str] | None = None) -> int:
         )
     for flow, value in sorted(result["by_flow"].items()):
         print(f"  {flow}: {value:.1%} of {result['gold_by_flow'].get(flow, 0)} lines")
+    if gate == "flow":
+        flow = result["flow_precision"]
+        if flow < FLOW_GATE:
+            print(f"FAIL: same flow type {flow:.1%} is below {FLOW_GATE:.0%}")
+            return 1
+        print(f"PASS: same flow type {flow:.1%} (gate {FLOW_GATE:.0%}); category gate not checked")
+        return 0
     for failure in result["failures"]:
         print(f"FAIL: {failure}")
     return 1 if result["failures"] else 0

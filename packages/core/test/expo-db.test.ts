@@ -1,7 +1,7 @@
 import initSqlJs from "sql.js";
 import { describe, expect, it } from "vitest";
 import { migrate } from "../src/db/migrate";
-import { openEncrypted, sqlcipherPragma, wrapExpoSqlite, type ExpoSqliteLike } from "../src/db/expo";
+import { isWrongKeyError, openEncrypted, sqlcipherPragma, wrapExpoSqlite, type ExpoSqliteLike } from "../src/db/expo";
 import type { SqlValue } from "../src/db/types";
 
 /** A stand-in for expo-sqlite's synchronous API on top of sql.js. */
@@ -52,5 +52,25 @@ describe("expo-sqlite adapter", () => {
     expect(db.all("SELECT * FROM settings")).toEqual([]);
     db.transaction(() => db.transaction(() => db.run("INSERT INTO settings (id, hlc, key, value) VALUES ('b','h','k','v')")));
     expect(db.all("SELECT id FROM settings")).toEqual([{ id: "b" }]);
+  });
+});
+
+describe("isWrongKeyError", () => {
+  it("is true only for a file written with another key", () => {
+    expect(isWrongKeyError(new Error("Calling the 'getAllSync' function has failed\n→ Caused by: Error code 26: file is not a database"))).toBe(true);
+    expect(isWrongKeyError(new Error("SQLITE_NOTADB"))).toBe(true);
+    expect(isWrongKeyError(new Error("failed", { cause: new Error("Error code 26: file is not a database") }))).toBe(true);
+  });
+
+  it("is false for errors that must never wipe the device database", () => {
+    for (const msg of [
+      "Error code 5: database is locked",
+      "Error code 13: database or disk is full",
+      "Error code 14: unable to open database file",
+      "Access to closed resource",
+      "Error code 260: something else",
+    ])
+      expect(isWrongKeyError(new Error(msg))).toBe(false);
+    expect(isWrongKeyError(undefined)).toBe(false);
   });
 });
