@@ -8,7 +8,7 @@ import { openAlerts, textFor } from "../agents/alerts";
 import { cashInHand } from "../agents/cash";
 import { accountBalance, type BalanceBasis } from "../agents/balances";
 import { netWorth, type NetWorth } from "../agents/portfolio";
-import { MONEY_IN } from "./flow";
+import { EXPENSE, INVESTED, MONEY_IN } from "./flow";
 
 export const MODULE = "views" as const;
 
@@ -172,9 +172,10 @@ export interface ActivityItem {
 
 const FILTER_SQL: Record<ActivityFilter, string> = {
   all: "1 = 1",
-  spending: "t.direction = 'debit' AND (t.flow_type IN ('spending','emi','transfer_person') OR t.flow_type IS NULL)",
+  // "spending" is the Expenses list: every debit to the outside except investments (views/flow.ts).
+  spending: EXPENSE,
   income: MONEY_IN,
-  investments: "t.flow_type = 'investment'",
+  investments: INVESTED,
   own: "t.flow_type = 'own_move'",
   review: "t.status = 'needs_review'",
 };
@@ -629,7 +630,7 @@ export function transactionDetail(db: SqlDb, id: string): TransactionDetail | nu
     needsReview: t["status"] === "needs_review",
     confidence: typeof t["confidence"] === "number" ? t["confidence"] : null,
     ruleId: typeof t["rule_id"] === "string" ? t["rule_id"] : null,
-    labelledBy: LABEL_WORDS[str(t["label_source"])] ?? "Not labelled yet",
+    labelledBy: str(t["rule_id"]).startsWith("memory.") ? "What you taught it" : (LABEL_WORDS[str(t["label_source"])] ?? "Not labelled yet"),
     sources,
     origins: originsOf(db, id),
     notes: str(t["notes"]),

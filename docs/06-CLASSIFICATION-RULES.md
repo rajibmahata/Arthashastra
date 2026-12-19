@@ -61,6 +61,7 @@ Rules are rows in the device `rules` table (synced, encrypted) and are sent as a
 | --- | --- | --- | --- |
 | 1 | user | User corrections | counterparty_hmac = X -> Food and dining / Swiggy |
 | 2 | ownership | Registered own accounts, cards, UPI IDs | counterparty in own payment_ids -> own_move / Self transfer |
+| 2b | memory | Your hand labels and notes, on the device only (`packages/core/src/ml/memory.ts`, CR-050): exact note, then k-nearest neighbours (k 5, cosine over TF-IDF of payee words, note words, mode and codes, at least 2 agreeing labels) | note "monthly sip" -> Mutual funds; two hand labels for a payee -> same category for the next one |
 | 3 | structural | System rules on codes and keywords | mode = nach AND counterparty.kind in (bank, nbfc) -> emi |
 | 4 | recurrence | recurring_series | belongs to active series kind=subscription -> Subscriptions |
 | 5 | directory | merchant_directory | SWIGGY -> Food and dining |
@@ -69,6 +70,8 @@ Rules are rows in the device `rules` table (synced, encrypted) and are sent as a
 | 8 | review | User | needs_review |
 
 Condition operators: `eq`, `in`, `contains_any`, `regex`, `amount_between`, `direction`, `mode_in`, `counterparty_kind_in`, `day_of_month_between`, `same_amount_as_series`.
+
+Layer 2b runs on the device between the server answer for layers 1 and 2 and the answer for layers 3 to 5, so what you taught the phone beats a system rule but never your own rule or your own accounts. It labels with `label_source` `ml` and `rule_id` `memory.note` or `memory.nearest`, learns only from labels you set by hand (`user.manual`), and its confidence is 1 for an exact note or the vote share times the closest similarity. Notes and payee names never leave the phone for it.
 
 Confidence: layers 1 to 3 = 1.0; layer 4 = 0.95; layer 5 = 0.9; layer 6 = model probability; layer 7 = min(model stated, 0.85). Auto-accept threshold 0.80.
 

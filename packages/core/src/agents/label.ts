@@ -1,15 +1,18 @@
 /**
  * label: gives every transaction a category, with where it came from (hard rule 6).
  *
- * Order (docs/06): your own rules and the system rules run on the server over the minimal
- * fields (/process/classify), then the model that learned from your confirmed labels runs here,
- * on the device. A transaction that nothing labels with confidence 0.80 or more goes to the
- * review queue. A label you set by hand is final. With the LLM off (the default) nothing else
- * is needed (AC7.4).
+ * Order (docs/06, CR-050), the first label with confidence 0.80 or more wins:
+ * 1. your own rules and your own accounts (from /process/classify, over the minimal fields);
+ * 2. what you taught it on this phone (ml/memory.ts): an exact note, then the nearest payments you labelled;
+ * 3. the system rules and the merchant list (from /process/classify);
+ * 4. the linear model that learned from your confirmed labels, run here on the device.
+ * Anything else goes to the review queue. A label you set by hand is final. Notes never leave the
+ * phone. With the LLM off (the default) nothing else is needed (AC7.4).
  */
 import type { SqlDb, SqlValue } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 import { amountBucket, features, predictText, type Weights } from "../ml/index";
+import { LabelMemory, type MemoryGuess } from "../ml/memory";
 import { IN_RANGE, MONEY_OUT } from "../views/flow";
 import { SYSTEM_CATEGORIES } from "./categories";
 import { recurringKindOf } from "./recurring";
@@ -107,18 +110,41 @@ function item(env: LabelEnv, t: Row): ClassifyItem {
 export interface LabelReport {
   labelled: number;
   byRule: number;
+  /** Labelled from your own notes and corrections (ml/memory.ts). */
+  byMemory: number;
   byModel: number;
   review: number;
 }
 
+/** Your own rules and your own accounts beat what the phone learned; system rules do not. */
+const isYours = (source: string): boolean => source === "user" || source === "ownership";
+
+function memoryInput(env: Pick<LabelEnv, "db">, t: Row): Parameters<LabelMemory["guess"]>[0] {
+  const cp = counterpartyName(env.db, t["counterparty_id"] ?? null);
+  return {
+    payee: cp.normalized,
+    note: typeof t["notes"] === "string" ? t["notes"] : "",
+    mode: String(t["mode"] ?? "other"),
+    direction: t["direction"] === "credit" ? "credit" : "debit",
+    codes: t["codes"] ? (JSON.parse(String(t["codes"])) as string[]) : [],
+  };
+}
+
+const memoryRule = (g: MemoryGuess): string => (g.how === "note" ? "memory.note" : "memory.nearest");
+
+async function setFromMemory(env: Pick<LabelEnv, "engine">, id: string, g: MemoryGuess): Promise<void> {
+  await setLabel(env, id, g.category, memoryRule(g), g.confidence, "ml", "auto");
+}
+
 /** Label every transaction that has no category yet. Safe to run again. */
 export async function labelPending(env: LabelEnv): Promise<LabelReport> {
-  const report: LabelReport = { labelled: 0, byRule: 0, byModel: 0, review: 0 };
+  const report: LabelReport = { labelled: 0, byRule: 0, byMemory: 0, byModel: 0, review: 0 };
   const pending = env.db.all<Row>(
     "SELECT * FROM transactions WHERE deleted = 0 AND category_id IS NULL AND status IN ('auto','needs_review') ORDER BY occurred_at, id",
   );
   const rules = userRules(env.db);
   const model = latestModel(env.db);
+  const memory = LabelMemory.fromDb(env.db);
   for (let start = 0; start < pending.length; start += BATCH) {
     const chunk = pending.slice(start, start + BATCH);
     const results = await env.api.classify(chunk.map((t) => item(env, t)), rules);
@@ -126,6 +152,20 @@ export async function labelPending(env: LabelEnv): Promise<LabelReport> {
     for (const t of chunk) {
       const id = String(t["id"]);
       const label = byRef.get(id) ?? null;
+      const sure = label && label.confidence >= AUTO_THRESHOLD ? label : null;
+      if (sure && isYours(sure.label_source)) {
+        await setLabel(env, id, sure.category_key, sure.rule_id, sure.confidence, sure.label_source, "auto");
+        report.labelled += 1;
+        report.byRule += 1;
+        continue;
+      }
+      const learned = memory.size > 0 ? memory.guess(memoryInput(env, t)) : null;
+      if (learned && learned.confidence >= AUTO_THRESHOLD) {
+        await setFromMemory(env, id, learned);
+        report.labelled += 1;
+        report.byMemory += 1;
+        continue;
+      }
       if (label && label.confidence >= AUTO_THRESHOLD) {
         await setLabel(env, id, label.category_key, label.rule_id, label.confidence, label.label_source, "auto");
         report.labelled += 1;
@@ -182,16 +222,74 @@ export interface Correction {
   remember?: boolean;
 }
 
-/** Your label is final: it is never changed by a rule or the model (rule_id user.manual). */
-export async function correctLabel(env: LabelEnv, transactionId: string, categoryKey: string, opts: Correction = {}): Promise<{ relabelled: number }> {
+export interface CorrectionResult {
+  /** Earlier payments to the same payee relabelled by the remembered rule. */
+  relabelled: number;
+  /** Payments waiting for a label that the phone could now label from what you taught it. */
+  learned: number;
+}
+
+/** Your label is final: it is never changed by a rule or the model (rule_id user.manual). It is also a
+ * lesson: the payment moves to the list of its new category at once (its flow_type follows the category),
+ * and the on-phone memory learns from it straight away. */
+export async function correctLabel(env: LabelEnv, transactionId: string, categoryKey: string, opts: Correction = {}): Promise<CorrectionResult> {
   await setLabel(env, transactionId, categoryKey, MANUAL, 1, "user", "confirmed");
-  if (!opts.remember) return { relabelled: 0 };
+  let relabelled = 0;
+  if (opts.remember) {
+    const t = env.engine.get("transactions", transactionId);
+    const cp = counterpartyName(env.db, t?.["counterparty_id"] ?? null);
+    if (cp.normalized) {
+      const hash = env.hash(cp.normalized);
+      const ruleId = await upsertUserRule(env, hash, categoryKey);
+      relabelled = await reapplyRule(env, ruleId, hash, categoryKey);
+    }
+  }
+  return { relabelled, learned: await learnFromYou(env) };
+}
+
+/** Label what waits in the review queue from your notes and corrections. On the phone only, no server call. */
+export async function learnFromYou(env: Pick<LabelEnv, "db" | "engine">): Promise<number> {
+  const memory = LabelMemory.fromDb(env.db);
+  if (memory.size === 0) return 0;
+  let n = 0;
+  for (const t of reviewQueue(env.db)) {
+    const g = memory.guess(memoryInput(env, t));
+    if (!g || g.confidence < AUTO_THRESHOLD) continue;
+    await setFromMemory(env, String(t["id"]), g);
+    n += 1;
+  }
+  return n;
+}
+
+export interface NoteResult {
+  /** The category the note led to, when the payment was not labelled by you and the note was enough to label it. */
+  category: string | null;
+  /** Other payments waiting for a label that the phone labelled thanks to this note. */
+  learned: number;
+}
+
+/** Save a note on a payment. Notes stay on the phone and teach the memory: on a payment you labelled, the note
+ * is remembered with your category; on any other payment, a note you used before labels it the same way. */
+export async function saveNote(env: Pick<LabelEnv, "db" | "engine">, transactionId: string, note: string): Promise<NoteResult> {
+  const text = note.trim();
+  await env.engine.upsert("transactions", { id: transactionId, notes: text || null });
   const t = env.engine.get("transactions", transactionId);
-  const cp = counterpartyName(env.db, t?.["counterparty_id"] ?? null);
-  if (!cp.normalized) return { relabelled: 0 };
-  const hash = env.hash(cp.normalized);
-  const ruleId = await upsertUserRule(env, hash, categoryKey);
-  return { relabelled: await reapplyRule(env, ruleId, hash, categoryKey) };
+  let category: string | null = null;
+  if (t && text && t["rule_id"] !== MANUAL) {
+    const g = LabelMemory.fromDb(env.db).guess(memoryInput(env, t));
+    if (g && g.confidence >= AUTO_THRESHOLD && t["category_id"] !== categoryId(g.category)) {
+      await setFromMemory(env, transactionId, g);
+      category = g.category;
+    }
+  }
+  return { category, learned: t?.["rule_id"] === MANUAL ? await learnFromYou(env) : 0 };
+}
+
+/** What the phone would suggest for a payment from your notes and corrections, or null. Shown before you pick. */
+export function suggestFromMemory(db: SqlDb, transactionId: string): MemoryGuess | null {
+  const t = db.all<Row>("SELECT * FROM transactions WHERE id = ?", [transactionId])[0];
+  if (!t) return null;
+  return LabelMemory.fromDb(db).guess(memoryInput({ db }, t));
 }
 
 async function upsertUserRule(env: LabelEnv, hash: string, categoryKey: string): Promise<string> {

@@ -9,7 +9,7 @@ import { activityHref } from "../../lib/nav";
 
 const FILTERS = [
   { id: "all", label: "All" },
-  { id: "spending", label: "Spending" },
+  { id: "spending", label: "Expenses" },
   { id: "income", label: "Income" },
   { id: "investments", label: "Investments" },
   { id: "own", label: "Own" },
@@ -41,7 +41,7 @@ export default function Activity() {
   return (
     <TabScreen title="Activity">
       {rows && rows.length > 0 ? (
-        <Hero label="Money out" value={formatINR(outPaise, { compact: true })} sub={inPaise > 0 ? `Money in ${formatINR(inPaise, { compact: true })}` : undefined}>
+        <Hero label={filter === "investments" ? "Invested" : filter === "spending" ? "Expenses" : "Money out"} value={formatINR(outPaise, { compact: true })} sub={inPaise > 0 ? `Money in ${formatINR(inPaise, { compact: true })}` : undefined}>
           {inPaise > 0 ? <HeroChip text={`${percent(outPaise, inPaise)} paise out of every 100 that came in`} /> : null}
           <Text variant="body-sm" className="text-on-primary-container">
             {rows.length} {rows.length === 1 ? "transaction" : "transactions"} shown

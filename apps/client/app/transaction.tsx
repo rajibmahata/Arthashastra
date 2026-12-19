@@ -1,7 +1,8 @@
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { correctLabel } from "@arthashastra/core/src/agents/label";
+import { correctLabel, saveNote, suggestFromMemory } from "@arthashastra/core/src/agents/label";
+import { listOf } from "@arthashastra/core/src/views/flow";
 import { unpairOwnMove } from "@arthashastra/core/src/agents/own-moves";
 import { previewRemember } from "@arthashastra/core/src/agents/rules";
 import { categoryOptions, transactionDetail } from "@arthashastra/core/src/views/index";
@@ -11,6 +12,8 @@ import { useDevice, useView } from "../lib/device";
 import { formatDay, formatINR } from "../lib/format";
 import { categoryLook } from "../lib/categoryIcon";
 import { backTarget } from "../lib/nav";
+
+const LIST_WORDS = { expenses: "Expenses", investments: "Investments", income: "Income", own: "Own", refund: "All" } as const;
 
 const Line = ({ label, value }: { label: string; value: string }) => (
   <View className="flex-row justify-between gap-4 py-1">
@@ -41,15 +44,31 @@ export default function Transaction() {
   if (!t) return <SubScreen title="Transaction" back={back}><Text variant="body-md">Loading</Text></SubScreen>;
 
   const preview = chosen && remember && device.env ? previewRemember(device.env, t.id, chosen) : null;
-  const chosenName = options?.find((o) => o.key === chosen)?.name ?? "";
+  const nameOf = (key: string) => options?.find((o) => o.key === key)?.name ?? "";
+  const chosenName = chosen ? nameOf(chosen) : "";
+  const suggestion = t.ruleId !== "user.manual" && device.db ? suggestFromMemory(device.db, t.id) : null;
   const save = () =>
     run(async () => {
       if (!chosen) return;
       const r = await correctLabel(device.env!, t.id, chosen, { remember });
+      const list = LIST_WORDS[listOf(t.direction, chosen.split(".")[0]!)];
       setPick(false);
       setChosen(null);
       device.refresh();
-      setNote(remember && r.relabelled > 0 ? `Saved. ${r.relabelled} earlier payments to ${t.payee} were labelled the same way` : "Saved");
+      const parts = [`Saved as ${chosenName}. It now shows in ${list} in Activity`];
+      if (remember && r.relabelled > 0) parts.push(`${r.relabelled} earlier payments to ${t.payee} were labelled the same way`);
+      if (r.learned > 0) parts.push(`the app learned from it and labelled ${r.learned} more waiting for a label`);
+      setNote(parts.join(", "));
+    });
+  const saveNotes = () =>
+    run(async () => {
+      const r = await saveNote({ db: device.db!, engine: device.engine! }, t.id, notes ?? "");
+      setNotes(null);
+      device.refresh();
+      const parts = ["Note saved. It stays on this phone and the app learns from it"];
+      if (r.category) parts.push(`it matched an earlier note, so this is now ${nameOf(r.category)}`);
+      if (r.learned > 0) parts.push(`${r.learned} more payments waiting for a label were labelled from it`);
+      setNote(parts.join(", "));
     });
   const look = categoryLook(t.categoryName ?? "", t.direction === "credit");
   const groups = [...new Set(options?.map((o) => o.group) ?? [])];
@@ -71,7 +90,7 @@ export default function Transaction() {
             </Text>
             <Text variant="title-md">{t.labelledBy}</Text>
             <Text variant="body-sm" className="text-on-surface-variant">
-              {t.ruleId ? `Rule ${t.ruleId}` : "No rule matched"}
+              {t.ruleId === "memory.note" ? "Same as a note you wrote before" : t.ruleId === "memory.nearest" ? "Like earlier payments you labelled" : t.ruleId ? `Rule ${t.ruleId}` : "No rule matched"}
               {t.confidence !== null ? `, ${Math.round(t.confidence * 100)} percent sure` : ""}
             </Text>
           </View>
@@ -138,11 +157,14 @@ export default function Transaction() {
           <SecondaryButton
             label="Save note"
             disabled={notes === null || notes === t.notes}
-            onPress={() => void run(async () => { await device.engine!.upsert("transactions", { id: t.id, notes: (notes ?? "").trim() || null }); setNotes(null); device.refresh(); setNote("Note saved"); })}
+            onPress={() => void saveNotes()}
           />
         </View>
       </Card>
       <Sheet visible={pick} title="Choose a category" onClose={() => setPick(false)}>
+        {suggestion && suggestion.category !== t.categoryKey && nameOf(suggestion.category) ? (
+          <InfoBanner tone="info" text={`From what you taught it, this looks like ${nameOf(suggestion.category)}. Tap it below to use it`} />
+        ) : null}
         <ToggleRow icon="sync" title={`Remember for ${t.payee}`} sub="Label this and every other payment to this payee the same way" value={remember} onChange={setRemember} />
         {groups.map((g) => (
           <View key={g} className="py-1">
