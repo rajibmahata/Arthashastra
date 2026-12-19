@@ -18,11 +18,14 @@ interface FieldProps {
   multiline?: boolean;
   onSubmit?: () => void;
   mono?: boolean;
+  /** A big centred box for one time codes. */
+  big?: boolean;
 }
 
-export function TextField({ label, value, onChangeText, icon, placeholder, secure, error, keyboardType, autoComplete, multiline, onSubmit, mono }: FieldProps) {
+export function TextField({ label, value, onChangeText, icon, placeholder, secure, error, keyboardType, autoComplete, multiline, onSubmit, mono, big }: FieldProps) {
   const { color } = useTheme();
   const [hidden, setHidden] = useState(!!secure);
+  const [focused, setFocused] = useState(false);
   const box = useRef<ComponentRef<typeof View>>(null);
   const focus = useFieldFocus();
   return (
@@ -30,11 +33,15 @@ export function TextField({ label, value, onChangeText, icon, placeholder, secur
       <Text variant="label-md" className="text-on-surface-variant">
         {label}
       </Text>
-      <View className={`min-h-[48px] flex-row items-center gap-2 rounded-md bg-surface-container-low px-3 ${error ? "border border-error" : ""}`}>
+      <View className={`flex-row items-center gap-2 rounded-lg border-[1.5px] bg-surface-container-lowest px-3 ${big ? "min-h-[64px]" : "min-h-[52px]"} ${error ? "border-error" : focused ? "border-primary" : "border-outline-variant"}`}>
         {icon ? <Icon name={icon} size={20} /> : null}
         <TextInput
           accessibilityLabel={label}
-          onFocus={() => focus?.(box.current)}
+          onFocus={() => {
+            setFocused(true);
+            focus?.(box.current);
+          }}
+          onBlur={() => setFocused(false)}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
@@ -47,8 +54,8 @@ export function TextField({ label, value, onChangeText, icon, placeholder, secur
           multiline={multiline}
           numberOfLines={multiline ? 4 : 1}
           onSubmitEditing={onSubmit}
-          className="flex-1 py-2 text-on-surface"
-          style={{ fontFamily: mono ? "FragmentMono_400Regular" : "InstrumentSans_400Regular", fontSize: 16, ...(multiline ? { minHeight: 96, textAlignVertical: "top" } : {}) }}
+          className={`flex-1 py-2 text-on-surface ${big ? "text-center" : ""}`}
+          style={{ fontFamily: mono || big ? "FragmentMono_400Regular" : "InstrumentSans_400Regular", fontSize: big ? 28 : 16, ...(big ? { letterSpacing: 8 } : {}), ...(multiline ? { minHeight: 96, textAlignVertical: "top" } : {}) }}
         />
         {secure ? (
           <Pressable accessibilityRole="button" accessibilityLabel={hidden ? "Show password" : "Hide password"} onPress={() => setHidden((h) => !h)} className="h-11 w-11 items-center justify-center">

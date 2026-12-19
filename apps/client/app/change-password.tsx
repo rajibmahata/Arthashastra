@@ -19,7 +19,7 @@ export default function ChangePassword() {
     if (await run(() => auth.changePassword(current, next))) router.replace("/(tabs)");
   };
   return (
-    <Screen title={forced ? "Choose a new password" : "Change password"} subtitle={forced ? "You signed in with a temporary password. Set your own now." : undefined}>
+    <Screen sideTitle="Your password, your lock" sideText="Only the lock on your data changes. The data stays as it is." title={forced ? "Choose a new password" : "Change password"} subtitle={forced ? "You signed in with a temporary password. Set your own now." : undefined}>
       <View className="gap-4">
         {forced ? <InfoBanner tone="warning" text="Your data stays readable. Only the password changes" /> : null}
         <TextField label={forced ? "Temporary password" : "Current password"} icon="lock" value={current} onChangeText={setCurrent} secure autoComplete="current-password" />

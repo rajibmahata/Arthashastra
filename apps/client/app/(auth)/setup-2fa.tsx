@@ -16,7 +16,7 @@ export default function Setup2fa() {
     await run(() => auth.confirmSetup(code));
   };
   return (
-    <Screen step="Step 3 of 3" title="Set up your authenticator" subtitle="Scan this with an authenticator app such as Google Authenticator or Aegis, then type the 6 digit code it shows.">
+    <Screen sideTitle="Last step" sideText="Link your authenticator app. It gives you a fresh code each time you sign in." step="Step 3 of 3" title="Set up your authenticator" subtitle="Scan this with an authenticator app such as Google Authenticator or Aegis, then type the 6 digit code it shows.">
       <View className="items-center gap-3">
         <QrCode text={done.setup.otpauth_uri} label="Authenticator setup code" />
         <Text variant="body-sm" className="text-on-surface-variant">
@@ -41,9 +41,9 @@ export default function Setup2fa() {
       </Card>
       <InfoBanner tone="warning" text="Save these codes now. We cannot show them again" />
       <View className="gap-4">
-        <TextField label="Code from the app" icon="shield_lock" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" mono onSubmit={go} />
+        <TextField label="Code from the app" icon="shield_lock" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" mono big onSubmit={go} />
         <FormError message={error} />
-        <PrimaryButton label="Finish" loading={busy} disabled={code.trim().length < 6} onPress={go} />
+        <PrimaryButton large label="Finish" loading={busy} disabled={code.trim().length < 6} onPress={go} />
       </View>
     </Screen>
   );
