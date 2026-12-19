@@ -325,7 +325,7 @@ export default function Welcome() {
                 <Text variant="title-lg">What it never sees or keeps</Text>
               </View>
               <Link icon="payments" tone="on-surface-variant" label="Amounts, merchants, balances or investments" />
-              <Link icon="password" tone="on-surface-variant" label="Your password or PDF passwords" />
+              <Link icon="key" tone="on-surface-variant" label="Your password or PDF passwords" />
               <Link icon="sms" tone="on-surface-variant" label="One time codes, personal messages or full account numbers" />
             </View>
           </View>
