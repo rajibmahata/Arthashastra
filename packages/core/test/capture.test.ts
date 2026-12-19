@@ -446,3 +446,32 @@ describe("the phone reads the message itself (docs/decisions/011)", () => {
     ]);
   });
 });
+
+describe("a debit card is not a credit card (docs/decisions/011)", () => {
+  const phone = (): CaptureEnv => ({ ...env, api: phoneReadsSms(api) });
+  const card = "Rs 500.00 spent on HDFC Bank Debit Card 9999 at DMART on 01-12-26";
+  const accounts = (): unknown[] => env.db.all("SELECT kind, institution, last4 FROM accounts WHERE deleted = 0 ORDER BY kind");
+
+  it("counts the spending on the one bank account of that bank and remembers the card", async () => {
+    expect((await captureSms(phone(), [msg(card)])).created).toBe(1);
+    expect(accounts()).toEqual([{ kind: "bank", institution: "HDFC Bank", last4: "1234" }]); // no credit card invented
+    const bank = env.db.all<{ id: string }>("SELECT id FROM accounts WHERE kind = 'bank'")[0]!.id;
+    expect(txns()[0]!["account_id"]).toBe(bank);
+    expect(env.db.all("SELECT kind, value, account_id FROM payment_ids WHERE deleted = 0")).toEqual([{ kind: "card", value: "9999", account_id: bank }]);
+    // the next card message finds the account through the linked card
+    await captureSms(phone(), [msg(card.replace("Rs 500.00", "Rs 90.00"), 60)]);
+    expect(txns().map((t) => t["account_id"])).toEqual([bank, bank]);
+  });
+
+  it("with two accounts at that bank it makes none up and leaves the payment without an account", async () => {
+    await env.engine.upsert("accounts", { kind: "bank", institution: "HDFC Bank", last4: "5555" });
+    await captureSms(phone(), [msg(card)]);
+    expect(accounts()).toHaveLength(2);
+    expect(txns()[0]!["account_id"]).toBeNull();
+  });
+
+  it("a credit card message still makes a card account to keep or delete", async () => {
+    await captureSms(phone(), [msg("Spent Rs.1,234.00 On HDFC Bank Credit Card 5678 At AMAZON On 2026-12-01:10:22:33 Bal Rs.45,678.00")]);
+    expect(accounts()).toContainEqual({ kind: "card", institution: "HDFC Bank", last4: "5678" });
+  });
+});

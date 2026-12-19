@@ -17,6 +17,8 @@ export interface ParsedTxn {
   balance_after_paise: number | null;
   occurred_at: string;
   codes: string[];
+  /** A card message says whether it is a debit card (it belongs to a bank account) or a credit card. Older servers send none. */
+  card_type?: "debit" | "credit" | null;
 }
 
 export interface SmsResult {

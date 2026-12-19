@@ -121,3 +121,18 @@ def test_upi_id_before_a_full_stop(tail: str, payee: str) -> None:
     result = parse(f"Rs 250.00 debited from A/c XX1234 {tail}")
     assert isinstance(result, ParsedSms)
     assert result.counterparty_raw == payee
+
+
+@pytest.mark.parametrize(
+    ("body", "card_type"),
+    [
+        ("Rs 500.00 spent on HDFC Bank Debit Card 9999 at DMART on 15-12-26", "debit"),
+        ("Spent Rs.1,234.00 On HDFC Bank Credit Card 5678 At AMAZON On 2026-12-14", "credit"),
+        ("Spent Rs.1,234.00 On HDFC Bank Card 5678 At AMAZON On 2026-12-14", None),
+        ("Rs 250.00 debited from A/c XX1234 on 15-12-26 to SWIGGY via UPI", None),
+    ],
+)
+def test_card_type(body: str, card_type: str | None) -> None:
+    result = parse(body)
+    assert isinstance(result, ParsedSms)
+    assert result.card_type == card_type

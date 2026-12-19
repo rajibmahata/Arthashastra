@@ -63,6 +63,7 @@ def read(body: str, received: str) -> dict[str, object]:
             "balance_after_paise": result.balance_after_paise,
             "occurred_at": result.occurred_at.isoformat(),
             "codes": list(result.codes),
+            "card_type": result.card_type,
         }
     if isinstance(result, Ignored):
         return {"status": "ignored", "reason": result.reason}

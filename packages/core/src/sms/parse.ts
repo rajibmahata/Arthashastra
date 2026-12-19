@@ -19,6 +19,8 @@ export interface ParsedSms {
   balance_after_paise: number | null;
   occurred_at: string;
   codes: string[];
+  /** For a card: debit (it belongs to a bank account), credit (a card of its own), or null when the message does not say. */
+  card_type: "debit" | "credit" | null;
 }
 
 export type ReadResult =
@@ -193,6 +195,15 @@ function occurredAt(body: string, receivedMs: number): string {
   return istIso(value <= receivedMs + DAY_MS ? value : receivedMs);
 }
 
+const DEBIT_CARD = re(String.raw`\bdebit\s+card\b`);
+const CREDIT_CARD = re(String.raw`\bcredit\s+card\b`);
+
+function cardType(text: string, kind: string): "debit" | "credit" | null {
+  if (kind !== "card") return null;
+  if (DEBIT_CARD.test(text)) return "debit";
+  return CREDIT_CARD.test(text) ? "credit" : null;
+}
+
 /** (balance in paise, negative when overdrawn; where balance amounts start). */
 function balance(text: string): { value: number | null; starts: Set<number> } {
   let value: number | null = null;
@@ -323,6 +334,7 @@ export function parseSms(body: string, receivedAt: string): ReadResult {
       balance_after_paise: kind === "card" ? null : balance(text).value,
       occurred_at: occurredAt(text, receivedMs),
       codes,
+      card_type: cardType(text, kind),
     },
   };
 }

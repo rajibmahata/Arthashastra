@@ -38,6 +38,7 @@ class ParsedTxn(BaseModel):
     balance_after_paise: int | None
     occurred_at: datetime
     codes: list[str]
+    card_type: Literal["debit", "credit"] | None = None
 
 
 class SmsResult(BaseModel):

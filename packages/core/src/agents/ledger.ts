@@ -28,8 +28,30 @@ export function normalizeName(name: string): string {
   return name.toUpperCase().split(/\s+/).filter(Boolean).join(" ");
 }
 
+/**
+ * A debit card is not an account of its own: its spending is the spending of the bank account behind it.
+ * Found by the card digits the owner linked, or, when the bank has exactly one of your accounts, linked now.
+ * Never invented as a credit card account (docs/decisions/011).
+ */
+async function debitCardAccount(ctx: Ctx, p: ParsedTxn, header: string | null): Promise<string | null> {
+  const linked = ctx.db.all<{ account_id: string }>(
+    `SELECT p.account_id FROM payment_ids p JOIN accounts a ON a.id = p.account_id AND a.deleted = 0
+      WHERE p.deleted = 0 AND p.kind = 'card' AND p.value = ? AND a.kind != 'card'`,
+    [p.account_last4],
+  );
+  if (linked.length === 1) return linked[0]!.account_id;
+  if (linked.length > 1 || header === null) return null;
+  const banks = ctx.db
+    .all<{ id: string; institution: string }>("SELECT id, institution FROM accounts WHERE deleted = 0 AND kind = 'bank'")
+    .filter((a) => isInstitution(header, a.institution));
+  if (banks.length !== 1) return null;
+  await ctx.engine.upsert("payment_ids", { account_id: banks[0]!.id, kind: "card", value: p.account_last4! });
+  return banks[0]!.id;
+}
+
 async function accountFor(ctx: Ctx, p: ParsedTxn, header: string | null): Promise<string | null> {
   if (p.account_last4 === null) return null;
+  if (p.account_kind === "card" && p.card_type === "debit") return debitCardAccount(ctx, p, header);
   const kinds = p.account_kind === "card" ? ["card"] : ["bank", "wallet"];
   // ICICI prints three digits (XX234): they match an account whose last 4 end with them.
   const rows = ctx.db.all<{ id: string; institution: string }>(
