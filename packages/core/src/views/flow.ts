@@ -19,10 +19,23 @@ const NOT_COUNTED = "COALESCE(t.flow_type, '') NOT IN ('own_move', 'refund')";
 export const MONEY_IN = `${LIVE} AND t.direction = 'credit' AND ${NOT_COUNTED}`;
 /** A debit to outside your own money: spend. */
 export const MONEY_OUT = `${LIVE} AND t.direction = 'debit' AND ${NOT_COUNTED}`;
+/** Spend split for the lists (CR-050): investments count inside spend but have their own list. */
+/** Money out that is not an investment: the Expenses list. Unlabelled debits are here until you label them. */
+export const EXPENSE = `${MONEY_OUT} AND COALESCE(t.flow_type, '') != 'investment'`;
+/** Money out into an investment (mutual funds, stocks, PPF, FD...): the Investments list. */
+export const INVESTED = `${MONEY_OUT} AND t.flow_type = 'investment'`;
 /** A move between your own accounts, counted once, on the sending side. */
 export const MOVED = `${LIVE} AND t.direction = 'debit' AND t.flow_type = 'own_move'`;
 /** Two parameters: from (inclusive) and to (exclusive). datetime() because times are stored with +05:30 or Z. */
 export const IN_RANGE = "datetime(t.occurred_at) >= datetime(?) AND datetime(t.occurred_at) < datetime(?)";
+
+/** Which Activity list a payment shows in, from its direction and flow. The same clauses as above. */
+export function listOf(direction: string, flow: string | null): "expenses" | "investments" | "income" | "own" | "refund" {
+  if (flow === "own_move") return "own";
+  if (flow === "refund") return "refund";
+  if (direction === "credit") return "income";
+  return flow === "investment" ? "investments" : "expenses";
+}
 
 export interface FlowTotals {
   incomePaise: number;

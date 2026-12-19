@@ -7,6 +7,7 @@ import {
   labelPending,
   retrainIfDue,
   reviewQueue,
+  saveNote,
   spendingTotal,
   SYSTEM_CATEGORIES,
   type LabelEnv,
@@ -15,6 +16,8 @@ import type { ClassifyItem, LabelResult, ProcessApi, TrainResult, UserRuleSnapsh
 import { categoryGroups, deleteRule, previewRemember, setRuleActive, userRuleList } from "../src/agents/rules";
 import { searchHasher } from "../src/crypto/index";
 import type { Weights } from "../src/ml/index";
+import { LabelMemory, words } from "../src/ml/memory";
+import { activityList, homeView, listOf } from "../src/views/index";
 import { FakeServer, device, newKey } from "./helpers";
 
 const parity = JSON.parse(readFileSync(resolve(__dirname, "../../../fixtures/ml-parity.json"), "utf8")) as { weights: Weights };
@@ -220,5 +223,70 @@ describe("your rules (S9)", () => {
     const groups = categoryGroups(env.db);
     expect(groups.map((g) => g.flow)).toContain("spending");
     expect(groups.find((g) => g.flow === "spending")!.items.find((i) => i.key === "spending.groceries")).toMatchObject({ name: "Groceries" });
+  });
+});
+
+describe("moving a payment between categories (CR-050)", () => {
+  it("a payment you move from Shopping to Investment leaves Expenses and shows in Investments, and stays inside spend", async () => {
+    await ensureCategories(env);
+    const id = await mk(env, "ZERODHA BROKING", { amount_paise: 500_000, flow_type: "spending", category_id: "cat:spending.shopping" });
+    const ids = (f: "spending" | "investments") => activityList(env.db, { filter: f }).map((t) => t.id);
+    expect(ids("spending")).toContain(id);
+    expect(ids("investments")).not.toContain(id);
+    const before = spendingTotal(env.db, "2026-12-01", "2027-01-01");
+    await correctLabel(env, id, "investment.stocks_and_etfs");
+    expect(row(env, id)).toMatchObject({ flow_type: "investment", category_id: "cat:investment.stocks_and_etfs", rule_id: "user.manual" });
+    expect(ids("spending")).not.toContain(id);
+    expect(ids("investments")).toContain(id);
+    expect(spendingTotal(env.db, "2026-12-01", "2027-01-01")).toBe(before);
+    const home = homeView(env.db, "2026-12", START);
+    expect(home.groups.investments).toBe(500_000);
+    expect(listOf("debit", "investment")).toBe("investments");
+    expect(listOf("debit", "spending")).toBe("expenses");
+  });
+});
+
+describe("learning from your notes and corrections on the phone (CR-050)", () => {
+  it("a note you used before labels a new payment the same way, with no server call", async () => {
+    const first = await mk(env, "ACME PAYMENTS", { notes: "Monthly SIP" });
+    await correctLabel(env, first, "investment.mutual_funds");
+    const next = await mk(env, "SOME OTHER GATEWAY", { status: "needs_review" });
+    const calls = api.calls;
+    const r = await saveNote(env, next, "monthly sip");
+    expect(api.calls).toBe(calls);
+    expect(r.category).toBe("investment.mutual_funds");
+    expect(row(env, next)).toMatchObject({ category_id: "cat:investment.mutual_funds", flow_type: "investment", rule_id: "memory.note", label_source: "ml", status: "auto" });
+  });
+
+  it("two labels for a payee teach the nearest match; one label alone does not spread", async () => {
+    const a = await mk(env, "RAMESH KIRANA STORE");
+    const waiting = await mk(env, "RAMESH KIRANA STORE", { status: "needs_review", amount_paise: 12000 });
+    expect((await correctLabel(env, a, "spending.groceries")).learned).toBe(0);
+    expect(row(env, waiting)["category_id"]).toBeNull();
+    const b = await mk(env, "RAMESH KIRANA STORE", { amount_paise: 30000 });
+    expect((await correctLabel(env, b, "spending.groceries")).learned).toBe(1);
+    expect(row(env, waiting)).toMatchObject({ category_id: "cat:spending.groceries", rule_id: "memory.nearest", label_source: "ml" });
+  });
+
+  it("new payments are labelled from memory before system rules, after your own rules; your label always wins", async () => {
+    for (const amt of [10000, 20000]) await correctLabel(env, await mk(env, "SWIGGY", { amount_paise: amt }), "spending.groceries");
+    const fresh = await mk(env, "SWIGGY", { amount_paise: 15000 });
+    const r = await labelPending(env);
+    expect(r.byMemory).toBe(1);
+    expect(row(env, fresh)).toMatchObject({ category_id: "cat:spending.groceries", rule_id: "memory.nearest" });
+    // a hand label is never changed by a later note
+    await correctLabel(env, fresh, "spending.food_and_dining");
+    expect((await saveNote(env, fresh, "dinner")).category).toBeNull();
+    expect(row(env, fresh)).toMatchObject({ category_id: `cat:${FOOD}`, rule_id: "user.manual", notes: "dinner" });
+  });
+
+  it("never learns across money in and money out, and ignores reference numbers", async () => {
+    const m = new LabelMemory([
+      { payee: "ACME", note: "", mode: "upi", direction: "debit", codes: [], category: "spending.shopping" },
+      { payee: "ACME", note: "", mode: "upi", direction: "debit", codes: [], category: "spending.shopping" },
+    ]);
+    expect(m.guess({ payee: "ACME", note: "", mode: "upi", direction: "credit", codes: [] })).toBeNull();
+    expect(m.guess({ payee: "ACME", note: "", mode: "upi", direction: "debit", codes: [] })).toMatchObject({ category: "spending.shopping", how: "nearest", support: 2 });
+    expect(words("UPI 123456789012 acme")).toEqual(["UPI", "ACME"]);
   });
 });
