@@ -10,6 +10,7 @@ import type { SqlDb } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 import { categorySpend, lines, NOT_LABELLED } from "../views/spend";
 import { monthRange, shiftMonth } from "../views/index";
+import { IN_RANGE, MONEY_IN } from "../views/flow";
 
 export interface SavingsEnv {
   db: SqlDb;
@@ -207,7 +208,7 @@ export function needsAndWants(db: SqlDb, month: string): NeedsAndWants {
   }
   const income = db
     .all<{ n: number }>(
-      "SELECT amount_paise AS n FROM transactions WHERE deleted = 0 AND status != 'excluded' AND direction = 'credit' AND flow_type = 'income' AND datetime(occurred_at) >= datetime(?) AND datetime(occurred_at) < datetime(?)",
+      `SELECT t.amount_paise AS n FROM transactions t WHERE ${MONEY_IN} AND ${IN_RANGE}`,
       [from, to],
     )
     .reduce((a, r) => a + r.n, 0);

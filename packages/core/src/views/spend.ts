@@ -4,11 +4,12 @@
 import type { Row, SqlDb } from "../db/types";
 import { istDay } from "../agents/ledger";
 import { monthOf, monthRange, shiftMonth } from "./index";
+import { MONEY_OUT } from "./flow";
 
 const DAY_MS = 86_400_000;
 export const NOT_LABELLED = "Not labelled yet";
 
-const SPEND = `t.deleted = 0 AND t.status != 'excluded' AND t.direction = 'debit' AND COALESCE(t.flow_type, '') NOT IN ('own_move', 'refund')`;
+const SPEND = MONEY_OUT;
 
 const num = (v: unknown): number => (typeof v === "number" ? v : 0);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");

@@ -10,6 +10,7 @@
 import type { SqlDb, SqlValue } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 import { amountBucket, features, predictText, type Weights } from "../ml/index";
+import { IN_RANGE, MONEY_OUT } from "../views/flow";
 import { SYSTEM_CATEGORIES } from "./categories";
 import { recurringKindOf } from "./recurring";
 import type { ClassifyItem, ProcessApi, TrainExample, UserRuleSnapshot } from "./process-api";
@@ -222,12 +223,10 @@ async function reapplyRule(env: LabelEnv, ruleId: string, hash: string, category
   return n;
 }
 
-/** Money spent, never counting moves between your own accounts, card bills or refunds. */
+/** Money spent: every debit to the outside (views/flow.ts MONEY_OUT), including EMIs and investments, never moves
+ * between your own accounts, card bills or refunds. */
 export function spendingTotal(db: SqlDb, fromIso: string, toIso: string): number {
-  const row = db.all<{ n: number | null }>(
-    "SELECT sum(amount_paise) AS n FROM transactions WHERE deleted = 0 AND direction = 'debit' AND flow_type = 'spending' AND status != 'excluded' AND datetime(occurred_at) >= datetime(?) AND datetime(occurred_at) < datetime(?)",
-    [fromIso, toIso],
-  )[0];
+  const row = db.all<{ n: number | null }>(`SELECT sum(t.amount_paise) AS n FROM transactions t WHERE ${MONEY_OUT} AND ${IN_RANGE}`, [fromIso, toIso])[0];
   return row?.n ?? 0;
 }
 

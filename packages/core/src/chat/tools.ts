@@ -2,6 +2,7 @@
 import type { Row, SqlDb } from "../db/types";
 import { istDay } from "../agents/ledger";
 import { upcomingDues, wealthView, monthRange } from "../views/index";
+import { IN_RANGE, MONEY_IN, MONEY_OUT } from "../views/flow";
 import { count, days, paise, type Fact } from "./facts";
 
 const num = (v: unknown): number => (typeof v === "number" ? v : 0);
@@ -37,9 +38,9 @@ export interface ToolResult {
   extras?: Fact[];
 }
 
-/** The same rule the Home screen uses for "spent": debits, not excluded, not own moves or refunds. */
-const SPEND = "t.deleted = 0 AND t.direction = 'debit' AND t.status != 'excluded' AND COALESCE(t.flow_type, '') NOT IN ('own_move', 'refund')";
-const INCOME = "t.deleted = 0 AND t.direction = 'credit' AND t.status != 'excluded' AND t.flow_type = 'income'";
+/** The same rules every screen uses (views/flow.ts): money out to the outside is spend, money in from outside is income. */
+const SPEND = MONEY_OUT;
+const INCOME = MONEY_IN;
 
 function entityClause(e: Entity | undefined): { sql: string; params: string[] } {
   if (!e) return { sql: "", params: [] };
@@ -67,7 +68,7 @@ const LIST_LIMIT = 5;
 
 export function spendTotal(db: SqlDb, range: Range, entity?: Entity): ToolResult {
   const e = entityClause(entity);
-  const where = `${SPEND} AND t.occurred_at >= ? AND t.occurred_at < ?${e.sql}`;
+  const where = `${SPEND} AND ${IN_RANGE}${e.sql}`;
   const params = [range.from, range.to, ...e.params];
   const agg = db.all<Row>(`SELECT COALESCE(sum(t.amount_paise), 0) AS n, count(*) AS c FROM transactions t WHERE ${where}`, params)[0];
   const rows = db.all<Row>(`${TXN_SELECT} WHERE ${where} ORDER BY t.amount_paise DESC, t.id LIMIT ${LIST_LIMIT}`, params);
@@ -75,7 +76,7 @@ export function spendTotal(db: SqlDb, range: Range, entity?: Entity): ToolResult
 }
 
 export function incomeTotal(db: SqlDb, range: Range): ToolResult {
-  const where = `${INCOME} AND t.occurred_at >= ? AND t.occurred_at < ?`;
+  const where = `${INCOME} AND ${IN_RANGE}`;
   const agg = db.all<Row>(`SELECT COALESCE(sum(t.amount_paise), 0) AS n, count(*) AS c FROM transactions t WHERE ${where}`, [range.from, range.to])[0];
   const rows = db.all<Row>(`${TXN_SELECT} WHERE ${where} ORDER BY t.amount_paise DESC, t.id LIMIT ${LIST_LIMIT}`, [range.from, range.to]);
   return { tool: "income_total", params: { range: range.label }, facts: { total: paise(num(agg?.["n"])), count: count(num(agg?.["c"])) }, rows: [], transactions: rows.map(toRef) };
@@ -86,10 +87,10 @@ export function topCategories(db: SqlDb, range: Range, limit = 5): ToolResult {
   const r = db.all<Row>(
     `SELECT COALESCE(cat.name, 'Not labelled yet') AS name, sum(t.amount_paise) AS n
        FROM transactions t LEFT JOIN categories cat ON cat.id = t.category_id
-      WHERE ${SPEND} AND t.occurred_at >= ? AND t.occurred_at < ? GROUP BY 1 ORDER BY n DESC, name LIMIT ?`,
+      WHERE ${SPEND} AND ${IN_RANGE} GROUP BY 1 ORDER BY n DESC, name LIMIT ?`,
     [range.from, range.to, limit],
   );
-  const total = db.all<Row>(`SELECT COALESCE(sum(t.amount_paise), 0) AS n FROM transactions t WHERE ${SPEND} AND t.occurred_at >= ? AND t.occurred_at < ?`, [range.from, range.to])[0];
+  const total = db.all<Row>(`SELECT COALESCE(sum(t.amount_paise), 0) AS n FROM transactions t WHERE ${SPEND} AND ${IN_RANGE}`, [range.from, range.to])[0];
   return { tool: "top_categories", params: { range: range.label }, facts: { total: paise(num(total?.["n"])) }, rows: r.map((x) => ({ label: str(x["name"]), fact: paise(num(x["n"])) })), transactions: [] };
 }
 
@@ -97,20 +98,20 @@ export function topMerchants(db: SqlDb, range: Range, limit = 5): ToolResult {
   const r = db.all<Row>(
     `SELECT COALESCE(NULLIF(c.alias, ''), c.name, 'Unknown payee') AS name, sum(t.amount_paise) AS n
        FROM transactions t LEFT JOIN counterparties c ON c.id = t.counterparty_id
-      WHERE ${SPEND} AND t.occurred_at >= ? AND t.occurred_at < ? GROUP BY t.counterparty_id ORDER BY n DESC, name LIMIT ?`,
+      WHERE ${SPEND} AND ${IN_RANGE} GROUP BY t.counterparty_id ORDER BY n DESC, name LIMIT ?`,
     [range.from, range.to, limit],
   );
   return { tool: "top_merchants", params: { range: range.label }, facts: {}, rows: r.map((x) => ({ label: str(x["name"]), fact: paise(num(x["n"])) })), transactions: [] };
 }
 
 export function largestPayments(db: SqlDb, range: Range, limit = LIST_LIMIT): ToolResult {
-  const rows = db.all<Row>(`${TXN_SELECT} WHERE ${SPEND} AND t.occurred_at >= ? AND t.occurred_at < ? ORDER BY t.amount_paise DESC, t.id LIMIT ?`, [range.from, range.to, limit]);
+  const rows = db.all<Row>(`${TXN_SELECT} WHERE ${SPEND} AND ${IN_RANGE} ORDER BY t.amount_paise DESC, t.id LIMIT ?`, [range.from, range.to, limit]);
   return { tool: "largest_payments", params: { range: range.label }, facts: {}, rows: [], transactions: rows.map(toRef) };
 }
 
 export function listTransactions(db: SqlDb, range: Range, entity?: Entity): ToolResult {
   const e = entityClause(entity);
-  const where = `t.deleted = 0 AND t.status != 'excluded' AND t.occurred_at >= ? AND t.occurred_at < ?${e.sql}`;
+  const where = `t.deleted = 0 AND t.status != 'excluded' AND ${IN_RANGE}${e.sql}`;
   const params = [range.from, range.to, ...e.params];
   const total = db.all<Row>(`SELECT count(*) AS c FROM transactions t WHERE ${where}`, params)[0];
   const rows = db.all<Row>(`${TXN_SELECT} WHERE ${where} ORDER BY t.occurred_at DESC, t.id DESC LIMIT ${LIST_LIMIT}`, params);
@@ -135,7 +136,7 @@ export function netWorthNow(db: SqlDb): ToolResult {
 }
 
 export function compareSpend(db: SqlDb, a: Range, b: Range): ToolResult {
-  const total = (r: Range): number => num(db.all<Row>(`SELECT COALESCE(sum(t.amount_paise), 0) AS n FROM transactions t WHERE ${SPEND} AND t.occurred_at >= ? AND t.occurred_at < ?`, [r.from, r.to])[0]?.["n"]);
+  const total = (r: Range): number => num(db.all<Row>(`SELECT COALESCE(sum(t.amount_paise), 0) AS n FROM transactions t WHERE ${SPEND} AND ${IN_RANGE}`, [r.from, r.to])[0]?.["n"]);
   const x = total(a);
   const y = total(b);
   return {
@@ -148,8 +149,8 @@ export function compareSpend(db: SqlDb, a: Range, b: Range): ToolResult {
 }
 
 export function leftToSpend(db: SqlDb, range: Range): ToolResult {
-  const income = num(db.all<Row>(`SELECT COALESCE(sum(t.amount_paise), 0) AS n FROM transactions t WHERE ${INCOME} AND t.occurred_at >= ? AND t.occurred_at < ?`, [range.from, range.to])[0]?.["n"]);
-  const spent = num(db.all<Row>(`SELECT COALESCE(sum(t.amount_paise), 0) AS n FROM transactions t WHERE ${SPEND} AND t.occurred_at >= ? AND t.occurred_at < ?`, [range.from, range.to])[0]?.["n"]);
+  const income = num(db.all<Row>(`SELECT COALESCE(sum(t.amount_paise), 0) AS n FROM transactions t WHERE ${INCOME} AND ${IN_RANGE}`, [range.from, range.to])[0]?.["n"]);
+  const spent = num(db.all<Row>(`SELECT COALESCE(sum(t.amount_paise), 0) AS n FROM transactions t WHERE ${SPEND} AND ${IN_RANGE}`, [range.from, range.to])[0]?.["n"]);
   return { tool: "left_to_spend", params: { range: range.label }, facts: { income: paise(income), spent: paise(spent), left: paise(income - spent) }, rows: [], transactions: [] };
 }
 
