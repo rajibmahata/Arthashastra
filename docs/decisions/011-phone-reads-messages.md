@@ -12,7 +12,7 @@ The owner's rule is that customer data stays on the phone. Until now the phone f
 4. The text of a failed message kept in `sms_log` is masked like `sms_source` (long account or card numbers become XX and the last 4).
 
 ## Steps still to do (owner approved the whole plan)
-2. Accounts: debit card linked to its bank account, second last 4 in a transfer, match by UPI id, merge found accounts.
+2. Accounts. **Debit card (built):** the reader says `card_type` (debit, credit or unsaid). A debit card message goes to the bank account behind it: through a card number the owner linked (`payment_ids`, kind card), or, when the bank has exactly one of your accounts, linked on the spot. With two or none it leaves the payment without an account and invents nothing; it is no longer made into a credit card account. Still to do: second last 4 in a transfer, match by UPI id, merge found accounts. Known limit: a linked debit card number is also read by the label step as one of your own cards (4 digits in a payee name), which is unlikely to matter.
 3. Balances: balance only messages kept as anchors, statement closing balance, day first ordering, chain check, card anchors.
 4. Labels: port the rules engine and directory to the phone; train the model on keyed codes instead of payee names.
 5. Hardening: screen capture block, auto lock, private notifications, batched sync, an anonymised sample tool, Shortcut path off by default, switch `/process/sms` off.

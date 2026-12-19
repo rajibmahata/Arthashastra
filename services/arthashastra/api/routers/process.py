@@ -110,6 +110,7 @@ def sms_result(index: int, sender: str, body: str, received_at: datetime) -> Sms
                 balance_after_paise=result.balance_after_paise,
                 occurred_at=result.occurred_at,
                 codes=list(result.codes),
+                card_type=cast("Literal['debit', 'credit'] | None", result.card_type),
             ),
         )
     if isinstance(result, Ignored):

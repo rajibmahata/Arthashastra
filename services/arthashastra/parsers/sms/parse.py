@@ -28,6 +28,8 @@ class ParsedSms:
     balance_after_paise: int | None
     occurred_at: datetime
     codes: tuple[str, ...]
+    # A card: debit (belongs to a bank account), credit (its own account) or None.
+    card_type: str | None = None
 
 
 @dataclass(frozen=True)
@@ -293,6 +295,18 @@ def _account_kind(text: str, account: re.Match[str] | None) -> str:
     )
 
 
+_DEBIT_CARD = re.compile(r"\bdebit\s+card\b", _I)
+_CREDIT_CARD = re.compile(r"\bcredit\s+card\b", _I)
+
+
+def _card_type(text: str, kind: str) -> str | None:
+    if kind != "card":
+        return None
+    if _DEBIT_CARD.search(text):
+        return "debit"
+    return "credit" if _CREDIT_CARD.search(text) else None
+
+
 def _counterparty(text: str, direction: str) -> str | None:
     path = _PATH_NAME.search(text)
     if path:
@@ -385,4 +399,5 @@ def parse_sms(body: str, received_at: datetime) -> ParsedSms | Ignored | ParseFa
         balance_after_paise=None if kind == "card" else _balance(text)[0],
         occurred_at=_occurred_at(text, received_at),
         codes=tuple(codes),
+        card_type=_card_type(text, kind),
     )
