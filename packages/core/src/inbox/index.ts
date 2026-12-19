@@ -4,7 +4,7 @@
 import { fromBase64, inboxKeyPair, openInbox, toBase64, type InboxKeyPair } from "../crypto/index";
 import type { SqlDb } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
-import { isKnown } from "../agents/capture";
+import { isKnown, maskAccountNumbers } from "../agents/capture";
 import { recordParsed } from "../agents/ledger";
 import type { ParsedTxn } from "../agents/process-api";
 
@@ -82,7 +82,7 @@ async function apply(env: InboxEnv, p: Payload, report: InboxReport): Promise<vo
   env.db.run(
     `INSERT INTO sms_log (source_hash, status, reason, sender, body, received_at) VALUES (?, 'failed', ?, ?, ?, ?)
      ON CONFLICT(source_hash) DO UPDATE SET reason = excluded.reason, attempts = attempts + 1`,
-    [p.source_hash, p.reason, p.sender, p.body, new Date(p.received_at).toISOString()],
+    [p.source_hash, p.reason, p.sender, maskAccountNumbers(p.body), new Date(p.received_at).toISOString()],
   );
   report.failed += 1;
 }
