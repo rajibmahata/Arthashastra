@@ -1,0 +1,1680 @@
+[
+ {
+  "body": "A/c *1234 Debited for Rs:250.00 on 14-12-2026 10:22:33 by Mob Bk ref no 634812345697 Avl Bal Rs:1000.00.If not you, Call 1800222243 -Union Bank of India",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 25000,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": "634812345697",
+   "balance_after_paise": 100000,
+   "occurred_at": "2026-12-14T10:22:33+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "A/c XX4321 credited with Rs 312.00 on 01-12-26. INT.PD. Bal Rs 9,000.00",
+  "received_at": "2026-12-01T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 31200,
+   "direction": "credit",
+   "mode": "other",
+   "account_last4": "4321",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": null,
+   "balance_after_paise": 900000,
+   "occurred_at": "2026-12-01T10:15:30+05:30",
+   "codes": [
+    "INT.PD"
+   ]
+  }
+ },
+ {
+  "body": "Ac XXXXXXXX1234 Credited with Rs.500.00 , 14-12-2026 10:22:33 thru UPI:634812345693. Bal Rs.1500.00 CR. -PNB",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 50000,
+   "direction": "credit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": "634812345693",
+   "balance_after_paise": 150000,
+   "occurred_at": "2026-12-14T10:22:33+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "Ac XXXXXXXX1234 Debited with Rs.250.00 , 14-12-2026 10:22:33 thru UPI:634812345692. Bal Rs.1000.00 CR. Not you? Call 18001802222 -PNB",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 25000,
+   "direction": "debit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": "634812345692",
+   "balance_after_paise": 100000,
+   "occurred_at": "2026-12-14T10:22:33+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "Amt Sent Rs.300.00\nFrom HDFC Bank A/C *9643\nTo ZOMATO LTD\nOn 14-12\nRef 634812345681\nNot You? Call 18002586161",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 30000,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "9643",
+   "account_kind": "bank",
+   "counterparty_raw": "ZOMATO LTD",
+   "ref_no": "634812345681",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "An amount of INR 250.00 has been DEBITED to your account XXX1234 on 14/12/2026 towards UPI/634812345696/SWIGGY. Total Avail.bal INR 1,000.00. - Canara Bank",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 25000,
+   "direction": "debit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "SWIGGY",
+   "ref_no": "634812345696",
+   "balance_after_paise": 100000,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "An amount of INR 500.00 has been CREDITED to your account XXX1234 on 14/12/2026. Total Avail.bal INR 1,500.00 - Canara Bank",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 50000,
+   "direction": "credit",
+   "mode": "other",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": null,
+   "balance_after_paise": 150000,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "Autopay of Rs 199 for JIO executed successfully from A/c XX1234 on 15-12-26",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "failed",
+   "reason": "no_direction"
+  }
+ },
+ {
+  "body": "Avl Bal in A/c XX1234 as on 01-12-26 is Rs.12,000.00",
+  "received_at": "2026-12-01T10:15:30+05:30",
+  "expected": {
+   "status": "ignored",
+   "reason": "balance_only"
+  }
+ },
+ {
+  "body": "Cash deposit of Rs.10,000 in A/c XX1234 at CDM on 15-12-26. Avl Bal Rs.20,000",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 1000000,
+   "direction": "credit",
+   "mode": "other",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": null,
+   "balance_after_paise": 2000000,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "DEAR HDFCBANK CARDMEMBER, PAYMENT OF Rs. 10000.00 RECEIVED TOWARDS YOUR CREDIT CARD ENDING WITH 5678 ON 14-12-2026. YOUR AVAILABLE LIMIT IS Rs. 90000.00",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 1000000,
+   "direction": "credit",
+   "mode": "other",
+   "account_last4": "5678",
+   "account_kind": "card",
+   "counterparty_raw": null,
+   "ref_no": null,
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "Dear Customer, Acct XX234 is credited with Rs 500.00 on 14-Dec-26 from RAMESH KUMAR. UPI:634812345686-ICICI Bank.",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 50000,
+   "direction": "credit",
+   "mode": "upi",
+   "account_last4": "234",
+   "account_kind": "bank",
+   "counterparty_raw": "RAMESH KUMAR",
+   "ref_no": "634812345686",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "Dear Customer, Your A/C XXXXX123456 has a debit by NACH of Rs 4,500.00 on 15/12/26. Avl Bal Rs 20,000.00. Download YONO - SBI",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 450000,
+   "direction": "debit",
+   "mode": "nach",
+   "account_last4": "3456",
+   "account_kind": "bank",
+   "counterparty_raw": "NACH debit",
+   "ref_no": null,
+   "balance_after_paise": 2000000,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "NACH DR"
+   ]
+  }
+ },
+ {
+  "body": "Dear Customer, Your A/C XXXXX123456 has a debit by transfer of Rs 600.00 on 15/12/26. Avl Bal Rs 5,000.00.-SBI",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 60000,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "3456",
+   "account_kind": "bank",
+   "counterparty_raw": "Bank transfer",
+   "ref_no": null,
+   "balance_after_paise": 500000,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "Dear Customer, Your a/c no. XXXXXXXX1234 is credited by Rs.2,000.00 on 15-12-26 by a/c linked to mobile 9XXXXXX567-ASHA RAO (IMPS Ref no 634912345678).-SBI",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 200000,
+   "direction": "credit",
+   "mode": "imps",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "ASHA RAO",
+   "ref_no": "634912345678",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "IMPS"
+   ]
+  }
+ },
+ {
+  "body": "Dear Customer, Your a/c no. XXXXXXXX1234 is debited by Rs.2,000.00 on 14Dec26 by ATM withdrawal. Avl bal Rs.10,000.00 -SBI",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 200000,
+   "direction": "debit",
+   "mode": "atm",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": null,
+   "balance_after_paise": 1000000,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": [
+    "ATM"
+   ]
+  }
+ },
+ {
+  "body": "Dear Customer, Your a/c no. XXXXXXXX1234 is debited for Rs.900.00 on 15-12-26 and a/c XXXXXXX678 credited (IMPS Ref no 634912345678). -SBI",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 90000,
+   "direction": "debit",
+   "mode": "imps",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "Account ending 678",
+   "ref_no": "634912345678",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "IMPS"
+   ]
+  }
+ },
+ {
+  "body": "Dear SBI UPI User, ur A/cX1234 credited by Rs500 on 14Dec26 by (Ref no 634812345683)",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 50000,
+   "direction": "credit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": "634812345683",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "Dear UPI user A/C X1234 debited by 250.0 on date 14Dec26 trf to SWIGGY Refno 634812345682. If not u? call 1800111109. -SBI",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 25000,
+   "direction": "debit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "SWIGGY",
+   "ref_no": "634812345682",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "Dear UPI user A/C X4321 debited by 500.0 on date 01Dec26 trf to RAKESH SHARMA Refno 633598765432. If not u? call 1800111109. -SBI",
+  "received_at": "2026-12-01T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 50000,
+   "direction": "debit",
+   "mode": "upi",
+   "account_last4": "4321",
+   "account_kind": "bank",
+   "counterparty_raw": "RAKESH SHARMA",
+   "ref_no": "633598765432",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-01T10:15:30+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "EMI of Rs.12,345.00 for Loan A/c XX9876 debited from A/c XX1234 on 05-12-26.",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 1234500,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": null,
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-05T18:30:00+05:30",
+   "codes": [
+    "EMI",
+    "LOAN"
+   ]
+  }
+ },
+ {
+  "body": "Get Rs 250 cashback credited on your first ATM withdrawal this month. T&C apply",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "failed",
+   "reason": "offer"
+  }
+ },
+ {
+  "body": "HDFC Bank - INR 2,500.00 debited from HDFC Bank A/c XX1234 on 15-12-26 to A/c xxxxxxx5678. (Ref. 634912345678) Avl bal:INR 9,000.00 Not you?Call 18002586161",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 250000,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "Account ending 5678",
+   "ref_no": "634912345678",
+   "balance_after_paise": 900000,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "HDFC Bank : NEFT money transfer Ref HDFCH26123456 for INR 25,000.00 has been credited to A/c XX1234 on 15-12-26 at 10:15:30",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 2500000,
+   "direction": "credit",
+   "mode": "neft",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "NEFT transfer",
+   "ref_no": "HDFCH26123456",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "NEFT"
+   ]
+  }
+ },
+ {
+  "body": "HDFC Bank:Rs. 1500.00 debited from a/c *1234 on 15/12/26 to a/c **5678 (UPI Ref No. 634912345678). Not you? Call on 18002586161 to report",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 150000,
+   "direction": "debit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "Account ending 5678",
+   "ref_no": "634912345678",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "ICICI Bank Account XX234 credited:Rs. 50,000.00 on 14-Dec-26. Info NEFT-ACME TECHNOLOGIES. Available Balance is Rs. 75,000.00.",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 5000000,
+   "direction": "credit",
+   "mode": "neft",
+   "account_last4": "234",
+   "account_kind": "bank",
+   "counterparty_raw": "ACME TECHNOLOGIES",
+   "ref_no": null,
+   "balance_after_paise": 7500000,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": [
+    "NEFT"
+   ]
+  }
+ },
+ {
+  "body": "ICICI Bank Acct XX234 debited for Rs 250.00 on 14-Dec-26; SWIGGY credited. UPI:634812345685. Call 18002662 for dispute. SMS BLOCK 234 to 9215676766.",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 25000,
+   "direction": "debit",
+   "mode": "upi",
+   "account_last4": "234",
+   "account_kind": "bank",
+   "counterparty_raw": "SWIGGY",
+   "ref_no": "634812345685",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "ICICI Bank Acct XX234 debited with Rs 5,000.00 on 14-Dec-26 & Acct XX789 credited. IMPS:634812345687. Call 18002662 for dispute.",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 500000,
+   "direction": "debit",
+   "mode": "imps",
+   "account_last4": "234",
+   "account_kind": "bank",
+   "counterparty_raw": "Account ending 789",
+   "ref_no": "634812345687",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": [
+    "IMPS"
+   ]
+  }
+ },
+ {
+  "body": "IMPS: Rs 5000 sent to A/c XX9876 from A/c XX1234 on 15-12-26. Ref 634912340002",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 500000,
+   "direction": "debit",
+   "mode": "imps",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "Account ending 9876",
+   "ref_no": "634912340002",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "IMPS"
+   ]
+  }
+ },
+ {
+  "body": "INR 1,200.00 is credited to your Account XXXXXX1234 on 15/12/2026 towards NACH-ECS-ACME INSURANCE LIMITED Kotak Bank",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 120000,
+   "direction": "credit",
+   "mode": "nach",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "ACME INSURANCE LIMITED",
+   "ref_no": null,
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "NACH DR",
+    "ECS"
+   ]
+  }
+ },
+ {
+  "body": "INR 1,234.00 spent using ICICI Bank Card XX5678 on 14-Dec-26 on AMAZON. Avl Limit: INR 50,000.00. If not you, call 1800 2662/SMS BLOCK 5678 to 9215676766",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 123400,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "5678",
+   "account_kind": "card",
+   "counterparty_raw": "AMAZON",
+   "ref_no": null,
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "INR 1,499.00 spent on ICICI Bank Card XX7788 on 30-Nov-26 at RELIANCE FRESH via POS. Avl Lmt: INR 98,501.00.",
+  "received_at": "2026-12-01T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 149900,
+   "direction": "debit",
+   "mode": "pos",
+   "account_last4": "7788",
+   "account_kind": "card",
+   "counterparty_raw": "RELIANCE FRESH",
+   "ref_no": null,
+   "balance_after_paise": null,
+   "occurred_at": "2026-11-30T10:15:30+05:30",
+   "codes": [
+    "POS"
+   ]
+  }
+ },
+ {
+  "body": "INR 120.00 debited\nA/c no. XX3456\n01-12-26, 08:05:00\nUPI/P2M/633577778888/ZOMATO\nNot you? SMS BLOCKUPI Cust ID to 919951860002",
+  "received_at": "2026-12-01T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 12000,
+   "direction": "debit",
+   "mode": "upi",
+   "account_last4": "3456",
+   "account_kind": "bank",
+   "counterparty_raw": "ZOMATO",
+   "ref_no": "633577778888",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-01T08:05:00+05:30",
+   "codes": [
+    "UPI",
+    "UPI/P2M"
+   ]
+  }
+ },
+ {
+  "body": "INR 250.00 debited\nA/c no. XX1234\n14-12-26, 10:22:33\nUPI/P2M/634812345688/SWIGGY\nNot you? SMS BLOCKUPI Cust ID to 919951860002\nAxis Bank",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 25000,
+   "direction": "debit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "SWIGGY",
+   "ref_no": "634812345688",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-14T10:22:33+05:30",
+   "codes": [
+    "UPI",
+    "UPI/P2M"
+   ]
+  }
+ },
+ {
+  "body": "INR 250.00 debited from A/c XX1234 on 14-DEC-2026 for UPI to swiggy@icici. Avl Bal INR 1,000.00",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 25000,
+   "direction": "debit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "swiggy@icici",
+   "ref_no": null,
+   "balance_after_paise": 100000,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "INR 50,000.00 credited to A/c no. XX1234 on 14-12-26 at 10:22:33 IST. Info- NEFT/AXOIC12345678/ACME TECH. Avl Bal- INR 75,000.00 - Axis Bank",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 5000000,
+   "direction": "credit",
+   "mode": "neft",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "ACME TECH",
+   "ref_no": "AXOIC12345678",
+   "balance_after_paise": 7500000,
+   "occurred_at": "2026-12-14T10:22:33+05:30",
+   "codes": [
+    "NEFT"
+   ]
+  }
+ },
+ {
+  "body": "INR 500.00 credited\nA/c no. XX1234\n14-12-26, 10:22:33 IST\nUPI/P2A/634812345689/RAMESH KU\nAxis Bank",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 50000,
+   "direction": "credit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "RAMESH KU",
+   "ref_no": "634812345689",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-14T10:22:33+05:30",
+   "codes": [
+    "UPI",
+    "UPI/P2A"
+   ]
+  }
+ },
+ {
+  "body": "INR 800.00 is credited to your Account XXXXXX1234 on 15/12/2026 towards NACH-123456-SAMPLE FINANCE Kotak Bank",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 80000,
+   "direction": "credit",
+   "mode": "nach",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "SAMPLE FINANCE",
+   "ref_no": null,
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "NACH DR"
+   ]
+  }
+ },
+ {
+  "body": "INR 85,000.00 credited to A/c XX1234 on 01-12-26 by NEFT from ACME SOFTWARE SALARY. UTR HDFCN26120112345. Available balance INR 1,25,000.00",
+  "received_at": "2026-12-01T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 8500000,
+   "direction": "credit",
+   "mode": "neft",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "ACME SOFTWARE SALARY",
+   "ref_no": "HDFCN26120112345",
+   "balance_after_paise": 12500000,
+   "occurred_at": "2026-12-01T10:15:30+05:30",
+   "codes": [
+    "NEFT",
+    "SALARY"
+   ]
+  }
+ },
+ {
+  "body": "Iqbal paid Rs 500 to your A/c XX1234 Ref 634912340010",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 50000,
+   "direction": "credit",
+   "mode": "other",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": "634912340010",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "Low balance alert! Rs 500 debited from A/c XX1234 at ATM",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 50000,
+   "direction": "debit",
+   "mode": "atm",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": null,
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "ATM"
+   ]
+  }
+ },
+ {
+  "body": "Money Received - INR 500.00 in HDFC Bank A/c xx9643 on 14-12-26 by A/c linked to VPA ramesh@okaxis (UPI Ref No 634812345680). Avl bal: INR 2,700.02",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 50000,
+   "direction": "credit",
+   "mode": "upi",
+   "account_last4": "9643",
+   "account_kind": "bank",
+   "counterparty_raw": "ramesh@okaxis",
+   "ref_no": "634812345680",
+   "balance_after_paise": 270002,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "Payment of Rs 500 received from your A/c XX1234 towards AIRTEL bill. Ref 634912340022",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 50000,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "AIRTEL bill",
+   "ref_no": "634912340022",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "Pre-approved loan of Rs 5,00,000 can be credited instantly to your A/c XX1234. Apply now",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "failed",
+   "reason": "offer"
+  }
+ },
+ {
+  "body": "RAMESH has sent Rs 500 to your A/c XX1234 via UPI. Ref 634912340021",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 50000,
+   "direction": "credit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": "634912340021",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "Received Rs.500.00 in your Kotak Bank AC X1234 from ramesh@okaxis on 14-12-26.UPI Ref:634812345691.",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 50000,
+   "direction": "credit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "ramesh@okaxis",
+   "ref_no": "634812345691",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "Received!\nINR 2,200.00 in HDFC Bank A/c xx9643\nOn 14-12-26\nFor IMPS -RAJIB MAHATA- 634810634341\nAvl bal INR 2,200.02",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 220000,
+   "direction": "credit",
+   "mode": "imps",
+   "account_last4": "9643",
+   "account_kind": "bank",
+   "counterparty_raw": "RAJIB MAHATA",
+   "ref_no": "634810634341",
+   "balance_after_paise": 220002,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": [
+    "IMPS"
+   ]
+  }
+ },
+ {
+  "body": "Received! INR 3,000.00 in HDFC Bank A/c xx1234 On 15-12-26 For IMPS -ASHA RAO- 634912345678 Avl bal INR 9,000.00",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 300000,
+   "direction": "credit",
+   "mode": "imps",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "ASHA RAO",
+   "ref_no": "634912345678",
+   "balance_after_paise": 900000,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "IMPS"
+   ]
+  }
+ },
+ {
+  "body": "Refund of Rs 500 for failed transaction credited to A/c XX1234. Ref 634912340007",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 50000,
+   "direction": "credit",
+   "mode": "other",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": "634912340007",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "REFUND"
+   ]
+  }
+ },
+ {
+  "body": "Rs 15,234.00 debited from a/c **1234 on 01-12-26 towards NACH DR BAJAJ FINANCE LTD EMI. Avbl bal Rs 40,000.00",
+  "received_at": "2026-12-01T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 1523400,
+   "direction": "debit",
+   "mode": "nach",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "NACH DR BAJAJ FINANCE LTD EMI",
+   "ref_no": null,
+   "balance_after_paise": 4000000,
+   "occurred_at": "2026-12-01T10:15:30+05:30",
+   "codes": [
+    "NACH DR",
+    "EMI"
+   ]
+  }
+ },
+ {
+  "body": "Rs 17.70 debited from A/c XX1234 on 01-12-26 for SMS CHGS incl GST",
+  "received_at": "2026-12-01T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 1770,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": null,
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-01T10:15:30+05:30",
+   "codes": [
+    "SMS CHGS"
+   ]
+  }
+ },
+ {
+  "body": "Rs 2,000 spent on Card 4321XXXXXXXX5678 at DMART",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 200000,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "5678",
+   "account_kind": "card",
+   "counterparty_raw": "DMART",
+   "ref_no": null,
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "Rs 250.00 debited from your A/c XX1234 to VPA swiggy@icici on 14-12-2026 10:22:33. Ref 634812345699. Bal Rs 1000.00 -Federal Bank",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 25000,
+   "direction": "debit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "swiggy@icici",
+   "ref_no": "634812345699",
+   "balance_after_paise": 100000,
+   "occurred_at": "2026-12-14T10:22:33+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "Rs 250.00 debited from your AU Bank A/c XX1234 on 14-12-2026 to SWIGGY via UPI Ref 634812345700. Avl bal Rs 1,000.00",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 25000,
+   "direction": "debit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "SWIGGY",
+   "ref_no": "634812345700",
+   "balance_after_paise": 100000,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "Rs 499 reversed to your A/c XX5566 on 01-12-26 for UPI txn. Ref no 633500001111",
+  "received_at": "2026-12-01T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 49900,
+   "direction": "credit",
+   "mode": "upi",
+   "account_last4": "5566",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": "633500001111",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-01T10:15:30+05:30",
+   "codes": [
+    "UPI",
+    "REV"
+   ]
+  }
+ },
+ {
+  "body": "Rs 499.00 will be debited from A/c XX1234 on 15-12-26 for NETFLIX autopay",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "ignored",
+   "reason": "upcoming"
+  }
+ },
+ {
+  "body": "Rs 5,000 transferred from A/c XX1234 to A/c XX9876 on 15-12-26. Avl Bal Rs 20,000",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 500000,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "Account ending 9876",
+   "ref_no": null,
+   "balance_after_paise": 2000000,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "Rs 500 credited back to A/c XX1234 for failed UPI txn Ref 634912340006",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 50000,
+   "direction": "credit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": "634912340006",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "Rs 500 paid to you by RAMESH credited to A/c XX1234 UPI Ref 634912340023",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 50000,
+   "direction": "credit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "RAMESH",
+   "ref_no": "634912340023",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "Rs 500 refund credited to A/c XX1234 for failed txn ref 634912345688",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 50000,
+   "direction": "credit",
+   "mode": "other",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": "634912345688",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "REFUND"
+   ]
+  }
+ },
+ {
+  "body": "Rs 5000 credited to A/c XX9876 from your A/c XX1234 via NEFT",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 500000,
+   "direction": "debit",
+   "mode": "neft",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "Account ending 9876",
+   "ref_no": null,
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "NEFT"
+   ]
+  }
+ },
+ {
+  "body": "Rs 649.00 will be debited from A/c XX1234 on 05-12-26 towards NETFLIX",
+  "received_at": "2026-12-01T10:15:30+05:30",
+  "expected": {
+   "status": "ignored",
+   "reason": "upcoming"
+  }
+ },
+ {
+  "body": "Rs 99999999999999999999 debited from A/c XX1234 Ref 634912340099",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "failed",
+   "reason": "bad_amount"
+  }
+ },
+ {
+  "body": "Rs.1,234.00 spent on your SBI Credit Card ending 5678 at AMAZON on 14/12/26. Trxn. not done by you? Report at https://sbicard.com/Dispute",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 123400,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "5678",
+   "account_kind": "card",
+   "counterparty_raw": "AMAZON",
+   "ref_no": null,
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "Rs.2000 withdrawn at SBI ATM from A/c XX4321 on 01/12/26. Txn No 4567890123. Avl Bal Rs 8,000.50",
+  "received_at": "2026-12-01T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 200000,
+   "direction": "debit",
+   "mode": "atm",
+   "account_last4": "4321",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": "4567890123",
+   "balance_after_paise": 800050,
+   "occurred_at": "2026-12-01T10:15:30+05:30",
+   "codes": [
+    "ATM"
+   ]
+  }
+ },
+ {
+  "body": "Rs.2000 withdrawn from HDFC Bank A/c XX9643 on 14-12-26 at ATM SBI MG ROAD. Avl bal Rs.3000.00",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 200000,
+   "direction": "debit",
+   "mode": "atm",
+   "account_last4": "9643",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": null,
+   "balance_after_paise": 300000,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": [
+    "ATM"
+   ]
+  }
+ },
+ {
+  "body": "Rs.250.00 Dr. from A/C XXXXXX1234 and Cr. to swiggy@icici. Ref:634812345694. AvlBal:Rs1000.00(2026:12:14 10:22:33). Not you? Call 18005700-BOB",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 25000,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "swiggy@icici",
+   "ref_no": "634812345694",
+   "balance_after_paise": 100000,
+   "occurred_at": "2026-12-14T10:22:33+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "Rs.250.00 debited from A/c XX1234 on 01-12-26 to VPA swiggy@ybl (UPI Ref No 633512345678). Avl Bal Rs.12,345.67. Not you? Call 18002586161",
+  "received_at": "2026-12-01T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 25000,
+   "direction": "debit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "swiggy@ybl",
+   "ref_no": "633512345678",
+   "balance_after_paise": 1234567,
+   "occurred_at": "2026-12-01T10:15:30+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "Rs.5,000.00 debited from A/c XX9643 on 05-12-26 towards NACH-DR- ICCL MUTUAL FUND. Avl Bal Rs 20,000.00",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 500000,
+   "direction": "debit",
+   "mode": "nach",
+   "account_last4": "9643",
+   "account_kind": "bank",
+   "counterparty_raw": "ICCL MUTUAL FUND",
+   "ref_no": null,
+   "balance_after_paise": 2000000,
+   "occurred_at": "2026-12-05T18:30:00+05:30",
+   "codes": [
+    "NACH DR"
+   ]
+  }
+ },
+ {
+  "body": "Rs.500.00 Credited to A/c ...1234 thru UPI/634812345695 by ramesh@okaxis. Total Bal:Rs.1500.00CR. Avlbl Amt:Rs.1500.00(14-12-2026 10:22:33) - Bank of Baroda",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 50000,
+   "direction": "credit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "ramesh@okaxis",
+   "ref_no": "634812345695",
+   "balance_after_paise": 150000,
+   "occurred_at": "2026-12-14T10:22:33+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "Rs.75,000.00 credited to your A/c XX1234 on 01-12-26 by NEFT-SALARY ACME TECH. Avl bal Rs 80,000.00",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 7500000,
+   "direction": "credit",
+   "mode": "neft",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "SALARY ACME TECH",
+   "ref_no": null,
+   "balance_after_paise": 8000000,
+   "occurred_at": "2026-12-01T18:30:00+05:30",
+   "codes": [
+    "NEFT",
+    "SALARY"
+   ]
+  }
+ },
+ {
+  "body": "Sent Rs.250.00\nFrom HDFC Bank A/C *9643\nTo SWIGGY\nOn 14/12/26\nRef 634812345678\nNot You?\nCall 18002586161/SMS BLOCK UPI to 7308080808",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 25000,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "9643",
+   "account_kind": "bank",
+   "counterparty_raw": "SWIGGY",
+   "ref_no": "634812345678",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "Sent Rs.250.00 from Kotak Bank AC X1234 to swiggy@icici on 14-12-26.UPI Ref 634812345690. Not you, https://kotak.com/KBANKT/Fraud",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 25000,
+   "direction": "debit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "swiggy@icici",
+   "ref_no": "634812345690",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "Sent Rs.3,000.00 from Kotak Bank AC X2468 to 9812345678@paytm on 01-12-26.UPI Ref 633511112222. Not you, visit kotak.com/fraud",
+  "received_at": "2026-12-01T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 300000,
+   "direction": "debit",
+   "mode": "upi",
+   "account_last4": "2468",
+   "account_kind": "bank",
+   "counterparty_raw": "9812345678@paytm",
+   "ref_no": "633511112222",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-01T10:15:30+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "Spent INR 1,234.00\nAxis Bank Card no. XX5678\n14-12-26 10:22:33 IST\nAMAZON\nAvl Limit: INR 50,000.00\nNot you? SMS BLOCK 5678 to 919951860002",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 123400,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "5678",
+   "account_kind": "card",
+   "counterparty_raw": "AMAZON",
+   "ref_no": null,
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-14T10:22:33+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "Spent INR 799\nAxis Bank Card no. XX9012\n01-12-26 09:41:07 IST\nECOM purchase at AMAZON.\nAvl Limit: INR 45,000",
+  "received_at": "2026-12-01T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 79900,
+   "direction": "debit",
+   "mode": "ecom",
+   "account_last4": "9012",
+   "account_kind": "card",
+   "counterparty_raw": "AMAZON",
+   "ref_no": null,
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-01T09:41:07+05:30",
+   "codes": [
+    "ECOM"
+   ]
+  }
+ },
+ {
+  "body": "Spent Rs 2,000 on Card XXXX XXXX XXXX 5678 at DMART",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 200000,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "5678",
+   "account_kind": "card",
+   "counterparty_raw": "DMART",
+   "ref_no": null,
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "Spent Rs.1,234.00 On HDFC Bank Card 5678 At AMAZON PAY INDIA On 2026-12-14:10:22:33 Bal Rs.45,678.00 Not You? Call 18002586161/SMS BLOCK CC 5678 to 7308080808",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 123400,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "5678",
+   "account_kind": "card",
+   "counterparty_raw": "AMAZON PAY INDIA",
+   "ref_no": null,
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "Thank you for using your Debit Card ending 1234 for a purchase worth Rs500 at DMART",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 50000,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "1234",
+   "account_kind": "card",
+   "counterparty_raw": "DMART",
+   "ref_no": null,
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "Txn Rs.499.00\nOn HDFC Bank Card 5678\nAt netflix@hdfcbank\nby UPI 634812345679\nOn 14-12\nNot You?\nCall 18002586161/SMS BLOCK CC 5678 to 7308080808",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 49900,
+   "direction": "debit",
+   "mode": "upi",
+   "account_last4": "5678",
+   "account_kind": "card",
+   "counterparty_raw": "netflix@hdfcbank",
+   "ref_no": "634812345679",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "Txn of Rs 500 from A/c XX1234 failed. Amount not debited.",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "ignored",
+   "reason": "declined"
+  }
+ },
+ {
+  "body": "Txn of Rs 900 on Card XX7788 was declined due to insufficient limit",
+  "received_at": "2026-12-01T10:15:30+05:30",
+  "expected": {
+   "status": "ignored",
+   "reason": "declined"
+  }
+ },
+ {
+  "body": "Txn of Rs.250.00 from A/c XX1234 to swiggy@icici declined due to insufficient balance",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "ignored",
+   "reason": "declined"
+  }
+ },
+ {
+  "body": "UPI mandate created for Rs 499.00 for NETFLIX on A/c XX1234",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "ignored",
+   "reason": "mandate_setup"
+  }
+ },
+ {
+  "body": "UPI mandate successfully created for NETFLIX for Rs 649.00 monthly. A/c XX5566",
+  "received_at": "2026-12-01T10:15:30+05:30",
+  "expected": {
+   "status": "ignored",
+   "reason": "mandate_setup"
+  }
+ },
+ {
+  "body": "UPI txn of Rs 500 unsuccessful. Amount debited from A/c XX1234 will be refunded within 48 hrs. Ref 634912340005",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 50000,
+   "direction": "debit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": "634912340005",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "UPI",
+    "REFUND"
+   ]
+  }
+ },
+ {
+  "body": "Update! INR 50,000.00 deposited in HDFC Bank A/c XX9643 on 14-DEC-26 for NEFT Cr-ICIC0000001-ACME TECHNOLOGIES PVT LTD-RAJIB MAHATA-ICICN52026121400123.Avl bal INR 55,000.00. Cheque deposits in A/C are subject to clearing",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 5000000,
+   "direction": "credit",
+   "mode": "neft",
+   "account_last4": "9643",
+   "account_kind": "bank",
+   "counterparty_raw": "ACME TECHNOLOGIES PVT LTD",
+   "ref_no": "ICICN52026121400123",
+   "balance_after_paise": 5500000,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": [
+    "NEFT",
+    "CHQ"
+   ]
+  }
+ },
+ {
+  "body": "We have received payment of Rs.10,000.00 on your ICICI Bank Credit Card Account 4xxx5678 on 14-Dec-26. Thank you.",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 1000000,
+   "direction": "credit",
+   "mode": "other",
+   "account_last4": "5678",
+   "account_kind": "card",
+   "counterparty_raw": null,
+   "ref_no": null,
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "Withdraw cash at any ATM free! Rs 10,000 withdrawn limit raised for your Debit Card.",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "failed",
+   "reason": "offer"
+  }
+ },
+ {
+  "body": "Your A/C 1234XXXXXXX5678 is debited by INR 250.00 towards UPI/634812345698/SWIGGY. Available Balance INR 1,000.00 on 14-12-2026.",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 25000,
+   "direction": "debit",
+   "mode": "upi",
+   "account_last4": "5678",
+   "account_kind": "bank",
+   "counterparty_raw": "SWIGGY",
+   "ref_no": "634812345698",
+   "balance_after_paise": 100000,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "Your A/C XXXXX1234 Credited INR 50,000.00 on 14/12/26 -Deposit by transfer from ACME TECH PVT LTD. Avl Bal INR 75,000.00-SBI",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 5000000,
+   "direction": "credit",
+   "mode": "other",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "ACME TECH PVT LTD",
+   "ref_no": null,
+   "balance_after_paise": 7500000,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "Your A/C XXXXX1234 has a debit by transfer of Rs 3,000.00 on 15Dec26. Avl Bal Rs 12,000.00.-SBI",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 300000,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "Bank transfer",
+   "ref_no": null,
+   "balance_after_paise": 1200000,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": []
+  }
+ },
+ {
+  "body": "Your A/C XXXXXXX1234 has been debited by INR 250.00 on 14/12/26 for UPI txn with SWIGGY. New bal: INR 1,000.00. Not you? Call 18001024242 - IDFC FIRST Bank",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 25000,
+   "direction": "debit",
+   "mode": "upi",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "SWIGGY",
+   "ref_no": null,
+   "balance_after_paise": 100000,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": [
+    "UPI"
+   ]
+  }
+ },
+ {
+  "body": "Your A/c XX1234 balance is Rs.1,000.00 as on 14-12-26. -SBI",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "ignored",
+   "reason": "balance_only"
+  }
+ },
+ {
+  "body": "Your IMPS txn of Rs 5000 from A/c XX1234 is credited to beneficiary A/c XX9876. Ref 634912340020",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 500000,
+   "direction": "debit",
+   "mode": "imps",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "beneficiary A/c XX9876",
+   "ref_no": "634912340020",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "IMPS"
+   ]
+  }
+ },
+ {
+  "body": "Your UPI txn of Rs 500 to abc@ybl failed. If debited, amount will be reversed in 3 days. A/c XX1234 Ref 634912340004",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "ignored",
+   "reason": "declined"
+  }
+ },
+ {
+  "body": "Your a/c no. XXXXXXXX1234 is debited for Rs.2000.00 on 14-12-26 and a/c XXXXXXX5678 credited (IMPS Ref no 634812345684). -SBI",
+  "received_at": "2026-12-14T18:30:00+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 200000,
+   "direction": "debit",
+   "mode": "imps",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": "Account ending 5678",
+   "ref_no": "634812345684",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-14T18:30:00+05:30",
+   "codes": [
+    "IMPS"
+   ]
+  }
+ },
+ {
+  "body": "Your credit card XX7788 statement: total due Rs 12,000, due date 18-12-26",
+  "received_at": "2026-12-01T10:15:30+05:30",
+  "expected": {
+   "status": "ignored",
+   "reason": "upcoming"
+  }
+ },
+ {
+  "body": "Your mandate payment of Rs 649.00 for NETFLIX is successful from A/c XX1234.",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "failed",
+   "reason": "no_direction"
+  }
+ },
+ {
+  "body": "ur A/cX1234 credited by Rs500",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 50000,
+   "direction": "credit",
+   "mode": "other",
+   "account_last4": "1234",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": null,
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": []
+  }
+ }
+]

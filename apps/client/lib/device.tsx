@@ -2,6 +2,7 @@ import { AppState, Platform } from "react-native";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ensureCategories, type LabelEnv } from "@arthashastra/core/src/agents/label";
 import { httpProcessApi } from "@arthashastra/core/src/agents/process-api";
+import { phoneReadsSms } from "@arthashastra/core/src/sms/index";
 import { searchHasher } from "@arthashastra/core/src/crypto/index";
 import { migrate } from "@arthashastra/core/src/db/migrate";
 import type { SqlDb } from "@arthashastra/core/src/db/types";
@@ -74,7 +75,7 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
         await ensureCategories({ db, engine });
         if (DEMO) await seedDemo({ db, engine }, { now: DEMO_NOW });
         if (cancelled) return;
-        const env: LabelEnv = { db, engine, api: httpProcessApi(fetch as never, API_URL, async () => token.current), hash: await searchHasher(session.dk), now };
+        const env: LabelEnv = { db, engine, api: phoneReadsSms(httpProcessApi(fetch as never, API_URL, async () => token.current)), hash: await searchHasher(session.dk), now };
         if (cancelled) return;
         parts.current = { db, engine, env, link };
         foreground.active = true;

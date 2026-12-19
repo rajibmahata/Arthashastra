@@ -13,13 +13,13 @@ Financial data lives only on the user devices. The server never stores readable 
 ## 2. Worked example (one transaction)
 
 1. Bank SMS arrives on the Android app: "Rs 420 debited from A/c XX1234 to SWIGGY via UPI".
-2. App filters it (bank sender, not OTP) and calls `POST /process/sms` with the text plus the user rules snapshot.
-3. API parses and classifies in memory, returns `{amount_paise: 42000, direction: debit, mode: upi, counterparty: "Swiggy", flow: spending, category: "Food and dining", confidence: 0.9, rule_id: ...}` and discards the input.
+2. App filters it (bank sender, not OTP) and reads it on the phone. `/process/sms` stays for the iPhone Shortcut path and for older app builds, and is no longer called by the app.
+3. The phone gets the fields from its own reader, then calls the API to classify in memory. The API returns `{amount_paise: 42000, direction: debit, mode: upi, counterparty: "Swiggy", flow: spending, category: "Food and dining", confidence: 0.9, rule_id: ...}` and discards the input.
 4. App runs device agents (dedup, validate balance, recurring check) and saves the transaction in its encrypted local database.
 5. App writes a change record `{op: upsert, table: transactions, id, row, hlc}`, encrypts it with the Data Key and calls `POST /sync/push`. Server stores ciphertext + sequence number.
 6. Laptop PWA calls `GET /sync/pull?since=<seq>`, decrypts with the Data Key, applies the change to its local database, shows "Swiggy -₹420".
 
-The server saw the SMS text for the duration of one request, and ciphertext afterwards.
+The server never saw the SMS text. It saw the payee name for the length of the classify request (to be removed in step 4), and ciphertext afterwards.
 
 ## 3. Keys
 
@@ -90,7 +90,8 @@ An iPhone cannot read SMS, so a Shortcut posts each bank message to `/shortcut/s
 | Work | Where | Why |
 | --- | --- | --- |
 | SMS capture and filter | Android app | Only the phone can read SMS |
-| Parse SMS, statements, CAS, Excel | Server, stateless (Python) | Python libraries; nothing stored |
+| Parse SMS | Device (`packages/core/src/sms`, a port of the Python reader, checked against it by `fixtures/sms-parse-parity.json`) | The message text never leaves the phone (decision 011) |
+| Parse statements, CAS, Excel | Server, stateless (Python) | Python libraries; nothing stored |
 | Classification (rules, directory, user rules sent with request) | Server, stateless | One engine, Python |
 | ML training | Server, stateless: device sends labelled examples, gets model weights (JSON) back | scikit-learn |
 | ML inference | Device (TypeScript dot product over TF-IDF weights) | Works offline, no data sent |

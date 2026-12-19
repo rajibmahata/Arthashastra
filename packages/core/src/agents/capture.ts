@@ -103,7 +103,7 @@ async function apply(env: CaptureEnv, items: Item[], results: SmsResult[], repor
       env.db.run(
         `INSERT INTO sms_log (source_hash, status, reason, sender, body, received_at) VALUES (?, 'failed', ?, ?, ?, ?)
          ON CONFLICT(source_hash) DO UPDATE SET reason = excluded.reason, attempts = attempts + 1`,
-        [item.hash, r.reason ?? "unknown", item.message.sender, item.message.body, item.at],
+        [item.hash, r.reason ?? "unknown", item.message.sender, maskAccountNumbers(item.message.body), item.at],
       );
       report.failed += 1;
     } else {

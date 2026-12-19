@@ -4,6 +4,7 @@ import * as TaskManager from "expo-task-manager";
 import { raiseDueAlerts, notifyDue } from "@arthashastra/core/src/agents/alerts";
 import type { LabelEnv } from "@arthashastra/core/src/agents/label";
 import { httpProcessApi } from "@arthashastra/core/src/agents/process-api";
+import { phoneReadsSms } from "@arthashastra/core/src/sms/index";
 import { backgroundSms, lazyToken } from "@arthashastra/core/src/agents/sms-background";
 import { httpAuthApi, refreshSession } from "@arthashastra/core/src/auth/index";
 import { fromBase64, searchHasher, toBase64 } from "@arthashastra/core/src/crypto/index";
@@ -55,7 +56,7 @@ TaskManager.defineTask(TASK, async () => {
     migrate(db);
     const token = lazyToken(() => refreshSession(httpAuthApi(fetch as never, API_URL)));
     const engine = new SyncEngine({ db, dk, userId, deviceId, api: httpSyncApi(fetch as never, API_URL, token), now: () => Date.now() });
-    const env: LabelEnv = { db, engine, api: httpProcessApi(fetch as never, API_URL, token), hash: await searchHasher(dk), now: () => Date.now() };
+    const env: LabelEnv = { db, engine, api: phoneReadsSms(httpProcessApi(fetch as never, API_URL, token)), hash: await searchHasher(dk), now: () => Date.now() };
     await raiseDueAlerts(env, Date.now());
     await notifyDue(env, notifier, Date.now());
     if (await hasSmsPermission()) {

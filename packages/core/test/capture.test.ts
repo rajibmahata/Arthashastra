@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { captureSms, maskAccountNumbers, purgeFailedSms, recordParsed, retryFailedSms, type CaptureEnv } from "../src/agents/index";
 import { transactionDetail } from "../src/views/index";
 import type { ParsedTxn, ProcessApi, SmsIn, SmsResult } from "../src/agents/process-api";
+import { phoneReadsSms } from "../src/sms/index";
 import { rereadInbox, syncInbox, PAGE } from "../src/agents/sms-sync";
 import { FakeServer, USER, device, newKey } from "./helpers";
 
@@ -130,6 +131,12 @@ describe("capture is idempotent (AC2.2)", () => {
 });
 
 describe("parse_failed path (AC5.3)", () => {
+  it("keeps a failed message with long account numbers masked to the last 4 digits", async () => {
+    const body = "Odd new wording: Rs 90.00 gone from A/c 50100123456789";
+    await captureSms(env, [msg(body)]);
+    expect(env.db.all("SELECT body FROM sms_log")).toEqual([{ body: "Odd new wording: Rs 90.00 gone from A/c XX6789" }]);
+  });
+
   it("keeps the failed message on this device, then parses it after an update", async () => {
     const body = "Odd new wording: Rs 90.00 gone from XX1234";
     const first = await captureSms(env, [msg(body)]);
@@ -420,5 +427,22 @@ describe("source message behind a payment (CR-039)", () => {
   it("never shortens a short number or a reference", () => {
     expect(maskAccountNumbers("A/c XX1234 debited, Ref 633512345678, card ending 4321")).toBe("A/c XX1234 debited, Ref 633512345678, card ending 4321");
     expect(maskAccountNumbers("Card no. 4321 5678 9012 3456 used")).toBe("Card no. XX3456 used");
+  });
+});
+
+describe("the phone reads the message itself (docs/decisions/011)", () => {
+  it("records a payment and finds its account without any call to the server", async () => {
+    const phone: CaptureEnv = { ...env, api: phoneReadsSms(api) };
+    const body = "Rs.250.00 debited from HDFC Bank A/c XX1234 on 01-12-26 to SWIGGY via UPI. Ref 633512345678. Avl bal Rs.9,750.00";
+    const report = await captureSms(phone, [msg(body), msg("Rs.100.00 debited from ICICI Bank A/c XX777 on 01-12-26 to ZOMATO", 60, "VM-ICICIB")]);
+    expect(report.created).toBe(2);
+    expect(api.calls).toEqual([]); // the text never left the phone
+    const row = txns()[0]!;
+    expect(row).toMatchObject({ amount_paise: 25000, balance_after_paise: 975000 });
+    expect(row["account_id"]).not.toBeNull();
+    // the unknown ICICI account was added for the owner to keep or delete
+    expect(env.db.all("SELECT institution, last4, needs_review FROM accounts WHERE source = 'sms'")).toEqual([
+      { institution: "ICICI Bank", last4: "777", needs_review: 1 },
+    ]);
   });
 });
