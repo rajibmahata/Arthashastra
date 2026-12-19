@@ -14,4 +14,6 @@ regexTarget = "line"
 regexes = [
   # The character set the recovery tool draws temporary passwords from (not a password).
   '''PASSWORD_ALPHABET = "[A-Za-z0-9]+"''',
+  # The generated icon set once had an icon named password: its SVG path is a long random looking string next to that word (in one commit of history).
+  '''^\s*password: "M[^"]+",?\s*$''',
 ]

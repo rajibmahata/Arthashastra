@@ -18,6 +18,7 @@ const NAMES = [
   "shopping_bag", "sell", "edit_note", "history", "water_drop", "event_busy", "donut_large",
   "table_view", "wallet", "fact_check", "admin_panel_settings", "delete_forever", "label", "calculate", "leaderboard", "event",
   "shopping_cart", "devices_other",
+  "android", "dns", "laptop_mac", "block", "cancel", "phone_locked", "science", "open_in_new", "keyboard_arrow_up", "chat",
 ];
 // Names the Stitch screens use that the package calls something else.
 const FILES = { auto_awesome: "stars", expand_more: "keyboard_arrow_down", backup: "cloud_upload", smartphone: "mobile" };
