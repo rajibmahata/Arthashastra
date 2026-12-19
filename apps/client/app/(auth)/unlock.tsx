@@ -29,13 +29,13 @@ export default function Unlock() {
     await run(() => auth.unlock(password));
   };
   return (
-    <Screen title="Unlock Arthashastra" subtitle={auth.vault ? `Signed in as ${auth.vault.email}` : undefined}>
+    <Screen sideTitle="Welcome back" sideText="Unlock happens on this device. Nothing is sent." title="Unlock Arthashastra" subtitle={auth.vault ? `Signed in as ${auth.vault.email}` : undefined}>
       <View className="gap-4">
         {bio ? <BiometricCard label="Unlock with biometrics" onPress={() => void tryBiometrics()} /> : null}
         {bio && bioFailed ? <FormError message="The fingerprint did not open it. Try again, or use your password" /> : null}
         <TextField label="Password" icon="lock" value={password} onChangeText={setPassword} secure autoComplete="current-password" onSubmit={go} />
         <FormError message={error} />
-        <PrimaryButton label="Unlock" loading={busy} disabled={!password} onPress={go} />
+        <PrimaryButton large label="Unlock" loading={busy} disabled={!password} onPress={go} />
         <SecondaryButton label="Sign out of this device" onPress={() => void auth.signOut()} />
         <PrivacyNote text="Unlocking happens on this device. Nothing is sent." />
       </View>

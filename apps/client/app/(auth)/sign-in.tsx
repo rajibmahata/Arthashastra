@@ -1,7 +1,7 @@
 import { Link, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
-import { FormError, Icon, PrimaryButton, Screen, Text, TextField } from "../../components";
+import { FormError, Icon, PrimaryButton, PrivacyNote, Screen, Text, TextField } from "../../components";
 import { useAuth } from "../../lib/auth-context";
 import { useSubmit } from "../../lib/use-submit";
 
@@ -17,6 +17,8 @@ export default function SignIn() {
   return (
     <Screen
       brand
+      sideTitle="Your money, on your phone only."
+      sideText="Sign in to see your monthly money flow, upcoming dues and insights."
       title="Welcome back"
       subtitle="Sign in to review your monthly money flow, upcoming dues and agent insights."
       footer={
@@ -58,7 +60,8 @@ export default function SignIn() {
           <TextField label="Password" icon="lock" value={password} onChangeText={setPassword} secure autoComplete="current-password" onSubmit={go} />
         </View>
         <FormError message={error} />
-        <PrimaryButton label="Sign in" loading={busy} disabled={!email || !password} onPress={go} />
+        <PrimaryButton large label="Sign in" loading={busy} disabled={!email || !password} onPress={go} />
+        <PrivacyNote icon="shield_lock" text="Next you will enter a code from your authenticator app." />
       </View>
     </Screen>
   );

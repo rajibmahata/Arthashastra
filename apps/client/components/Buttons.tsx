@@ -8,10 +8,12 @@ interface ButtonProps {
   icon?: IconName;
   loading?: boolean;
   disabled?: boolean;
+  /** Taller, for the main button of a sign in or sign up page. */
+  large?: boolean;
 }
 
 /** Minimum touch target 44 x 44; pill shape; presses respond in 100 ms. */
-export function PrimaryButton({ label, onPress, icon, loading, disabled }: ButtonProps) {
+export function PrimaryButton({ label, onPress, icon, loading, disabled, large }: ButtonProps) {
   const off = disabled || loading;
   return (
     <Pressable
@@ -20,7 +22,7 @@ export function PrimaryButton({ label, onPress, icon, loading, disabled }: Butto
       accessibilityState={{ disabled: !!off, busy: !!loading }}
       disabled={off}
       onPress={onPress}
-      className={`min-h-[48px] flex-row items-center justify-center gap-2 rounded-full bg-primary px-6 active:opacity-90 ${off ? "opacity-50" : ""}`}
+      className={`${large ? "min-h-[54px]" : "min-h-[48px]"} flex-row items-center justify-center gap-2 rounded-full bg-primary px-6 active:opacity-90 ${off ? "opacity-50" : ""}`}
     >
       {loading ? <ActivityIndicator color="#FFFFFF" /> : icon ? <Icon name={icon} size={20} tone="on-primary" /> : null}
       <Text variant="label-lg" className="text-on-primary">
@@ -30,7 +32,7 @@ export function PrimaryButton({ label, onPress, icon, loading, disabled }: Butto
   );
 }
 
-export function SecondaryButton({ label, onPress, icon, loading, disabled }: ButtonProps) {
+export function SecondaryButton({ label, onPress, icon, loading, disabled, large }: ButtonProps) {
   const off = disabled || loading;
   return (
     <Pressable
@@ -39,7 +41,7 @@ export function SecondaryButton({ label, onPress, icon, loading, disabled }: But
       accessibilityState={{ disabled: !!off, busy: !!loading }}
       disabled={off}
       onPress={onPress}
-      className={`min-h-[48px] flex-row items-center justify-center gap-2 rounded-full bg-surface-container-high px-6 active:opacity-90 ${off ? "opacity-50" : ""}`}
+      className={`${large ? "min-h-[54px]" : "min-h-[48px]"} flex-row items-center justify-center gap-2 rounded-full bg-surface-container-high px-6 active:opacity-90 ${off ? "opacity-50" : ""}`}
     >
       {icon ? <Icon name={icon} size={20} tone="primary" /> : null}
       <Text variant="label-lg" className="text-primary">

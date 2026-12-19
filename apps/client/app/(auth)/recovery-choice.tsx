@@ -16,10 +16,10 @@ function Option({ title, text, selected, disabled, onPress }: { title: string; t
       accessibilityState={{ checked: selected, disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      className={`gap-1 rounded-lg p-4 ${selected ? "bg-primary-container" : "bg-surface-container-low"} ${disabled ? "opacity-50" : ""}`}
+      className={`gap-1 rounded-lg border-[1.5px] p-4 ${selected ? "border-primary bg-primary-container" : "border-outline-variant bg-surface-container-lowest"} ${disabled ? "opacity-50" : ""}`}
     >
       <View className="flex-row items-center gap-2">
-        <Icon name={selected ? "check_circle" : "key"} tone={selected ? "on-primary-container" : "on-surface-variant"} />
+        <Icon name={selected ? "check_circle" : "radio_button_unchecked"} tone={selected ? "on-primary-container" : "on-surface-variant"} />
         <Text variant="title-md" className={selected ? "text-on-primary-container" : "text-on-surface"}>
           {title}
         </Text>
@@ -63,7 +63,7 @@ export default function RecoveryChoice() {
 
   if (phase === "show" && code) {
     return (
-      <Screen step="Step 2 of 3" title="Write down your recovery code" subtitle="These 24 words are the only way back in if you forget your password. Write them on paper, in order, and keep them safe.">
+      <Screen sideTitle="Create your account" sideText="Pick how you get back in if you forget your password." step="Step 2 of 3" title="Write down your recovery code" subtitle="These 24 words are the only way back in if you forget your password. Write them on paper, in order, and keep them safe.">
         <Card tone="low">
           <View accessibilityLabel="Your 24 recovery words" className="flex-row flex-wrap gap-2">
             {code.words.map((w, i) => (
@@ -83,20 +83,20 @@ export default function RecoveryChoice() {
   }
   if (phase === "confirm" && code) {
     return (
-      <Screen step="Step 2 of 3" title="Check your copy" subtitle="Type the words at these positions from your paper copy.">
+      <Screen sideTitle="Create your account" sideText="Pick how you get back in if you forget your password." step="Step 2 of 3" title="Check your copy" subtitle="Type the words at these positions from your paper copy.">
         <View className="gap-4">
           {positions.map((p, i) => (
             <TextField key={p} label={`Word ${p}`} value={typed[i] ?? ""} onChangeText={(v) => setTyped((t) => t.map((x, j) => (j === i ? v : x)))} mono />
           ))}
           <FormError message={error} />
-          <PrimaryButton label="Create my account" loading={busy} disabled={typed.some((t) => !t.trim())} onPress={finish} />
+          <PrimaryButton large label="Create my account" loading={busy} disabled={typed.some((t) => !t.trim())} onPress={finish} />
           <SecondaryButton label="Show the words again" onPress={() => setPhase("show")} />
         </View>
       </Screen>
     );
   }
   return (
-    <Screen step="Step 2 of 3" title="How should we help you recover?" subtitle="If you forget your password, you need one of these. You can not change this later.">
+    <Screen sideTitle="Create your account" sideText="Pick how you get back in if you forget your password." step="Step 2 of 3" title="How should we help you recover?" subtitle="If you forget your password, you need one of these. You can not change this later.">
       <View accessibilityRole="radiogroup" className="gap-3">
         <Option
           title="Admin can help me recover"
@@ -108,7 +108,7 @@ export default function RecoveryChoice() {
         <Option title="Only I can recover" text="You get a 24 word code. Nobody else can restore your access, not even the admin." selected={mode === "code"} onPress={() => setMode("code")} />
       </View>
       <FormError message={error} />
-      <PrimaryButton label="Continue" loading={busy} onPress={choose} />
+      <PrimaryButton large label="Continue" loading={busy} onPress={choose} />
       <PrivacyNote text="Lose your password and your recovery option, and your data is gone for good. That is what keeps it private." />
     </Screen>
   );

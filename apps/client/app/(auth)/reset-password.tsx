@@ -25,11 +25,11 @@ export default function ResetPassword() {
       if (await run(() => auth.recoveryRequest(email))) setPhase("code");
     };
     return (
-      <Screen step="Step 1 of 2" title="Reset your password" subtitle="Enter your registered email. We will send a 6 digit code to it.">
+      <Screen sideTitle="Locked out?" sideText="We will check it is you, then help you set a new password." step="Step 1 of 2" title="Reset your password" subtitle="Enter your registered email. We will send a 6 digit code to it.">
         <View className="gap-4">
           <TextField label="Registered email" icon="mail" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoComplete="email" onSubmit={send} />
           <FormError message={error} />
-          <PrimaryButton label="Send code" loading={busy} disabled={!email.includes("@")} onPress={send} />
+          <PrimaryButton large label="Send code" loading={busy} disabled={!email.includes("@")} onPress={send} />
           <SecondaryButton label="Back to sign in" onPress={() => router.replace("/sign-in")} />
           <PrivacyNote text="We show the same message whether or not the email has an account." />
         </View>
@@ -45,11 +45,11 @@ export default function ResetPassword() {
       if (ok) setPhase(answer.mode === "code" ? "words" : "waiting");
     };
     return (
-      <Screen step="Step 2 of 2" title="Check your email" subtitle="If that email has an account, a code is on its way. It works for 15 minutes.">
+      <Screen sideTitle="Locked out?" sideText="We will check it is you, then help you set a new password." step="Step 2 of 2" title="Check your email" subtitle="If that email has an account, a code is on its way. It works for 15 minutes.">
         <View className="gap-4">
-          <TextField label="6 digit code" icon="mail" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" mono onSubmit={verify} />
+          <TextField label="6 digit code" icon="mail" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" mono big onSubmit={verify} />
           <FormError message={error} />
-          <PrimaryButton label="Continue" loading={busy} disabled={code.trim().length !== 6} onPress={verify} />
+          <PrimaryButton large label="Continue" loading={busy} disabled={code.trim().length !== 6} onPress={verify} />
           <SecondaryButton label="Use a different email" onPress={() => setPhase("email")} />
         </View>
       </Screen>
@@ -60,7 +60,7 @@ export default function ResetPassword() {
       await run(async () => setState(await auth.recoveryStatus()));
     };
     return (
-      <Screen title="Waiting for approval" subtitle="The admin has been asked to check that this is you. You will get an email with a temporary password when it is done.">
+      <Screen sideTitle="Locked out?" sideText="We will check it is you, then help you set a new password." title="Waiting for approval" subtitle="The admin has been asked to check that this is you. You will get an email with a temporary password when it is done.">
         <View className="gap-4">
           <InfoBanner tone={state === "done" || state === "completed" ? "success" : "info"} text={state === "done" || state === "completed" ? "Approved. Sign in with the temporary password from your email." : "Not approved yet. You can close this page and come back."} />
           <FormError message={error} />
@@ -76,7 +76,7 @@ export default function ResetPassword() {
       if (await run(() => auth.recoverWithCode(words, password))) setPhase("done");
     };
     return (
-      <Screen title="Use your recovery code" subtitle="Type your 24 words, then choose a new password.">
+      <Screen sideTitle="Locked out?" sideText="We will check it is you, then help you set a new password." title="Use your recovery code" subtitle="Type your 24 words, then choose a new password.">
         <View className="gap-4">
           <TextField label="24 recovery words" value={words} onChangeText={setWords} multiline mono />
           <TextField label="New password" icon="lock" value={password} onChangeText={setPassword} secure autoComplete="new-password" {...(problem ? { error: problem } : {})} />
@@ -88,7 +88,7 @@ export default function ResetPassword() {
     );
   }
   return (
-    <Screen title="Password changed" subtitle="Your data is exactly as you left it. Sign in with your new password.">
+    <Screen sideTitle="All done" sideText="Your data is exactly as you left it." title="Password changed" subtitle="Your data is exactly as you left it. Sign in with your new password.">
       <PrimaryButton label="Go to sign in" onPress={() => router.replace("/sign-in")} />
     </Screen>
   );
