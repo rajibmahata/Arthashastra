@@ -121,6 +121,23 @@ def test_accuracy_reports_and_gates(tmp_path: Path, capsys: pytest.CaptureFixtur
     assert "FAIL: overall" in capsys.readouterr().out
 
 
+def test_flow_gate_checks_the_flow_type_only(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    good = [row("SWIGGY", "spending.food_and_dining") for _ in range(10)]
+    # Wrong sub category, right flow: the strict gate fails, the flow gate passes.
+    near = [*good, *[row("SWIGGY", "spending.groceries") for _ in range(10)]]
+    assert accuracy.main([str(write(tmp_path, near)), "--gate", "flow"]) == 0
+    assert "PASS: same flow type 100.0%" in capsys.readouterr().out
+    assert accuracy.main([str(write(tmp_path, near))]) == 1
+    capsys.readouterr()
+    # Wrong flow: money out counted as income in the gold set.
+    off = [*good, *[row("SWIGGY", "income.salary") for _ in range(10)]]
+    assert accuracy.main(["--gate", "flow", str(write(tmp_path, off))]) == 1
+    assert "FAIL: same flow type" in capsys.readouterr().out
+    assert accuracy.main([str(tmp_path), "--gate", "nonsense"]) == 2
+
+
 def test_accuracy_gate_for_own_moves(tmp_path: Path) -> None:
     rows = [row("X", "own_move.self_transfer", own_payment_id_kind="upi") for _ in range(30)]
     rows.append(row("X", "own_move.credit_card_bill", own_payment_id_kind="upi"))

@@ -50,3 +50,11 @@ export async function openEncrypted(raw: ExpoSqliteLike, dk: Uint8Array): Promis
   raw.execSync("PRAGMA foreign_keys = ON");
   return wrapExpoSqlite(raw);
 }
+
+/** True only when SQLCipher says the file was written with another key (SQLITE_NOTADB, error 26).
+ * Anything else (a busy or locked file, low storage, a closed handle) must not be read as a wrong key:
+ * the caller deletes the file on a wrong key, and the device-only tables (message text, flags) cannot be synced back. */
+export function isWrongKeyError(e: unknown): boolean {
+  const text = e instanceof Error ? `${e.message} ${String((e as { cause?: unknown }).cause ?? "")}` : String(e);
+  return /file is not a database|SQLITE_NOTADB|\b(error )?code 26\b/i.test(text);
+}

@@ -38,7 +38,7 @@ const PW = "Kolkata@2026-x";
 const PW2 = "Howrah@2027-zz";
 const PW3 = "Newpass@2028-k";
 
-const browser = await chromium.launch({ channel: "chrome" });
+const browser = await chromium.launch(process.env.E2E_CHROME ? { executablePath: process.env.E2E_CHROME } : { channel: "chrome" });
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" });
 const page = await context.newPage();
 const sent = [];
@@ -61,7 +61,12 @@ async function check(name) {
   const v = await page.evaluate(async () => (await axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] })).violations.map((x) => ({ id: x.id, impact: x.impact, help: x.help, sample: x.nodes[0]?.html.slice(0, 140) })));
   for (const x of v) if (x.impact === "serious" || x.impact === "critical") axeFindings.push({ screen: name, ...x });
 }
-const heading = (t) => page.getByRole("heading", { name: t }).waitFor({ timeout: 30000 });
+/** Wait for a locator; on a timeout say what was awaited, so a failing run names the missing text. */
+const wait = (locator, what) =>
+  locator.waitFor({ timeout: 30000 }).catch((e) => {
+    throw new Error(`${what} not found: ${String(e.message).split("\n")[0]}`);
+  });
+const heading = (t) => wait(page.getByRole("heading", { name: t }), `heading "${t}"`);
 const fill = (label, value) => page.getByLabel(label, { exact: true }).fill(value);
 const press = (name) => page.getByRole("button", { name, exact: true }).click();
 const link = (name) => page.getByRole("link", { name }).click();
@@ -76,7 +81,7 @@ const tab = async (name, title) => {
   await heading(title);
 };
 const TABS = [["Home", "Home"], ["Activity", "Activity"], ["Recurring", "Recurring radar"], ["Wealth", "Wealth"], ["Ask", "Ask"]];
-const text = (t) => page.getByText(t).first().waitFor({ timeout: 30000 });
+const text = (t) => wait(page.getByText(t).first(), `text "${t}"`);
 const slug = (n) => n.toLowerCase().replace(/\W+/g, "-");
 
 /** Every tab opens and passes axe, showing either the invented dataset (demo build) or its empty state. */
@@ -112,19 +117,8 @@ async function accountPages() {
   await back();
   await heading("Sources and security");
 
-  // S13: the iPhone Shortcut guide, and a key that is shown once (not in the demo build, which has no server)
-  await text("iPhone Shortcut");
-  await page.getByRole("button", { name: "Set up", exact: true }).click();
-  await heading("iPhone Shortcut");
-  await text("/api/v1/shortcut/sms");
-  await check("shortcut");
-  if (!demo) {
-    await press("Make a key for my iPhone");
-    await text("Your key. It is shown only now");
-    await check("shortcut-key");
-  }
-  await back();
-  await heading("Sources and security");
+  // S13: the iPhone Shortcut is switched off (CR-031) unless the build sets EXPO_PUBLIC_SHORTCUT=1.
+  if (await page.getByText("iPhone Shortcut").count()) throw new Error("the iPhone Shortcut entry shows although it is switched off");
 
   await sourcesPage("Security", "Security");
   await text("(this session)");
@@ -189,8 +183,11 @@ async function uploadFlow() {
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), press("Choose a file")]);
     await chooser.setFiles(process.env.E2E_STATEMENT);
   };
+  // The invented statement has no header naming the account (CR-028), so say which account it is for.
+  const forAccount = () => page.getByRole("radio", { name: "Demo Bank xx1234", exact: true }).click();
   await pick();
   await text("statement.pdf");
+  await forAccount();
   await press("Read the file");
   await text("needs a password");
   await page.getByRole("switch", { name: "The file has a password" }).click();
@@ -206,6 +203,7 @@ async function uploadFlow() {
   // the same file again changes nothing
   await press("Upload another file");
   await pick();
+  await forAccount();
   await fill("File password", process.env.E2E_STATEMENT_PASSWORD); // the box stays ticked, the password was not kept
   await press("Read the file");
   await text("4 were already here");
@@ -365,8 +363,8 @@ try {
   });
   await step("demo data fills every tab and the numbers agree", async () => {
     if (!demo) return;
-    await text("Monthly income");
-    await text("1,20,000");
+    await text("Left to spend this month");
+    await text("₹1.2L"); // income of the demo month, short form on the hero card (CR-042)
     await text("2 payments need a label");
     await tabsTour("light");
     await tab("Activity", "Activity");

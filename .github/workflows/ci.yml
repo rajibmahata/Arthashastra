@@ -67,10 +67,25 @@ jobs:
       - run: cd tools/recover && uv run ruff check . && uv run ruff format --check . && uv run mypy arthashastra_recover
       - run: cd tools/recover && uv run pytest -q
 
+  # Flow type of the automatic labels (what every total uses) is a hard gate.
   accuracy:
     runs-on: ubuntu-latest
     steps:
-      - run: echo "PENDING (not passed) - classifier eval arrives in M6"
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --project services --python 3.12
+      - run: cd services && uv run python -m arthashastra.classify.eval --gate flow
+
+  # The strict category gate of docs/06 (overall 95%, own_move and emi 99%). It fails on main today
+  # (87.9%, CR-049) and shows red on purpose until the rules and a real labelled set close the gap.
+  # Never replace it with an echo: a check that cannot fail is not a check.
+  accuracy-strict:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --project services --python 3.12
+      - run: cd services && uv run python -m arthashastra.classify.eval
 
   security:
     runs-on: ubuntu-latest
@@ -96,8 +111,46 @@ jobs:
       - if: failure()
         run: docker compose -f infra/docker-compose.yml -f infra/docker-compose.dev.yml logs --tail 100
 
+  # Real browser against the real API serving the web build (services/tests/integration/test_web_auth_e2e.py):
+  # auth screens, account pages, upload, admin recovery, and every tab with the demo data.
   e2e:
-    if: false # enabled in M9 when apps/client has Playwright suites
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U test" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://test:test@localhost:5432/test
     steps:
-      - run: echo "no web app yet"
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: uv sync --project services --python 3.12
+      # The admin public key of the shared test vectors (never a real key), so the admin recovery option is on.
+      - name: build the web app twice (real and demo data)
+        run: |
+          export EXPO_PUBLIC_ADMIN_PUBLIC_KEY="$(node -p "require('./fixtures/crypto-vectors.json').admin.public")"
+          cd apps/client
+          npm run export:e2e
+          EXPO_PUBLIC_DEMO=1 npm run export:demo
+      # Google Chrome is on the runner (the scripts launch channel "chrome"). A skipped test fails the job.
+      - name: browser tests
+        run: |
+          cd services
+          uv run pytest tests/integration/test_web_auth_e2e.py -p no:warnings -q -rs | tee ../e2e.log
+          ! grep -q SKIPPED ../e2e.log
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: apps/client/design-qa/
