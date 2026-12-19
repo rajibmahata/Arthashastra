@@ -8,6 +8,7 @@ import { openAlerts, textFor } from "../agents/alerts";
 import { cashInHand } from "../agents/cash";
 import { accountBalance, type BalanceBasis } from "../agents/balances";
 import { netWorth, type NetWorth } from "../agents/portfolio";
+import { MONEY_IN } from "./flow";
 
 export const MODULE = "views" as const;
 
@@ -127,8 +128,9 @@ export function homeView(db: SqlDb, month: string, now: number): HomeView {
     const n = num(r["n"]);
     if (flow === "own_move" && r["direction"] === "debit") movedPaise += n; // count each move once, on the sending side
     if (r["direction"] === "credit") {
-      if (flow === "income") incomePaise += n;
-      continue; // refunds and own moves are neither income nor spending
+      // Any money in from outside is income, labelled or not (views/flow.ts MONEY_IN). Refunds and own moves are not.
+      if (flow !== "own_move" && flow !== "refund") incomePaise += n;
+      continue;
     }
     if (flow === "own_move" || flow === "refund") continue;
     groups[groupOf(flow, typeof r["category_id"] === "string" ? r["category_id"] : null)] += n;
@@ -171,7 +173,7 @@ export interface ActivityItem {
 const FILTER_SQL: Record<ActivityFilter, string> = {
   all: "1 = 1",
   spending: "t.direction = 'debit' AND (t.flow_type IN ('spending','emi','transfer_person') OR t.flow_type IS NULL)",
-  income: "t.flow_type = 'income'",
+  income: MONEY_IN,
   investments: "t.flow_type = 'investment'",
   own: "t.flow_type = 'own_move'",
   review: "t.status = 'needs_review'",
@@ -435,6 +437,7 @@ export function alertList(db: SqlDb, now: number): AlertItem[] {
   }));
 }
 export { seedDemo } from "./demo";
+export * from "./flow";
 
 // ------------------------------------------------------------------ accounts
 

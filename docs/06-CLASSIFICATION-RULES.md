@@ -4,6 +4,16 @@
 
 Level 1 flow types (system, fixed): `income`, `spending`, `emi`, `investment`, `transfer_person`, `own_move`, `refund`.
 
+### What counts as income, spend and moved (decision 012)
+
+The side of a payment decides whether it counts; the category only explains it. One definition in `packages/core/src/views/flow.ts`, used by every screen:
+
+| Side | Rule | Counts as |
+| --- | --- | --- |
+| Money in | credit, flow not `own_move` or `refund` (labelled or not) | Income of the month it arrived |
+| Money out | debit, flow not `own_move` or `refund` (labelled or not), including `emi` and `investment` | Spend |
+| Moved | flow `own_move` (pairing, own name, card bill, wallet top up, own UPI ID) | Neither; shown once, on the sending side |
+
 | Flow type | Level 2 categories |
 | --- | --- |
 | income | Salary, Interest, Cashback, Dividend, Other income |
@@ -92,7 +102,7 @@ Ambiguity rule: `AMC` = asset management company if debit >= INR 500 to a fund h
 | V1 | Balance continuity: balance_after(prev) +/- amount = balance_after(this) per account, ordered by time | Flag gap; create "missing transaction" alert |
 | V2 | Statement reconciliation: every statement line maps to one transaction and vice versa for the period | List unmatched both sides in /validation/status |
 | V3 | Dedup integrity: no two transactions share the dedup key | Merge, log in audit |
-| V4 | No double counting: own_move never counts in spending; card swipes count, card bill does not | Test enforced in insights |
+| V4 | No double counting: own_move never counts in spending or income; card swipes count, card bill does not | Test enforced (`test/money-flow.test.ts`) |
 | V5 | SIP cross-check: every SIP debit has a CAS purchase within 7 days after next CAS upload | Mark SIP unconfirmed, alert |
 | V6 | EMI cross-check: EMI debit amount equals loans.emi_paise +/- 1 rupee | Alert on mismatch |
 | V7 | Sanity: amount > 3x 90-day median for category | Unusual spend alert |
