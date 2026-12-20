@@ -19,7 +19,7 @@ The side of a payment decides whether it counts; the category only explains it. 
 | income | Salary, Interest, Cashback, Dividend, Other income |
 | spending | Food and dining, Groceries, Transport and fuel, Shopping, Bills and utilities, Rent and housing, Health, Education, Subscriptions, Travel, Entertainment, Insurance, Tax, Cash, Fees and charges, Personal care, Gifts and donations, Other |
 | emi | Home loan, Car loan, Personal loan, Education loan, Card EMI, Other loan |
-| investment | Mutual funds, Stocks and ETFs, PPF, EPF, NPS, FD and RD, Gold, Other investment |
+| investment | Mutual funds, Stocks and ETFs, PPF, EPF, NPS, FD and RD, Gold, PLI (Postal Life Insurance), Other investment. Choosing Other investment on a payment lets you type a name (up to 40 characters); it is kept as your own investment category (`investment.own_*`, `is_system` 0, synced like any row) and can be picked again. The same name gives the same category |
 | transfer_person | Family, Friends, Rent to landlord, Lending, Other person |
 | own_move | Self transfer, Credit card bill, Wallet top-up |
 | refund | Refund, Reversal |
@@ -84,6 +84,7 @@ Confidence: layers 1 to 3 = 1.0; layer 4 = 0.95; layer 5 = 0.9; layer 6 = model 
 | SIP | debit; mode in (nach, ach, upi mandate); payee matches BSE STAR MF, NSE MFSS, AMC names, CAMS, KFINTECH, broker | investment / Mutual funds, status confirmed when CAS purchase same amount within 7 days |
 | Broker funding | debit to broker (directory kind=broker) | investment / Stocks and ETFs |
 | PPF / NPS / RD / FD | contains PPF, NPS, PRAN, RD, FD, TERM DEPOSIT | investment / matching category |
+| PLI | debit, not a card or ATM payment, payee not a person; contains PLI, RPLI or POSTAL LIFE (INSURANCE). Runs before the insurance premium rule (`sys.investment.pli`) | investment / PLI (Postal Life Insurance) |
 | Credit card bill | debit; payee is own card (payment_ids) OR text contains CC/CARD PAYMENT AND amount equals last card statement due | own_move / Credit card bill |
 | Self transfer | debit on own account A and credit on own account B, same amount, within 2 days | own_move / Self transfer (both legs). Built: `pairOwnMoves` (packages/core/src/agents/own-moves.ts), rule id `own_move.pair`, confidence 0.95. A debit with more than one possible credit (or the reverse) is not paired. A label set by hand is never changed. A leg already labelled card bill or wallet top-up keeps that label and the other leg takes it. "Not my own account" writes `-` in `paired_with` on both legs and they are never paired again |
 | Transfer to person | debit; mode in (upi, imps, neft); counterparty kind = person; no directory match | transfer_person / Other person; if monthly repeat -> ask Rent or Family |

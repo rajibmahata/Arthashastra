@@ -4,7 +4,7 @@
 # paise, bounds inclusive. own_payment_id_kind is the payee, never the instrument used to pay.
 # field "text" is the narration in upper case with single spaces; regexes use word boundaries
 # so that EMI does not match PREMIUM. Keys are permanent. Bump version when anything changes.
-version: 2
+version: 3
 rules:
   - key: sys.own.card_bill
     layer: ownership
@@ -119,6 +119,18 @@ rules:
       - {op: direction, value: debit}
       - {op: mode_in, value: [upi, imps, neft, rtgs, nach, ecs, si, internal, cheque, other]}
       - {op: regex, field: text, value: '\bPPF\b'}
+  # Postal Life Insurance (and Rural PLI) premiums are saved with India Post: an investment, not
+  # an insurance spend, so this runs before sys.insurance.premium. PLI alone is also a name.
+  - key: sys.investment.pli
+    layer: structural
+    priority: 405
+    flow_type: investment
+    category: investment.pli
+    all:
+      - {op: direction, value: debit}
+      - {op: mode_in, value: [upi, imps, neft, rtgs, nach, ecs, si, internal, cheque, other]}
+      - not: {op: counterparty_kind_in, value: [person]}
+      - {op: regex, field: text, value: '\b(R?PLI|POSTAL LIFE( INSURANCE)?)\b'}
   - key: sys.investment.nps
     layer: structural
     priority: 410

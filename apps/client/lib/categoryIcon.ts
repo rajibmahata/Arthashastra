@@ -13,7 +13,7 @@ const RULES: { match: RegExp; look: CategoryLook }[] = [
   { match: /rent|emi|loan|mortgage|housing/i, look: { icon: "real_estate_agent", tone: "teal" } },
   { match: /electric|bill|utilit|water|gas|recharge|broadband|phone/i, look: { icon: "bolt", tone: "warning" } },
   { match: /subscri|ott|stream|music/i, look: { icon: "subscriptions", tone: "alert" } },
-  { match: /invest|mutual|sip|stock|fund|ppf|epf|fd\b/i, look: { icon: "savings", tone: "success" } },
+  { match: /invest|mutual|sip|stock|fund|ppf|epf|nps|pli\b|postal life|fd\b/i, look: { icon: "savings", tone: "success" } },
   { match: /salary|income|refund|interest|dividend|credit/i, look: { icon: "payments", tone: "success" } },
   { match: /card/i, look: { icon: "credit_card", tone: "alert" } },
   { match: /needs a label|not labelled|unknown/i, look: { icon: "help", tone: "neutral" } },

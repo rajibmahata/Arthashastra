@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   correctLabel,
   ensureCategories,
+  ensureInvestmentCategory,
   labelPending,
   retrainIfDue,
   reviewQueue,
@@ -101,6 +102,26 @@ describe("categories", () => {
     expect(await ensureCategories(env)).toBe(SYSTEM_CATEGORIES.length);
     expect(await ensureCategories(env)).toBe(0);
     expect(env.engine.get("categories", "cat:spending.groceries")).toMatchObject({ key: "spending.groceries", parent_id: "cat:spending", flow_type: "spending" });
+  });
+
+  it("include PLI under Investment", async () => {
+    await ensureCategories(env);
+    expect(env.engine.get("categories", "cat:investment.pli")).toMatchObject({ parent_id: "cat:investment", flow_type: "investment", level: 2 });
+  });
+
+  it("Other investment with a typed name becomes your own investment category, reused by name", async () => {
+    await ensureCategories(env);
+    expect(await ensureInvestmentCategory(env, "   ")).toBeNull();
+    const key = (await ensureInvestmentCategory(env, "  Sukanya   Samriddhi "))!;
+    expect(key).toMatch(/^investment\.own_/);
+    expect(env.engine.get("categories", `cat:${key}`)).toMatchObject({ key, name: "Sukanya Samriddhi", parent_id: "cat:investment", flow_type: "investment", level: 2, is_system: 0 });
+    expect(await ensureInvestmentCategory(env, "sukanya samriddhi")).toBe(key);
+    expect(await ensureInvestmentCategory(env, "gold")).toBe("investment.gold");
+    const t = await mk(env, "SSY ACCOUNT");
+    await correctLabel(env, t, key);
+    expect(row(env, t)).toMatchObject({ category_id: `cat:${key}`, flow_type: "investment", label_source: "user" });
+    const item = activityList(env.db, { filter: "investments" }).find((i) => i.id === t);
+    expect(item?.categoryLabel).toContain("Sukanya Samriddhi");
   });
 });
 
