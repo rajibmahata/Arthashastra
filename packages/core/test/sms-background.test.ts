@@ -109,6 +109,17 @@ describe("native receiver stays in step with the app filter", () => {
     expect(kotlin).toContain(pattern);
     expect(ts).toContain(pattern);
   });
+  it("the inbox reader returns bank senders only, so personal texts never reach the app", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const reader = readFileSync(
+      resolve(__dirname, "../../../apps/client/modules/arthashastra-sms/android/src/main/java/expo/modules/arthashastrasms/SmsModule.kt"),
+      "utf8",
+    );
+    expect(reader).toMatch(/if \(!SmsSyncScheduler\.matchesHeader\(sender, headers\)\) continue/);
+    const client = readFileSync(resolve(__dirname, "../../../apps/client/lib/sms.ts"), "utf8");
+    expect(client).toMatch(/readInbox\(since, limit, \[\.\.\.BANK_HEADERS\]\)/);
+  });
   it("never reads the message text", async () => {
     const { readFileSync } = await import("node:fs");
     const { resolve } = await import("node:path");

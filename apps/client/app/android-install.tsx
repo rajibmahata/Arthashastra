@@ -9,9 +9,15 @@ const STEPS = [
   "Tap Allow when it asks to read bank messages. You can change this any time in Android settings.",
 ];
 const PERMISSIONS = [
-  ["Read SMS", "Only to find messages from bank senders. One time codes and personal messages are dropped on the phone and never stored or sent."],
+  ["Read SMS", "Only to find messages from bank senders. Messages from anyone else are skipped before the app sees them, and one time codes are dropped on the phone. Neither is ever stored or sent."],
   ["Notifications", "Reminders for bills, EMIs and low balance. They are made on the phone, not by a server."],
   ["Fingerprint", "Optional. Opens the app without typing the password. Your fingerprint never leaves the phone."],
+];
+const BLOCKED = [
+  "On the computer, install Android platform tools (adb) from developer.android.com.",
+  "On the phone, open Settings, About phone, tap Build number seven times, then turn on USB debugging in Developer options.",
+  "Connect the phone with a cable and accept the prompt on the phone.",
+  "Run adb install arthashastra.apk on the computer. This check covers installs from a browser, chat app or file manager, not this route.",
 ];
 
 /** S12: how to install the Android app. The file is served from the same site (infra/web/downloads) and is signed by us, not by Google Play. */
@@ -42,6 +48,25 @@ export default function AndroidInstall() {
       </Text>
       <Card>
         {STEPS.map((s, i) => (
+          <View key={s} className="flex-row gap-3 py-2">
+            <Text variant="title-md" className="text-primary">
+              {i + 1}
+            </Text>
+            <Text variant="body-md" className="flex-1">
+              {s}
+            </Text>
+          </View>
+        ))}
+      </Card>
+      <Text variant="title-lg" accessibilityRole="header">
+        If Play Protect blocks the install
+      </Text>
+      <InfoBanner
+        tone="warning"
+        text="On many phones in India, Google Play Protect stops this install with App blocked to protect your device. It does this to every app that reads SMS and is installed from a browser, chat app or file manager, whatever the app does. There is no Install anyway button. Install it from a computer instead"
+      />
+      <Card>
+        {BLOCKED.map((s, i) => (
           <View key={s} className="flex-row gap-3 py-2">
             <Text variant="title-md" className="text-primary">
               {i + 1}

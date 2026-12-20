@@ -8,7 +8,8 @@ export interface RawSms {
 
 interface Native {
   hasPermission(): boolean;
-  readInbox(sinceMs: number, limit: number): Promise<RawSms[]>;
+  /** Only messages from these bank sender codes come back; personal texts never leave the native side. */
+  readInbox(sinceMs: number, limit: number, bankHeaders: string[]): Promise<RawSms[]>;
   /** The bank sender codes the text receiver may wake the app for. */
   setBankHeaders(headers: string[]): void;
 }
