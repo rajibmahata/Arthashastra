@@ -50,6 +50,11 @@ object SmsSyncScheduler {
   /** False until the app has copied the list over, so an app that was never opened wakes for nothing. */
   fun isBankSender(context: Context, sender: String?): Boolean {
     val headers = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet(KEY_HEADERS, null) ?: return false
+    return matchesHeader(sender, headers)
+  }
+
+  /** True if the sender is a bank header on the list (upper case codes). Shared with the inbox reader. */
+  fun matchesHeader(sender: String?, headers: Set<String>): Boolean {
     val match = SENDER.matchEntire((sender ?: return false).uppercase()) ?: return false
     return match.groupValues[1] in headers
   }

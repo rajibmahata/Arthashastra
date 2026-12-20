@@ -39,7 +39,8 @@ export function publishBankHeaders(): void {
   }
 }
 
-const inbox: InboxReader = { readInbox: (since, limit) => ArthashastraSms.readInbox(since, limit) };
+// The bank sender list goes with every read, so the native side skips personal texts before they reach the app.
+const inbox: InboxReader = { readInbox: (since, limit) => ArthashastraSms.readInbox(since, limit, [...BANK_HEADERS]) };
 
 function cursorOf(email: string): Cursor {
   const key = `arthashastra.sms.cursor.${email}`;

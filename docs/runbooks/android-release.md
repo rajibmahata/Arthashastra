@@ -28,6 +28,22 @@ For trying the app on a phone before there is a public server. **Never share thi
 4. `adb reverse tcp:8765 tcp:8765`, then `adb install -r app-release.apk`. Redo the `adb reverse` after reconnecting the cable.
 Limit: the sign-in cookie is `Secure`, so after a full app restart the session does not refresh over HTTP. A build against an HTTPS server does not have this limit. A phone that refuses a hand-copied file ("App not installed") usually installs fine this way.
 
+## Google Play Protect blocks the install ("App blocked to protect your device")
+Seen on 2026-12-20 on the owner phone. This is Google enhanced fraud protection, live on Android phones in India with Google Play services. It blocks
+any app that declares `READ_SMS`, `RECEIVE_SMS`, a notification listener or an accessibility service when it is installed from a browser, a chat
+app or a file manager. It looks only at those permissions and the install source, not at what the app does, so no code change can pass it while
+the app reads SMS. There is no Install anyway button, and signing with our own key does not change it.
+
+What works:
+1. **USB cable (adb)**: `adb install -r arthashastra.apk` from a computer, as in the test build section above. The check covers internet
+   sideloading sources, not adb. Best for the owner and the 3 to 5 testers.
+2. **Google Play internal or closed testing**: an install from the Play Store is not sideloaded. Needs a Play developer account, an AAB build,
+   and the SMS and Call Log permissions declaration form (the "SMS based money management" exception fits). Plan this before the public beta.
+3. Do not ask anyone to turn Play Protect off: it protects the whole phone, and it is the wrong habit to teach users of a finance app.
+
+A build without SMS permissions (statement and manual entry only) would install from the browser. It is not built; it is an option if testers
+cannot use a cable.
+
 ## App icon
 `apps/client/scripts/make-icons.mjs` draws the icon (a rupee sign in a ring on the app teal) as SVG and renders the PNGs in `apps/client/assets/` with headless Chrome. Run `node scripts/make-icons.mjs` after changing it, then rebuild (icons are native resources, so a JS-only rebuild will not pick them up). Files: `icon.png`, `adaptive-foreground.png` and `adaptive-monochrome.png` (Android adaptive and themed icons), `favicon.png`, `splash-icon.png`.
 
