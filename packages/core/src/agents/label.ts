@@ -56,6 +56,25 @@ export async function ensureCategories(env: Pick<LabelEnv, "db" | "engine">): Pr
   return added;
 }
 
+export const OTHER_INVESTMENT = "investment.other_investment";
+export const MAX_CATEGORY_NAME = 40;
+
+/** A name you typed after choosing Other investment, kept as your own investment category so it can be picked
+ * again and shows in the Investments list. The same name (any case or spacing) gives back the same category, a
+ * system name (PPF, Gold...) gives back that system category. Null when the name is empty. */
+export async function ensureInvestmentCategory(env: Pick<LabelEnv, "db" | "engine">, typed: string): Promise<string | null> {
+  const name = typed.replace(/\s+/g, " ").trim().slice(0, MAX_CATEGORY_NAME).trim();
+  if (!name) return null;
+  const same = env.db.all<{ key: string }>(
+    "SELECT key FROM categories WHERE deleted = 0 AND level = 2 AND parent_id = ? AND lower(name) = lower(?) ORDER BY is_system DESC, id LIMIT 1",
+    [categoryId("investment"), name],
+  )[0];
+  if (same?.key) return same.key;
+  const key = `investment.own_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  await env.engine.upsert("categories", { id: categoryId(key), key, parent_id: categoryId("investment"), level: 2, name, flow_type: "investment", is_system: 0 });
+  return key;
+}
+
 function counterpartyName(db: SqlDb, id: SqlValue): { name: string | null; normalized: string } {
   if (typeof id !== "string") return { name: null, normalized: "" };
   const row = db.all<{ name: string; normalized: string }>("SELECT name, normalized FROM counterparties WHERE id = ?", [id])[0];

@@ -157,6 +157,21 @@ def test_nps_needs_a_trust_or_pran_never_a_person() -> None:
     assert label(text="RAJESH", kind="person", mode="imps", codes="NPS") is None or True
 
 
+def test_pli_premium_is_an_investment_not_insurance() -> None:
+    premiums = [
+        ("POSTAL LIFE INSURANCE", "neft"),
+        ("INDIA POST PLI PREMIUM", "upi"),
+        ("RPLI 12", "nach"),
+    ]
+    for text, mode in premiums:
+        found = label(text=text, mode=mode)
+        assert found is not None
+        assert (found.category_key, found.rule_id) == ("investment.pli", "sys.investment.pli"), text
+    # a card swipe at a shop called PLI, or a person, is not a premium
+    for card_or_person in [label(text="PLI STORE", mode="card"), label(text="PLI", kind="person")]:
+        assert getattr(card_or_person, "rule_id", None) != "sys.investment.pli"
+
+
 def test_user_rules_come_first_and_win() -> None:
     mine = EngineRule(
         "user.1", "user", 1,

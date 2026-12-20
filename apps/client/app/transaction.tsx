@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { correctLabel, saveNote, suggestFromMemory } from "@arthashastra/core/src/agents/label";
+import { correctLabel, ensureInvestmentCategory, MAX_CATEGORY_NAME, OTHER_INVESTMENT, saveNote, suggestFromMemory } from "@arthashastra/core/src/agents/label";
 import { listOf } from "@arthashastra/core/src/views/flow";
 import { unpairOwnMove } from "@arthashastra/core/src/agents/own-moves";
 import { previewRemember } from "@arthashastra/core/src/agents/rules";
@@ -36,6 +36,7 @@ export default function Transaction() {
   const [pick, setPick] = useState(false);
   const [remember, setRemember] = useState(true);
   const [chosen, setChosen] = useState<string | null>(null);
+  const [ownName, setOwnName] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [notes, setNotes] = useState<string | null>(null);
   const { error, run } = useAction();
@@ -45,15 +46,19 @@ export default function Transaction() {
 
   const preview = chosen && remember && device.env ? previewRemember(device.env, t.id, chosen) : null;
   const nameOf = (key: string) => options?.find((o) => o.key === key)?.name ?? "";
-  const chosenName = chosen ? nameOf(chosen) : "";
+  const typedName = chosen === OTHER_INVESTMENT ? ownName.replace(/\s+/g, " ").trim() : "";
+  const chosenName = typedName || (chosen ? nameOf(chosen) : "");
   const suggestion = t.ruleId !== "user.manual" && device.db ? suggestFromMemory(device.db, t.id) : null;
   const save = () =>
     run(async () => {
       if (!chosen) return;
-      const r = await correctLabel(device.env!, t.id, chosen, { remember });
-      const list = LIST_WORDS[listOf(t.direction, chosen.split(".")[0]!)];
+      // Other investment with a name you typed becomes your own investment category, ready to pick next time
+      const key = (typedName ? await ensureInvestmentCategory(device.env!, typedName) : null) ?? chosen;
+      const r = await correctLabel(device.env!, t.id, key, { remember });
+      const list = LIST_WORDS[listOf(t.direction, key.split(".")[0]!)];
       setPick(false);
       setChosen(null);
+      setOwnName("");
       device.refresh();
       const parts = [`Saved as ${chosenName}. It now shows in ${list} in Activity`];
       if (remember && r.relabelled > 0) parts.push(`${r.relabelled} earlier payments to ${t.payee} were labelled the same way`);
@@ -184,6 +189,15 @@ export default function Transaction() {
         ))}
         {chosen ? (
           <View className="gap-3 pt-3">
+            {chosen === OTHER_INVESTMENT ? (
+              <TextField
+                label="Name of the investment (optional)"
+                value={ownName}
+                onChangeText={(v) => setOwnName(v.slice(0, MAX_CATEGORY_NAME))}
+                placeholder="For example Sukanya Samriddhi or chit fund"
+                autoComplete="off"
+              />
+            ) : null}
             <InfoBanner
               tone="info"
               text={
