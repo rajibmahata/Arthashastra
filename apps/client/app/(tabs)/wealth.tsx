@@ -7,10 +7,10 @@ import { formatINR } from "../../lib/format";
 
 export default function Wealth() {
   const router = useRouter();
-  const { data: w } = useView((db) => wealthView(db));
+  const { data: w, loading } = useView((db) => wealthView(db));
   const missing = w ? w.accounts.filter((a) => a.balancePaise === null && !a.isCash).length : 0;
   return (
-    <TabScreen title="Wealth">
+    <TabScreen title="Wealth" loading={loading && !w}>
       {w?.empty ? (
         <EmptyState icon="trending_up" title="Nothing here yet" text="Upload a bank statement, add a CAS statement or your Excel tracker, or let the app read your bank messages. Your balances and holdings will appear here." />
       ) : w ? (

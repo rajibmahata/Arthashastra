@@ -194,7 +194,7 @@ function AccountEditor({ account, onClose }: { account: AccountItem; onClose: ()
 /** S8: the accounts the app knows. Only the last 4 digits are ever typed or stored (CLAUDE.md rule 4). */
 export default function Accounts() {
   const device = useDevice();
-  const { data: accounts } = useView((db, now) => accountList(db, monthOf(new Date(now).toISOString())));
+  const { data: accounts, loading } = useView((db, now) => accountList(db, monthOf(new Date(now).toISOString())));
   const [adding, setAdding] = useState(false);
   const [kind, setKind] = useState<"bank" | "card" | "wallet">("bank");
   const [institution, setInstitution] = useState("");
@@ -226,7 +226,7 @@ export default function Accounts() {
     });
 
   return (
-    <SubScreen title="Accounts and UPI IDs">
+    <SubScreen title="Accounts and UPI IDs" loading={loading && !accounts}>
       <Text variant="body-md" className="text-on-surface-variant">
         Tell the app which accounts, cards and UPI IDs are yours, so moves between them are not counted as spending. Only the last 4 digits are kept.
       </Text>

@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { Card, DayHeader, EmptyState, FilterChips, Hero, HeroChip, SearchField, TabScreen, Text, TxnRow, ActionBanner } from "../../components";
 import { activityList, type ActivityFilter } from "@arthashastra/core/src/views/index";
@@ -24,7 +24,11 @@ export default function Activity() {
   const [chosen, setFilter] = useState<ActivityFilter | null>(null);
   const filter: ActivityFilter = chosen ?? (valid(params.filter) ? params.filter : "all");
   const [query, setQuery] = useState("");
-  const { data: rows } = useView((db) => activityList(db, { filter, query }), [filter, query]);
+  // A link from Home (for example Review) asks for a filter: it wins over an earlier tap on a chip.
+  useEffect(() => {
+    if (valid(params.filter)) setFilter(null);
+  }, [params.filter]);
+  const { data: rows, loading } = useView((db) => activityList(db, { filter, query }), [filter, query]);
   const { data: toLabel } = useView((db) => activityList(db, { filter: "review" }));
   const inPaise = (rows ?? []).filter((t) => t.direction === "credit").reduce((a, t) => a + t.amountPaise, 0);
   const outPaise = (rows ?? []).filter((t) => t.direction === "debit").reduce((a, t) => a + t.amountPaise, 0);
@@ -39,7 +43,7 @@ export default function Activity() {
     d.net += t.direction === "credit" ? t.amountPaise : -t.amountPaise;
   }
   return (
-    <TabScreen title="Activity">
+    <TabScreen title="Activity" loading={loading && !rows}>
       {rows && rows.length > 0 ? (
         <Hero label={filter === "investments" ? "Invested" : filter === "spending" ? "Expenses" : "Money out"} value={formatINR(outPaise, { compact: true })} sub={inPaise > 0 ? `Money in ${formatINR(inPaise, { compact: true })}` : undefined}>
           {inPaise > 0 ? <HeroChip text={`${percent(outPaise, inPaise)} paise out of every 100 that came in`} /> : null}

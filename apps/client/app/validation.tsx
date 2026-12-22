@@ -7,7 +7,7 @@ import { formatDay } from "../lib/format";
 /** S7: what the app could not match, so you know how far to trust the numbers. */
 export default function Validation() {
   const device = useDevice();
-  const { data } = useView((db, now) => ({
+  const { data, loading } = useView((db, now) => ({
     accounts: accountList(db),
     report: device.engine ? reconcileReport({ db, engine: device.engine }) : { statementOnly: [], smsOnly: [] },
     gaps: alertList(db, now).filter((a) => a.kind === "balance_gap"),
@@ -18,7 +18,7 @@ export default function Validation() {
     return list.length ? list.map(([a, b]) => `${formatDay(a, true)} to ${formatDay(b, true)}`).join(", ") : "No statement uploaded yet";
   };
   return (
-    <SubScreen title="Validation status">
+    <SubScreen title="Validation status" loading={loading && !data}>
       {data && data.accounts.length === 0 ? (
         <EmptyState icon="verified_user" title="Nothing to check yet" text="Add an account and upload a statement to see how well your records match the bank." />
       ) : null}

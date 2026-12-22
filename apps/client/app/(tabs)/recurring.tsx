@@ -23,11 +23,11 @@ export default function Recurring() {
   const [view, setView] = useState<"list" | "calendar">("list");
   const [month, setMonth] = useState<string | null>(null);
   const device = useDevice();
-  const { data: r } = useView((db, now) => recurringView(db, now));
+  const { data: r, loading } = useView((db, now) => recurringView(db, now));
   const week = weekAhead(istDay(new Date(device.now()).toISOString()), (r?.upcoming ?? []).map((d) => d.dueOn));
   const { data: cal } = useView((db, now) => dueCalendar(db, month ?? monthOf(new Date(now).toISOString())), [month]);
   return (
-    <TabScreen title="Recurring radar">
+    <TabScreen title="Recurring radar" loading={loading && !r}>
       {r?.empty ? (
         <EmptyState icon="event_repeat" title="Nothing repeats yet" text="After three payments to the same place at a steady gap, Arthashastra spots the pattern and shows it here." />
       ) : r ? (

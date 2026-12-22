@@ -7,7 +7,7 @@ import { unpairOwnMove } from "@arthashastra/core/src/agents/own-moves";
 import { duplicateCandidates, markDuplicate, unmarkDuplicate } from "@arthashastra/core/src/agents/duplicates";
 import { previewRemember } from "@arthashastra/core/src/agents/rules";
 import { categoryOptions, transactionDetail } from "@arthashastra/core/src/views/index";
-import { Card, EmptyState, FormError, Hero, HeroChip, IconTile, InfoBanner, PrimaryButton, SecondaryButton, SectionHeader, ShareRing, Sheet, SubScreen, Text, TextField, ToggleRow } from "../components";
+import { Card, EmptyState, FormError, Hero, HeroChip, IconTile, InfoBanner, Loader, PrimaryButton, SecondaryButton, SectionHeader, ShareRing, Sheet, SubScreen, Text, TextField, ToggleRow } from "../components";
 import { useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
 import { formatDay, formatINR } from "../lib/format";
@@ -34,7 +34,7 @@ export default function Transaction() {
   const router = useRouter();
   const back = backTarget(from, "/activity");
   const device = useDevice();
-  const { data: t } = useView((db) => (id ? transactionDetail(db, id) : null), [id]);
+  const { data: t, loading } = useView((db) => (id ? transactionDetail(db, id) : null), [id]);
   const { data: options } = useView((db) => categoryOptions(db));
   const { data: maybeSame } = useView((db) => (id ? duplicateCandidates(db, id) : []), [id]);
   const [pick, setPick] = useState(false);
@@ -45,8 +45,8 @@ export default function Transaction() {
   const [notes, setNotes] = useState<string | null>(null);
   const { error, run } = useAction();
 
-  if (t === null && device.phase === "ready") return <SubScreen title="Transaction" back={back}><EmptyState icon="receipt_long" title="Not found" text="This transaction is no longer on this device." /></SubScreen>;
-  if (!t) return <SubScreen title="Transaction" back={back}><Text variant="body-md">Loading</Text></SubScreen>;
+  if (t === null && !loading && device.phase === "ready") return <SubScreen title="Transaction" back={back}><EmptyState icon="receipt_long" title="Not found" text="This transaction is no longer on this device." /></SubScreen>;
+  if (!t) return <SubScreen title="Transaction" back={back}><Loader label="Loading this payment" /></SubScreen>;
 
   const preview = chosen && remember && device.env ? previewRemember(device.env, t.id, chosen) : null;
   const nameOf = (key: string) => options?.find((o) => o.key === key)?.name ?? "";

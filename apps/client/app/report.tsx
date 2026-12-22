@@ -13,10 +13,10 @@ export default function Report() {
   const device = useDevice();
   const { month: param } = useLocalSearchParams<{ month?: string }>();
   const month = param && /^\d{4}-\d{2}$/.test(param) ? param : reportMonthFor(device.now());
-  const { data: r } = useView((db, now) => monthlyReport(db, month, now), [month]);
+  const { data: r, loading } = useView((db, now) => monthlyReport(db, month, now), [month]);
   const go = (by: number): void => router.setParams({ month: shiftMonth(month, by) });
   return (
-    <SubScreen title="Monthly report" back="/(tabs)">
+    <SubScreen title="Monthly report" back="/(tabs)" loading={loading && !r}>
       <View className="flex-row items-center justify-between">
         <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => go(-1)} className="h-11 w-11 items-center justify-center rounded-full">
           <Icon name="chevron_left" />

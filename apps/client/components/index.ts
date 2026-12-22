@@ -11,6 +11,7 @@ export * from "./Screen";
 export * from "./PasswordChecklist";
 export * from "./TabScreen";
 export * from "./SubScreen";
+export * from "./WorkBar";
 export * from "./SpendCharts";
 export * from "./WealthParts";
 export * from "./KeyboardScroll";
