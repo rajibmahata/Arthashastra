@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from arthashastra.api.deps import Context, CurrentPrincipal, current_principal
 from arthashastra.api.schemas.auth import DeleteMeIn, MeOut, SessionOut
-from arthashastra.security import auth_service, passwords, recovery
+from arthashastra.db.models import User
+from arthashastra.security import auth_service, recovery
+from arthashastra.security.ratelimit import AUTH_LIMIT, limiter
 
 router = APIRouter(tags=["me"], dependencies=[Depends(current_principal)])
 
@@ -51,11 +53,19 @@ async def revoke_session(session_id: uuid.UUID, p: CurrentPrincipal, c: Context)
 
 
 @router.delete("/me", status_code=204)
-async def delete_me(body: DeleteMeIn, p: CurrentPrincipal, c: Context) -> Response:
+@limiter.limit(AUTH_LIMIT)
+async def delete_me(
+    request: Request, body: DeleteMeIn, p: CurrentPrincipal, c: Context
+) -> Response:
     """Removes the account, wrapped keys, devices and sync records (AC16.2). Needs the auth key,
     so a stolen access token alone cannot erase the account."""
-    if not await passwords.verify_password_async(p.user.password_hash, body.auth_key):
-        raise HTTPException(401, "Not confirmed")
-    await recovery.delete_account(c, p.user)
+    user = await c.db.get(User, p.user.id, with_for_update=True, populate_existing=True)
+    assert user is not None  # noqa: S101 - the principal exists
+    try:
+        await auth_service.confirm_auth_key(c, user, body.auth_key, "account_delete")
+    except auth_service.AuthFailed:
+        await c.db.commit()  # keep the failed-attempt count
+        raise HTTPException(401, "Not confirmed") from None
+    await recovery.delete_account(c, user)
     await c.db.commit()
     return Response(status_code=204)

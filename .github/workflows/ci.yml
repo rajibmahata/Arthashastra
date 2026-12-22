@@ -146,6 +146,7 @@ jobs:
       # Google Chrome is on the runner (the scripts launch channel "chrome"). A skipped test fails the job.
       - name: browser tests
         run: |
+          set -o pipefail  # without it the exit code of tee hides a failed test
           cd services
           uv run pytest tests/integration/test_web_auth_e2e.py -p no:warnings -q -rs | tee ../e2e.log
           ! grep -q SKIPPED ../e2e.log

@@ -7,6 +7,7 @@ import {
   httpAuthApi,
   recoverWithCode as recoverWithCodeFlow,
   refreshSession,
+  resealToAdmin,
   signUp as signUpFlow,
   unlockWithPassword,
   type AuthApi,
@@ -20,6 +21,7 @@ import {
 import { ADMIN_PUBLIC_KEY, API_URL } from "./config";
 import { biometrics } from "./biometrics";
 import { disableBackground } from "./background";
+import { kv } from "./kv";
 import { vaultStore } from "./vault-store";
 
 export type Status = "loading" | "signed-out" | "locked" | "signed-in";
@@ -77,13 +79,25 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
     });
   }, []);
 
+  /** After a sign in: if this app was built with another admin recovery key than the one used last, seal to the new
+   * one. Best effort: a failure is tried again at the next sign in, and never keeps the person out. */
+  const keepAdminKeyCurrent = useCallback(
+    async (s: Session) => {
+      const mark = `arthashastra.adminkey.${s.vault.email}`;
+      if (!ADMIN_PUBLIC_KEY || (await kv.get(mark)) === ADMIN_PUBLIC_KEY) return;
+      if (await resealToAdmin(api, s, ADMIN_PUBLIC_KEY)) await kv.set(mark, ADMIN_PUBLIC_KEY);
+    },
+    [api],
+  );
+
   const open = useCallback(async (s: Session) => {
     await vaultStore.save(s.vault);
     setVault(s.vault);
     setSession(s);
     setPending(null);
     setStatus("signed-in");
-  }, []);
+    void keepAdminKeyCurrent(s).catch(() => undefined);
+  }, [keepAdminKeyCurrent]);
 
   /** A local unlock: the Data Key opens the data; the access token is refreshed if the network allows. */
   const openWith = useCallback(

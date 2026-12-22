@@ -16,6 +16,7 @@ from sqlalchemy import delete, func, select, text
 
 from arthashastra.api.capped import capped_route
 from arthashastra.api.deps import Context, CurrentPrincipal, current_principal
+from arthashastra.api.errors import ProblemError
 from arthashastra.api.schemas.sync import (
     PulledRecord,
     PullOut,
@@ -65,6 +66,25 @@ async def _lock_user(c: Context, user_id: uuid.UUID) -> None:
     )
 
 
+async def _check_quota(c: Context, user_id: uuid.UUID, incoming: int) -> None:
+    """One account cannot fill the disk of the server. A snapshot frees the records it holds."""
+    records = await c.db.scalar(
+        select(func.coalesce(func.sum(SyncRecord.size), 0)).where(SyncRecord.user_id == user_id)
+    )
+    snapshot = await c.db.scalar(
+        select(func.coalesce(func.sum(func.octet_length(SyncSnapshot.ciphertext)), 0)).where(
+            SyncSnapshot.user_id == user_id
+        )
+    )
+    if int(records or 0) + int(snapshot or 0) + incoming > c.settings.sync_quota_mb * 1024 * 1024:
+        raise ProblemError(
+            413,
+            "urn:arthashastra:problem:sync-quota",
+            "Sync storage is full",
+            "This account has used its sync storage on the server.",
+        )
+
+
 @push_router.post("/push", response_model=PushOut)
 @limiter.limit(SYNC_LIMIT)
 async def push(request: Request, body: PushIn, p: CurrentPrincipal, c: Context) -> PushOut:
@@ -92,6 +112,7 @@ async def push(request: Request, body: PushIn, p: CurrentPrincipal, c: Context) 
         )
         await c.db.rollback()
         return PushOut(seqs=list(found), replayed=True)
+    await _check_quota(c, p.user.id, sum(len(r) for r in raws))
     rows = [
         SyncRecord(user_id=p.user.id, device_id=body.device_id, ciphertext=r, size=len(r))
         for r in raws

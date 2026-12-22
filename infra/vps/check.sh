@@ -55,8 +55,8 @@ pre() {
         || warn "no admin recovery public key found in the web bundle: the Admin can help me recover option will be disabled"
     fi
   fi
-  [ -n "${ADMIN_EMAILS:-}" ] && pass "ADMIN_EMAILS set" || warn "ADMIN_EMAILS is empty: nobody gets the admin role at signup, so the admin panel and recovery approval cannot be used"
-  [ "${ALLOW_SIGNUP:-false}" = "true" ] && pass "ALLOW_SIGNUP=true" || warn "ALLOW_SIGNUP=false: signup closes after the first account; testers see an error until you set true"
+  [ -n "${ADMIN_EMAILS:-}" ] && pass "ADMIN_EMAILS set" || warn "ADMIN_EMAILS is empty: on an empty server whoever signs up first becomes the admin"
+  [ "${ALLOW_SIGNUP:-false}" = "true" ] && warn "ALLOW_SIGNUP=true: anyone who reaches the site can create an account. Set false once your testers have joined" || warn "ALLOW_SIGNUP=false: signup closes after the first account; testers see an error until you set true"
   if [ -n "${SMTP_HOST:-}" ]; then
     [ -n "${SMTP_USER:-}" ] && [ -n "${SMTP_PASSWORD:-}" ] && pass "SMTP user and password set" || fail "SMTP_HOST is set but SMTP_USER or SMTP_PASSWORD is empty"
     [ -n "${SMTP_FROM:-}" ] && pass "SMTP_FROM set" || warn "SMTP_FROM is empty: mail is sent from no-reply@localhost and may be rejected"
@@ -79,7 +79,7 @@ post() {
   page="$(curl -s -H "Host: ${APP_DOMAIN}" "$LOCAL/")"
   echo "$page" | grep -q "_expo" && pass "the app is served at /" || fail "/ does not serve the app (placeholder page or wrong WEB_ROOT)"
   hdr="$(curl -sI -H "Host: ${APP_DOMAIN}" "$LOCAL/api/v1/health")"
-  echo "$hdr" | grep -qi "cache-control: no-store" && pass "API answers are not cached" || warn "API Cache-Control header missing"
+  echo "$hdr" | grep -qi "cache-control: no-store" && pass "API answers are not cached" || fail "API Cache-Control header missing: caddy runs an old Caddyfile. Run sh infra/vps/deploy.sh, which starts it fresh"
   if [ -n "${SMTP_HOST:-}" ]; then
     out="$($COMPOSE exec -T api python -c "
 import smtplib, ssl, os

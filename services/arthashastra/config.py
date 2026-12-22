@@ -53,7 +53,8 @@ class Settings(BaseSettings):
     smtp_from: str = "no-reply@localhost"
     # auto: implicit TLS on port 465, STARTTLS on any other port. ssl or starttls force one.
     smtp_security: Literal["auto", "ssl", "starttls"] = "auto"
-    # Comma separated emails that get the admin role at signup.
+    # Comma separated emails. The first of them to sign up becomes the admin; once an admin
+    # exists signup never makes another (cli make-admin does). Empty: the first account.
     admin_emails: str = ""
     # Phase 1 has one user: signup closes after the first account unless this is true.
     allow_signup: bool = False
@@ -62,6 +63,8 @@ class Settings(BaseSettings):
     # The account must hold made up data; an admin can never use it. Clear both after the review.
     review_email: str = ""
     review_code: SecretStr | None = None
+    # Encrypted sync data one account may keep on the server, in MB.
+    sync_quota_mb: int = Field(default=256, ge=32, le=10_000)
     # Only read when llm_enabled is true. The compose network blocks egress by default.
     openai_api_key: SecretStr | None = None
     allowed_origins: str = ""

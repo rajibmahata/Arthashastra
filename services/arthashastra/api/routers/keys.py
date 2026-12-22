@@ -5,24 +5,29 @@ from __future__ import annotations
 import base64
 import re
 
-from fastapi import APIRouter, Depends, HTTPException, Response
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from sqlalchemy import func, select
 
 from arthashastra.api.deps import Context, CurrentPrincipal, FreshPrincipal, current_principal
 from arthashastra.api.schemas.auth import PasswordChangeIn, WrappedKeyIn
 from arthashastra.db.models import User, WrappedKey
 from arthashastra.security import audit, auth_service, recovery
+from arthashastra.security.ratelimit import AUTH_LIMIT, limiter
 
 router = APIRouter(prefix="/keys", tags=["keys"], dependencies=[Depends(current_principal)])
 
 _KIND = re.compile(r"^(passkey:[A-Za-z0-9_\-]{1,64}|code|admin)$")
+MAX_KEYS = 20  # password, code or admin, and one per passkey
 
 
 @router.post("/password", status_code=204)
-async def change_password(body: PasswordChangeIn, p: CurrentPrincipal, c: Context) -> Response:
+@limiter.limit(AUTH_LIMIT)
+async def change_password(
+    request: Request, body: PasswordChangeIn, p: CurrentPrincipal, c: Context
+) -> Response:
     """The device unwrapped the DK with the old key and sends it locked with the new one.
     Data stays readable on every device (AC-K3). Other sessions stay signed in."""
-    user = await c.db.get(User, p.user.id, with_for_update=True)
+    user = await c.db.get(User, p.user.id, with_for_update=True, populate_existing=True)
     assert user is not None  # noqa: S101 - the principal exists
     try:
         await recovery.change_password(
@@ -63,6 +68,11 @@ async def put_key(kind: str, body: WrappedKeyIn, p: FreshPrincipal, c: Context) 
         .with_for_update()
     )
     if row is None:
+        held = await c.db.scalar(
+            select(func.count()).select_from(WrappedKey).where(WrappedKey.user_id == p.user.id)
+        )
+        if (held or 0) >= MAX_KEYS:
+            raise HTTPException(409, "Too many keys are stored")
         c.db.add(WrappedKey(user_id=p.user.id, kind=kind, blob=blob))
     else:
         row.blob = blob

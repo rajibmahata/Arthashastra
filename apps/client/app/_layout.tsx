@@ -13,6 +13,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ThemeProvider } from "../design/theme";
 import { AuthProvider, useAuth } from "../lib/auth-context";
 import "../lib/background"; // registers the background task before anything renders
+import { AutoLock } from "../lib/auto-lock";
 import { DeviceProvider } from "../lib/device";
 import { ThemeChoiceProvider } from "../lib/theme-choice";
 
@@ -63,6 +64,7 @@ export default function RootLayout() {
           {/* Always mounted, so the navigator never remounts; it holds a database only while a session is open. */}
           <DeviceProvider>
             <Gate />
+            <AutoLock />
           </DeviceProvider>
         </AuthProvider>
       </ThemeProvider>

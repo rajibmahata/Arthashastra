@@ -23,7 +23,11 @@ COMPOSE="docker compose --env-file $ENV_FILE -f infra/docker-compose.yml -f infr
 # (same directory), because the web container bind-mounts it. infra/web-dist/downloads (APK) is kept.
 if [ "${WEB_BUILD:-1}" = "1" ]; then
   echo "building web app"
+  # The build runs code from npm packages. It must not see the server keys or the SMTP password, and must not
+  # change the scripts, the compose files or the git hooks that this server runs later.
   docker run --rm -v "$PWD":/repo -w /repo \
+    -v "$PWD/.git":/repo/.git:ro -v "$PWD/infra":/repo/infra:ro \
+    -v /dev/null:/repo/infra/vps/vps.env:ro --tmpfs /repo/secrets \
     -v arthashastra-npm-cache:/root/.npm \
     -e EXPO_NO_TELEMETRY=1 -e CI=1 \
     -e EXPO_PUBLIC_ADMIN_PUBLIC_KEY="${EXPO_PUBLIC_ADMIN_PUBLIC_KEY:-}" \
@@ -40,7 +44,9 @@ fi
 
 # Always start web fresh: if infra/web-dist was ever deleted and re-created (instead of replaced in place),
 # a running container keeps serving the old, empty directory and fails its health check. It only serves static files.
-$COMPOSE rm -sf web >/dev/null 2>&1 || true
+# caddy too: its Caddyfile is mounted as one file, git pull replaces that file, and a container that keeps running
+# still sees the old one. That is how the live site missed the API no-store and CSP headers until 2026-12-22.
+$COMPOSE rm -sf web caddy >/dev/null 2>&1 || true
 $COMPOSE up -d --build --wait --remove-orphans || {
   echo "FAIL: a service did not become healthy. Details:"
   sh infra/vps/check.sh why

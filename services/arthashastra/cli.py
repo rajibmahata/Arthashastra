@@ -61,6 +61,22 @@ async def _revoke_access(settings: Settings) -> None:
     )
 
 
+async def _make_admin(settings: Settings) -> None:
+    keys = Keys.from_settings(settings)
+    email = _ask_email()
+    engine = make_engine(settings)
+    try:
+        async with make_session_factory(engine)() as db:
+            try:
+                await auth_service.make_admin(db, keys, email=email)
+            except auth_service.UserNotFound as exc:
+                raise CliError(str(exc)) from None
+            await db.commit()
+    finally:
+        await engine.dispose()
+    print("This account is now an admin.")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m arthashastra.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -68,11 +84,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         "revoke-access",
         help="delete passkeys and revoke all devices and sessions of a user (email prompted)",
     )
+    sub.add_parser("make-admin", help="give an existing account the admin role (email prompted)")
     args = parser.parse_args(argv)
     configure_logging(stderr=True)
     settings = get_settings()
     actions = {
         "revoke-access": _revoke_access,
+        "make-admin": _make_admin,
     }
     action = actions[args.command]
     try:

@@ -30,8 +30,13 @@ x-app: &app
     SHORTCUT_ENABLED: ${SHORTCUT_ENABLED:-false}
     INBOX_RETENTION_DAYS: ${INBOX_RETENTION_DAYS:-14}
     INBOX_KEEP_FAILED: ${INBOX_KEEP_FAILED:-true}
+    SYNC_QUOTA_MB: ${SYNC_QUOTA_MB:-256}
   secrets: [db_password, master_key, hmac_key, jwt_key]
   security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  # Nothing may reach the disk (rule 1): the root is read only and /tmp is memory.
+  read_only: true
+  tmpfs: ["/tmp:size=64m,mode=1777"]
   networks: [internal]
 
 services:
@@ -52,6 +57,8 @@ services:
       api: { condition: service_healthy }
       web: { condition: service_started }
     security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
     mem_limit: 64m
     networks:
       # Fixed address: the api trusts X-Forwarded-For from this address only (plan M1 D6).
@@ -69,6 +76,8 @@ services:
       timeout: 3s
       retries: 3
     security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
     volumes:
       # WEB_ROOT is the Expo web build (make web puts it in ./web-dist). The default is the placeholder page.
       - ${WEB_ROOT:-./web}:/srv:ro
@@ -81,7 +90,7 @@ services:
     command: >
       sh -c "python -m arthashastra.db.migrate &&
       exec uvicorn arthashastra.api.app:app_factory --factory --host 0.0.0.0 --port 8000 --workers 2
-      --proxy-headers --forwarded-allow-ips=${CADDY_IP:-10.89.47.10}"
+      --no-access-log --proxy-headers --forwarded-allow-ips=${CADDY_IP:-10.89.47.10}"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3).status == 200 else 1)"]
       interval: 10s
@@ -120,6 +129,7 @@ services:
       PGPASSFILE: /tmp/.pgpass
     secrets: [db_password, age_recipient]
     security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     healthcheck:
       test: ["CMD-SHELL", "pgrep -f entrypoint.sh >/dev/null"]
       interval: 60s

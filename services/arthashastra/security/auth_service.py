@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from uuid_utils.compat import uuid7
@@ -48,6 +48,7 @@ LOCK_MAX = timedelta(hours=24)
 FRESH_FOR = timedelta(minutes=5)
 REFRESH_TTL = timedelta(days=30)
 EMAIL_MAX = 254
+MAX_DEVICES = 50  # not revoked; far above real use, it only stops one account filling the table
 
 
 def epoch() -> float:
@@ -76,6 +77,10 @@ class InvalidEmail(ValueError):
 
 
 class PasskeyRejected(Exception):
+    pass
+
+
+class TooManyDevices(Exception):
     pass
 
 
@@ -274,6 +279,19 @@ async def user_count(db: AsyncSession) -> int:
     return int(await db.scalar(select(func.count()).select_from(User)) or 0)
 
 
+async def _admin_exists(db: AsyncSession) -> bool:
+    return bool(await db.scalar(select(func.count()).select_from(User).where(User.role == "admin")))
+
+
+async def _gets_admin(ctx: Ctx, email: str, *, first: bool) -> bool:
+    """Signup does not prove that the email belongs to the person, so it can only ever make the
+    very first admin. Any other admin is made on the server (cli make-admin)."""
+    if await _admin_exists(ctx.db):
+        return False
+    listed = ctx.settings.admin_email_list
+    return email in listed if listed else first
+
+
 async def create_user(
     ctx: Ctx,
     *,
@@ -290,9 +308,8 @@ async def create_user(
     and the Data Key never arrive here, and the server cannot open the wrapped keys."""
     db, keys = ctx.db, ctx.keys
     value = normalise_email(email)
-    first = await user_count(db) == 0
-    if not first and not ctx.settings.allow_signup:
-        raise SignupClosed
+    if not ctx.settings.allow_signup and await user_count(db) > 0:
+        raise SignupClosed  # checked again under the lock; here it saves the argon2 work
     if await find_user(db, keys, value) is not None:
         raise UserExists("A user with this email already exists")
     admin_blob = check_blob(dk_by_admin, sealed=True) if dk_by_admin else None
@@ -303,10 +320,17 @@ async def create_user(
         raise BadKeyBlob("recovery mode and key blobs do not match")
     check_blob(dk_by_password)
     password_hash = await passwords.hash_password_async(auth_key)
+    # One signup at a time from here, so two at once cannot both be the first account.
+    await db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('signup', 0))"))
+    first = await user_count(db) == 0
+    if not first and not ctx.settings.allow_signup:
+        raise SignupClosed
+    if await find_user(db, keys, value) is not None:
+        raise UserExists("A user with this email already exists")
     uid = uuid7()
     dk = generate_data_key()  # server-side key for account fields only (email, TOTP, names)
     secret = totp.new_secret()
-    admin = first or value in ctx.settings.admin_email_list
+    admin = await _gets_admin(ctx, value, first=first)
     user = User(
         id=uid,
         email_enc=encrypt(dk, value, column="users.email_enc"),
@@ -365,6 +389,30 @@ async def wrapped_keys_for(db: AsyncSession, user_id: uuid.UUID, method: str) ->
         select(WrappedKey.kind, WrappedKey.blob).where(WrappedKey.user_id == user_id)
     )
     return {k: b for k, b in rows if k.startswith(wanted)}
+
+
+async def confirm_auth_key(ctx: Ctx, user: User, auth_key: str, reason: str) -> None:
+    """Ask for the password again inside a session. A wrong one counts towards the same lockout
+    as sign in, so a stolen access token cannot be used to guess it. Callers hold the users row
+    lock and commit when this raises."""
+    if _is_locked(user):
+        await audit.record(
+            ctx.db, ctx.keys, action="login_refused_locked", user_id=user.id, ip=ctx.ip
+        )
+        raise AuthFailed
+    if not await passwords.verify_password_async(user.password_hash, auth_key):
+        await _register_failure(ctx, user, reason)
+        raise AuthFailed
+
+
+async def drop_passkeys(db: AsyncSession, user_id: uuid.UUID) -> None:
+    """After a recovery: a passkey someone else added must not keep opening the account."""
+    await db.execute(delete(WebauthnCredential).where(WebauthnCredential.user_id == user_id))
+    await db.execute(
+        delete(WrappedKey).where(
+            WrappedKey.user_id == user_id, WrappedKey.kind.startswith("passkey:")
+        )
+    )
 
 
 async def _revoke_all_sessions(db: AsyncSession, user_id: uuid.UUID, reason: str) -> None:
@@ -483,6 +531,8 @@ async def _is_review_code(ctx: Ctx, user: User, code: str) -> bool:
 
 
 async def _start_session(ctx: Ctx, user: User, method: str) -> IssuedSession:
+    if user.status != "active":
+        raise AuthFailed
     sid = uuid7()
     refresh = f"{sid}.{secrets.token_urlsafe(32)}"
     ctx.db.add(
@@ -532,6 +582,9 @@ def _active(session: Session) -> bool:
 async def refresh(ctx: Ctx, refresh_token: str) -> IssuedSession:
     session = await _session_for_refresh(ctx, refresh_token)
     if session is None or not _active(session):
+        raise AuthFailed
+    user = await ctx.db.get(User, session.user_id)
+    if user is None or user.status != "active":
         raise AuthFailed
     presented = _refresh_hash(ctx.keys, refresh_token)
     if hmac.compare_digest(presented, session.refresh_hash):
@@ -598,7 +651,7 @@ async def principal_from_access(db: AsyncSession, keys: Keys, token: str) -> Pri
     if session is None or session.user_id != uid or not _active(session):
         return None
     user = await db.get(User, uid)
-    if user is None:
+    if user is None or user.status != "active":
         return None
     return Principal(user, session)
 
@@ -803,6 +856,15 @@ async def passkey_authenticate(
     return await _start_session(ctx, user, "passkey")
 
 
+async def make_admin(db: AsyncSession, keys: Keys, *, email: str) -> None:
+    """CLI: give an existing account the admin role."""
+    user = await find_user(db, keys, email, lock=True)
+    if user is None:
+        raise UserNotFound("No user with this email")
+    user.role = "admin"
+    await audit.record(db, keys, action="admin_granted", user_id=user.id, actor="cli")
+
+
 async def revoke_access(db: AsyncSession, keys: Keys, *, email: str) -> dict[str, int]:
     """CLI: delete the passkeys and revoke every device and session of a user (lost or stolen
     device). The password and TOTP are left as they are; use reset-password for those."""
@@ -840,6 +902,13 @@ async def revoke_access(db: AsyncSession, keys: Keys, *, email: str) -> dict[str
 async def add_device(
     ctx: Ctx, user: User, name: str, platform: str = "android"
 ) -> tuple[Device, str]:
+    active = await ctx.db.scalar(
+        select(func.count())
+        .select_from(Device)
+        .where(Device.user_id == user.id, Device.revoked_at.is_(None))
+    )
+    if (active or 0) >= MAX_DEVICES:
+        raise TooManyDevices
     token = f"dev_{secrets.token_urlsafe(32)}"
     device = Device(
         id=uuid7(),
@@ -899,4 +968,5 @@ async def device_by_token(db: AsyncSession, keys: Keys, token: str) -> Device | 
     ).scalar_one_or_none()
     if device is None or device.revoked_at is not None:
         return None
-    return device
+    owner = await db.get(User, device.user_id)
+    return device if owner is not None and owner.status == "active" else None

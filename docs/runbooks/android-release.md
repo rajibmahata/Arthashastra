@@ -20,6 +20,8 @@ The server address and the admin public key are built into the app, so set both 
 
 `ABIS=arm64-v8a` builds for phones only (smaller, faster). The default also builds x86_64 for the emulator.
 
+Screenshots are blocked in the app (CR-059). For a test build that allows them, for example to report a screen problem, add `ARTHA_ALLOW_SCREENSHOTS=1`. Never publish that build.
+
 ## Test build over a USB cable (no server address needed)
 For trying the app on a phone before there is a public server. **Never share this build**: it allows plain HTTP to `localhost`.
 1. Start a database and the API on the computer (port 8765), with `ALLOW_SIGNUP=true`.
