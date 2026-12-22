@@ -318,7 +318,7 @@ try {
   await page.goto(base, { waitUntil: "networkidle" });
   await step("signed out opens the front page with the Android download and data promises", async () => {
     await heading("Know where every rupee goes");
-    for (const text of ["Download for Android", "Why it is not on Google Play", "Your data in short"]) {
+    for (const text of ["Download for Android", "Why is it not on Google Play?", "Your data in short"]) {
       if (!(await page.getByText(text).first().isVisible())) throw new Error(`front page lacks: ${text}`);
     }
     const body = await page.locator("body").innerText();

@@ -16,7 +16,7 @@ export EXPO_PUBLIC_API_URL=https://your-server-address
 export EXPO_PUBLIC_ADMIN_PUBLIC_KEY=<the admin recovery public key>
 bash apps/client/scripts/build-android-release.sh
 ```
-The server address and the admin public key are built into the app, so set both to the real values. Output: `apps/client/android/app/build/outputs/apk/release/app-release.apk` and a `.sha256` file. Copy both to `infra/web-dist/downloads/` as `arthashastra.apk` and `arthashastra.apk.sha256`. The Android install page shows that fingerprint.
+The server address and the admin public key are built into the app, so set both to the real values. Output: `apps/client/android/app/build/outputs/apk/release/app-release.apk`, a `.sha256` file, and a `.version` file (shown on the front page). Copy all three to `infra/web-dist/downloads/` as `arthashastra.apk`, `arthashastra.apk.sha256` and `arthashastra.apk.version`. The Android install page shows that fingerprint.
 
 `ABIS=arm64-v8a` builds for phones only (smaller, faster). The default also builds x86_64 for the emulator.
 

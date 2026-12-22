@@ -8,6 +8,7 @@ The server never builds the APK. You build it on your computer, then copy two fi
 | --- | --- |
 | `arthashastra.apk` | The signed app |
 | `arthashastra.apk.sha256` | Its fingerprint. The site checks this file to decide the APK is real. It must match the APK exactly |
+| `arthashastra.apk.version` | One line such as `0.1.0 (build 1)`, shown on the front page. Optional, but replace it with every new APK or the page shows the old version |
 
 ## Two different places (do not mix them up)
 
@@ -40,18 +41,19 @@ mkdir -p /f/tmp/publish && cd /f/tmp/publish
 cp /e/rajibmahata/Arthashastra/apps/client/android/app/build/outputs/apk/release/app-release.apk arthashastra.apk
 sha256sum arthashastra.apk > arthashastra.apk.sha256
 cat arthashastra.apk.sha256
+cp /e/rajibmahata/Arthashastra/apps/client/android/app/build/outputs/apk/release/app-release.apk.version arthashastra.apk.version
 ```
 
 You should see one line: 64 letters and digits, a space, a star or space, then `arthashastra.apk`.
 
-## 3. Copy both files from your computer to the VPS
+## 3. Copy the files from your computer to the VPS
 
 Run this on your computer, from `F:\tmp\publish` (the files you made in step 2). The part after the colon is the folder on the VPS.
 
 Replace `<user>` with your VPS login. The address is in `docs/DEPLOY-VPS.md`. If you log in with a key file, add `-i <path to your key>` to both commands. Keep the key file private and never commit it.
 
 ```
-scp arthashastra.apk arthashastra.apk.sha256 <user>@167.86.102.41:/opt/arthashastra/infra/web-dist/downloads/
+scp arthashastra.apk arthashastra.apk.version arthashastra.apk.sha256 <user>@167.86.102.41:/opt/arthashastra/infra/web-dist/downloads/
 ```
 
 If the folder does not exist yet, create it first:
@@ -81,7 +83,7 @@ No restart is needed. The web container reads the folder directly. The 404 rule 
 ## Updating the app later
 
 1. Raise `android.versionCode` in `apps/client/app.json` (it is 1 today, so raise it before the first update that people install from the website), build again (step 1).
-2. Make a new `.sha256` (step 2) and copy both files over the old ones (step 3).
+2. Make a new `.sha256` (step 2) and copy the files over the old ones (step 3).
 3. Phones with the app installed take the new file as an update, as long as it is signed with the same key.
 
 A normal server deploy (`git pull && sh infra/vps/deploy.sh`) keeps the `downloads` folder, so the APK is not lost. It is also not in git (the folder is ignored), so a new VPS needs the two files copied again.

@@ -2,8 +2,10 @@ import { useRouter } from "expo-router";
 import { useRef, useState, type ReactNode } from "react";
 import { Linking, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { Card, Icon, IconTile, QrCode, StatusChip, Text, type IconName, type TileTone } from "../../components";
-import { APK_URL, useApk, type ApkStatus } from "../../lib/apk";
+import { useTheme } from "../../design/theme";
+import { APK_URL, useApk, useApkDetails, type ApkStatus } from "../../lib/apk";
 import { RAJIBLABS_URL } from "../../lib/links";
 
 // Copy on this page follows the house style: no apostrophes, and nothing the app does not do.
@@ -22,7 +24,15 @@ const PROMISES = [
   "No ads and no tracking. It helps you budget and plan cash flow. It never tells you what to invest in.",
 ];
 
+const BADGES: { icon: IconName; text: string }[] = [
+  { icon: "phonelink_lock", text: "Works on your device" },
+  { icon: "key", text: "Locked with your password" },
+  { icon: "block", text: "No ads, no tracking" },
+  { icon: "sms_failed", text: "One time codes are never stored" },
+];
+
 const FAQ = [
+  { q: "Why is it not on Google Play?", a: "Arthashastra is a lab product from RajibLabs. There is no budget for a Google Play listing yet, so the app is shared directly from this site and signed by us. Android shows a warning for apps from outside Google Play, and that is expected here. We plan to publish on Google Play as the product grows. Until then, compare the file fingerprint on this page with your download before you install." },
   { q: "Can you see my bank balance?", a: "No. Amounts, merchants and balances are worked out on your own device and locked with your password before anything is sent. The server only holds locked data and has no key to open it." },
   { q: "What if I forget my password?", a: "Your password never leaves your device, so we cannot read it or reset your data for you. Only the recovery option you chose at signup can restore your data." },
   { q: "Does it read my one time codes or personal messages?", a: "Bank messages are read on your phone only to find money messages. One time codes and personal messages are dropped, never stored and never sent." },
@@ -49,8 +59,10 @@ function Heading({ kicker, title, text }: { kicker: string; title: string; text?
 }
 
 /** The one big button of the page. Shown even when the file is not there yet, so nobody wonders where the download went. */
-function DownloadButton({ status }: { status: ApkStatus }) {
+function DownloadButton({ status, size }: { status: ApkStatus; size: string | null }) {
   const ready = status === "ready";
+  const { scheme, color } = useTheme();
+  const [from, to] = scheme === "dark" ? [color("on-primary-container"), color("primary")] : [color("primary-container"), color("primary")];
   return (
     <Pressable
       accessibilityRole="button"
@@ -58,7 +70,19 @@ function DownloadButton({ status }: { status: ApkStatus }) {
       disabled={!ready}
       onPress={() => void Linking.openURL(APK_URL)}
       className={`h-[68px] flex-row items-center gap-3 self-start rounded-full bg-primary pl-3 pr-6 active:opacity-90 ${ready ? "" : "opacity-60"}`}
+      style={ready ? { boxShadow: `0px 10px 28px ${color("primary")}55` } : undefined}
     >
+      <View pointerEvents="none" className="absolute inset-0 overflow-hidden rounded-full">
+        <Svg width="100%" height="100%">
+          <Defs>
+            <LinearGradient id="download" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor={from} />
+              <Stop offset="1" stopColor={to} />
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#download)" />
+        </Svg>
+      </View>
       <View className="h-11 w-11 items-center justify-center rounded-md bg-on-primary/15">
         <Icon name="android" size={28} tone="on-primary" />
       </View>
@@ -67,7 +91,7 @@ function DownloadButton({ status }: { status: ApkStatus }) {
           Download for Android
         </Text>
         <Text variant="label-sm" className="text-on-primary">
-          {status === "missing" ? "Not published on this site yet. Ask the owner for the file" : "Android 8 or newer. Direct download"}
+          {status === "missing" ? "Not published on this site yet. Ask the owner for the file" : ["Free", "Android 8 or newer", size].filter(Boolean).join(" · ")}
         </Text>
       </View>
       {ready ? <Icon name="download" size={24} tone="on-primary" /> : null}
@@ -90,24 +114,40 @@ function QrCard({ small }: { small?: boolean }) {
 }
 
 /** A drawing of the app with made up numbers, so a visitor sees what they get. */
-function PhoneMock() {
+function Floating({ icon, tone, label, className }: { icon: IconName; tone: "success" | "primary"; label: string; className: string }) {
+  return (
+    <View className={`absolute flex-row items-center gap-2 rounded-lg bg-surface-container-lowest px-3 py-2.5 shadow-lg ${className}`}>
+      <Icon name={icon} size={20} tone={tone} />
+      <Text variant="label-lg">{label}</Text>
+    </View>
+  );
+}
+
+function PhoneMock({ floating }: { floating: boolean }) {
   const rows: { icon: IconName; tone: TileTone; name: string; sub: string; amount: string; good?: boolean }[] = [
-    { icon: "restaurant", tone: "warning", name: "Swiggy", sub: "Food and daily", amount: "₹540" },
+    { icon: "restaurant", tone: "warning", name: "Swiggy", sub: "Food · today", amount: "₹540" },
     { icon: "real_estate_agent", tone: "teal", name: "Home Loan EMI", sub: "Due in 3 days", amount: "₹18,500" },
-    { icon: "payments", tone: "success", name: "Salary", sub: "Income", amount: "+₹1.2L", good: true },
+    { icon: "payments", tone: "success", name: "Salary", sub: "Income · 1 Dec", amount: "+₹1.2L", good: true },
   ];
   return (
+    <View>
     <View accessible accessibilityRole="image" accessibilityLabel="A sample screen of the app with made up numbers" className="w-[290px] rounded-[40px] bg-inverse-surface p-2.5">
       <View className="gap-2 rounded-[32px] bg-background p-4">
-        <Text variant="title-md" className="text-primary">
-          Arthashastra
-        </Text>
+        <View className="flex-row items-center justify-between">
+          <Text variant="title-md" className="text-primary">
+            Arthashastra
+          </Text>
+          <Icon name="notifications" size={18} />
+        </View>
         <View className="gap-1 rounded-lg bg-primary-container p-3">
           <Text variant="label-sm" className="text-on-primary-container">
             Left to spend this month
           </Text>
           <Text variant="headline-md" tabular className="text-on-primary-container">
             ₹57,129
+          </Text>
+          <Text variant="label-sm" className="text-on-primary-container">
+            About ₹3,570 a day for 16 days
           </Text>
           <View className="mt-1 h-2 flex-row overflow-hidden rounded-full">
             <View style={{ flex: 11 }} className="bg-inverse-primary" />
@@ -132,6 +172,31 @@ function PhoneMock() {
           </View>
         ))}
       </View>
+    </View>
+      {floating ? (
+        <>
+          <Floating icon="verified_user" tone="success" label="Read on this phone" className="-left-[90px] top-[130px]" />
+          <Floating icon="lock" tone="primary" label="Server stores only locked data" className="-bottom-4 -right-[32px]" />
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+/** The arrow between two places in the data picture, with a made up sample of what travels: unreadable text. */
+function Hop({ wide, label }: { wide: boolean; label: string }) {
+  return (
+    <View className="items-center justify-center gap-1.5 py-1">
+      <View className="flex-row items-center gap-1.5 rounded-md bg-surface-container px-2 py-1">
+        <Icon name="lock" size={14} />
+        <Text variant="mono-sm" className="text-on-surface-variant">
+          x8f2…a91c
+        </Text>
+      </View>
+      <Icon name={wide ? "arrow_forward" : "arrow_upward"} tone="on-surface-variant" />
+      <Text variant="label-sm" className="text-on-surface-variant">
+        {label}
+      </Text>
     </View>
   );
 }
@@ -196,6 +261,8 @@ function Section({ band, children, onLayoutY }: { band?: boolean; children: Reac
 /** The public front page of the web app: what it is, why it can be trusted, how to get the Android app, who makes it. */
 export default function Welcome() {
   const { sha, status } = useApk();
+  const apk = useApkDetails(status);
+  const [howTo, setHowTo] = useState(false);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -205,7 +272,8 @@ export default function Welcome() {
   const mark = (k: string) => (v: number) => {
     y.current[k] = v;
   };
-  const go = (k: string) => () => scroll.current?.scrollTo({ y: Math.max(0, (y.current[k] ?? 0) - 8), animated: true });
+  /* A block inside a section reports its place within that section, so the section offset is added. */
+  const go = (k: string, within?: string) => () => scroll.current?.scrollTo({ y: Math.max(0, (y.current[k] ?? 0) + (within ? (y.current[within] ?? 0) : 0) - 8), animated: true });
 
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
@@ -225,6 +293,11 @@ export default function Welcome() {
                 <Pressable accessibilityRole="link" onPress={go("how")} className="min-h-[44px] justify-center">
                   <Text variant="label-lg" className="text-on-surface-variant">
                     How it works
+                  </Text>
+                </Pressable>
+                <Pressable accessibilityRole="link" onPress={go("data", "how")} className="min-h-[44px] justify-center">
+                  <Text variant="label-lg" className="text-on-surface-variant">
+                    Your data
                   </Text>
                 </Pressable>
                 <Pressable accessibilityRole="link" onPress={go("faq")} className="min-h-[44px] justify-center">
@@ -263,7 +336,7 @@ export default function Welcome() {
               Arthashastra reads your bank messages and statements on your own device, sorts every rupee and reminds you before bills are due. Our server only keeps locked data it cannot open.
             </Text>
             <View className={`gap-4 ${wide ? "flex-row items-center" : ""}`}>
-              <DownloadButton status={status} />
+              <DownloadButton status={status} size={apk.size} />
               {wide && status === "ready" ? <QrCard small /> : null}
             </View>
             <Pressable accessibilityRole="link" onPress={go("how")} className="min-h-[44px] flex-row items-center gap-2 self-start">
@@ -274,16 +347,16 @@ export default function Welcome() {
               <Icon name="arrow_forward" size={20} tone="primary" />
             </Pressable>
             <View className="flex-row flex-wrap gap-2">
-              {["Works on your device", "Locked with your password", "No ads, no tracking", "One time codes are never stored"].map((b) => (
-                <View key={b} className="flex-row items-center gap-1.5 rounded-full bg-surface-container-lowest px-3 py-1.5">
-                  <Icon name="check_circle" size={16} tone="success" />
-                  <Text variant="label-md">{b}</Text>
+              {BADGES.map((b) => (
+                <View key={b.text} className="flex-row items-center gap-1.5 rounded-full bg-surface-container-lowest px-3 py-1.5">
+                  <Icon name={b.icon} size={18} tone="success" />
+                  <Text variant="label-md">{b.text}</Text>
                 </View>
               ))}
             </View>
           </View>
-          <View className="items-center gap-2 self-center">
-            <PhoneMock />
+          <View className="items-center gap-6 self-center">
+            <PhoneMock floating={width >= 1100} />
             <Text variant="label-sm" className="text-on-surface-variant">
               Sample screen with made up numbers
             </Text>
@@ -294,22 +367,12 @@ export default function Welcome() {
           <Heading kicker="How your data moves" title="Your money is read on your phone, not on our server" text="Everything readable stays on devices you own. The server only passes locked data between your phone and your laptop, so there is nothing useful for it to leak." />
           <View className={`gap-3 ${wide ? "flex-row items-stretch" : ""}`}>
             <Node icon="smartphone" tone="teal" title="Your phone" text="Reads messages from bank senders only, sorts every rupee and keeps it in an encrypted database." />
-            <View className="items-center justify-center py-1">
-              <Icon name={wide ? "arrow_forward" : "arrow_upward"} tone="on-surface-variant" />
-              <Text variant="label-sm" className="text-on-surface-variant">
-                Locked
-              </Text>
-            </View>
+            <Hop wide={wide} label="Locked with your key" />
             <Node icon="dns" tone="warning" title="Our server" text="Keeps your login (email and sign in details) and locked data. It has no key to open it, so it never sees your bank accounts, amounts, merchants or balances." />
-            <View className="items-center justify-center py-1">
-              <Icon name={wide ? "arrow_forward" : "arrow_upward"} tone="on-surface-variant" />
-              <Text variant="label-sm" className="text-on-surface-variant">
-                Opened only by you
-              </Text>
-            </View>
+            <Hop wide={wide} label="Opened only by you" />
             <Node icon="laptop_mac" tone="success" title="Your laptop" text="Opens the same locked data with your password, for uploads and a bigger view." />
           </View>
-          <View className={`gap-4 ${wide ? "flex-row" : ""}`}>
+          <View onLayout={(e) => mark("data")(e.nativeEvent.layout.y)} className={`gap-4 ${wide ? "flex-row" : ""}`}>
             <View className="flex-1 rounded-lg bg-surface-container-lowest p-5">
               <View className="flex-row items-center gap-2 pb-1">
                 <Icon name="check_circle" tone="success" />
@@ -369,7 +432,7 @@ export default function Welcome() {
           <Heading kicker="Get the Android app" title="Download it, then check it is really ours" text="The app is shared from this site, not from Google Play yet, so Android will show a warning. Compare the fingerprint below with your download before you install." />
           <View className={`gap-4 ${wide ? "flex-row items-stretch" : ""}`}>
             <View className="flex-1 gap-4 rounded-lg bg-surface-container-lowest p-5">
-              <DownloadButton status={status} />
+              <DownloadButton status={status} size={apk.size} />
               <View className="gap-1">
                 <Text variant="label-md" className="text-on-surface-variant">
                   File fingerprint (SHA-256). It should match what you downloaded
@@ -380,9 +443,41 @@ export default function Welcome() {
                   </Text>
                 </View>
               </View>
-              <View className="gap-1">
-                <Text variant="body-md">Signed by RajibLabs. Needs Android 8 or newer.</Text>
+              <View>
+                {(
+                  [
+                    ["Version", apk.version],
+                    ["Published", apk.published],
+                    ["Size", apk.size],
+                    ["Signed by", "RajibLabs"],
+                    ["Needs", "Android 8 or newer"],
+                  ] as const
+                ).map(([k, v]) =>
+                  v ? (
+                    <View key={k} className="flex-row justify-between gap-4 border-b border-outline-variant py-2">
+                      <Text variant="body-md" className="text-on-surface-variant">
+                        {k}
+                      </Text>
+                      <Text variant="label-lg">{v}</Text>
+                    </View>
+                  ) : null,
+                )}
               </View>
+              <Pressable accessibilityRole="button" accessibilityState={{ expanded: howTo }} onPress={() => setHowTo(!howTo)} className="min-h-[44px] flex-row items-center gap-2 self-start rounded-full border border-outline-variant px-4 active:opacity-80">
+                <Icon name="help" size={18} tone="primary" />
+                <Text variant="label-lg" className="text-primary">
+                  How to check the fingerprint
+                </Text>
+              </Pressable>
+              {howTo ? (
+                <View className="gap-1 rounded-md bg-surface-container-low p-3">
+                  <Text variant="body-md">Work out the SHA-256 of the file you downloaded and compare it with the one above. All 64 characters must match. If they do not, delete the file.</Text>
+                  <Text variant="body-md">The easiest way is on a computer: download the file there, check it, then copy that same file to your phone.</Text>
+                  <Text variant="body-md">On Windows: certutil -hashfile arthashastra.apk SHA256</Text>
+                  <Text variant="body-md">On a Mac: shasum -a 256 arthashastra.apk</Text>
+                  <Text variant="body-md">On Linux: sha256sum arthashastra.apk</Text>
+                </View>
+              ) : null}
               {STEPS.map((s, i) => (
                 <View key={s} className="flex-row gap-3">
                   <Text variant="title-md" className="text-primary">
@@ -403,21 +498,13 @@ export default function Welcome() {
               </View>
             ) : null}
           </View>
-          <Text variant="title-lg" accessibilityRole="header">
-            Why it is not on Google Play
-          </Text>
-          <Card>
-            <Text variant="body-md">
-              Arthashastra is a lab product from RajibLabs. There is no budget for a Google Play listing yet, so the app is shared directly from this site and signed by us. Android shows a warning for apps from outside Google Play, and that is expected here. We plan to publish on Google Play as the product grows. Until then, compare the fingerprint above with your download before you install.
-            </Text>
-          </Card>
         </Section>
 
         <Section>
           <View className={`gap-5 rounded-lg bg-surface-container-lowest p-6 ${wide ? "flex-row items-center" : ""}`}>
             <View className="h-24 w-24 items-center justify-center rounded-full bg-primary-container">
               <Text variant="headline-lg" className="text-on-primary-container">
-                RL
+                RM
               </Text>
             </View>
             <View className="flex-1 gap-2">
@@ -425,7 +512,7 @@ export default function Welcome() {
                 Who makes it
               </Text>
               <Text variant="headline-md" accessibilityRole="header">
-                Built by RajibLabs
+                Built by Rajib Mahata at RajibLabs
               </Text>
               <Text variant="body-md" className="max-w-[720px] text-on-surface-variant">
                 Arthashastra is a small lab product, made first for one person and now shared with a few testers. Accounts are by invitation for now. Ask the owner if you need one.

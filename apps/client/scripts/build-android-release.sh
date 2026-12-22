@@ -21,3 +21,5 @@ cd android
 APK=app/build/outputs/apk/release/app-release.apk
 "$JAVA_HOME/bin/java.exe" -jar "$ANDROID_HOME\\build-tools\\37.0.0\\lib\\apksigner.jar" verify --print-certs "$APK" | grep -E "DN|SHA-256"
 sha256sum "$APK" | tee "$APK.sha256"
+# Shown on the front page next to the download
+node -p 'const e = require("./../app.json").expo; `${e.version} (build ${e.android.versionCode})`' > "$APK.version"
