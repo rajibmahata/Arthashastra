@@ -1,9 +1,10 @@
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { correctLabel, ensureInvestmentCategory, MAX_CATEGORY_NAME, OTHER_INVESTMENT, saveNote, suggestFromMemory } from "@arthashastra/core/src/agents/label";
 import { listOf } from "@arthashastra/core/src/views/flow";
 import { unpairOwnMove } from "@arthashastra/core/src/agents/own-moves";
+import { duplicateCandidates, markDuplicate, unmarkDuplicate } from "@arthashastra/core/src/agents/duplicates";
 import { previewRemember } from "@arthashastra/core/src/agents/rules";
 import { categoryOptions, transactionDetail } from "@arthashastra/core/src/views/index";
 import { Card, EmptyState, FormError, Hero, HeroChip, IconTile, InfoBanner, PrimaryButton, SecondaryButton, SectionHeader, ShareRing, Sheet, SubScreen, Text, TextField, ToggleRow } from "../components";
@@ -13,6 +14,7 @@ import { formatDay, formatINR } from "../lib/format";
 import { categoryLook } from "../lib/categoryIcon";
 import { backTarget } from "../lib/nav";
 
+const SOURCE_NAME: Record<string, string> = { sms: "bank message", statement: "statement", manual: "added by you", excel: "Excel tracker" };
 const LIST_WORDS = { expenses: "Expenses", investments: "Investments", income: "Income", own: "Own", refund: "All" } as const;
 
 const Line = ({ label, value }: { label: string; value: string }) => (
@@ -29,10 +31,12 @@ const Line = ({ label, value }: { label: string; value: string }) => (
 /** S2 and the review step of S1: what the app knows about one payment, why it is labelled so, and a one-tap fix that can be remembered. */
 export default function Transaction() {
   const { id, from } = useLocalSearchParams<{ id?: string; from?: string }>();
+  const router = useRouter();
   const back = backTarget(from, "/activity");
   const device = useDevice();
   const { data: t } = useView((db) => (id ? transactionDetail(db, id) : null), [id]);
   const { data: options } = useView((db) => categoryOptions(db));
+  const { data: maybeSame } = useView((db) => (id ? duplicateCandidates(db, id) : []), [id]);
   const [pick, setPick] = useState(false);
   const [remember, setRemember] = useState(true);
   const [chosen, setChosen] = useState<string | null>(null);
@@ -152,6 +156,53 @@ export default function Transaction() {
               onPress={() => void run(async () => { await unpairOwnMove({ db: device.db!, engine: device.engine! }, t.id); setNote("Both sides are back as normal transactions"); device.refresh(); })}
             />
           </View>
+        </Card>
+      ) : null}
+      {t.duplicateOf ? (
+        <Card>
+          <Text variant="title-md">Marked as a duplicate</Text>
+          <Text variant="body-md" className="mt-1 text-on-surface-variant">
+            This is a copy of the payment to {t.duplicateOf.payee} on {formatDay(t.duplicateOf.day, true)}. It is kept here but not counted, so that payment counts once.
+          </Text>
+          <View className="mt-3 flex-row gap-3">
+            <SecondaryButton label="See the original" onPress={() => router.push({ pathname: "/transaction", params: { id: t.duplicateOf!.id } })} />
+            <SecondaryButton label="Not a duplicate" onPress={() => void run(async () => { await unmarkDuplicate({ db: device.db!, engine: device.engine! }, t.id); setNote("It counts again"); device.refresh(); })} />
+          </View>
+        </Card>
+      ) : null}
+      {t.duplicates.length > 0 ? (
+        <Card>
+          <Text variant="title-md">{t.duplicates.length === 1 ? "1 copy is hidden" : `${t.duplicates.length} copies are hidden`}</Text>
+          <Text variant="body-md" className="mt-1 text-on-surface-variant">
+            The same payment was seen again. Only this record counts.
+          </Text>
+          {t.duplicates.map((d) => (
+            <View key={d.id} className="mt-2 min-h-[44px] flex-row items-center justify-between">
+              <Text variant="body-md">
+                {formatDay(d.day, true)} at {d.time}
+              </Text>
+              <SecondaryButton label="Not a duplicate" onPress={() => void run(async () => { await unmarkDuplicate({ db: device.db!, engine: device.engine! }, d.id); setNote("It counts again"); device.refresh(); })} />
+            </View>
+          ))}
+        </Card>
+      ) : null}
+      {!t.duplicateOf && maybeSame && maybeSame.length > 0 ? (
+        <Card>
+          <Text variant="title-md">Seen twice?</Text>
+          <Text variant="body-md" className="mt-1 text-on-surface-variant">
+            These have the same amount on the same account, close in time. If it is one payment reported twice, mark this one as the copy so it counts once.
+          </Text>
+          {maybeSame.map((c) => (
+            <View key={c.id} className="mt-3 gap-2 border-t border-outline-variant pt-3">
+              <Text variant="body-md">
+                {c.payee}, {formatDay(c.day, true)} at {c.time}
+                {c.sources.length > 0 ? ` (${c.sources.map((x) => SOURCE_NAME[x] ?? x).join(" and ")})` : ""}
+              </Text>
+              <View className="self-start">
+                <SecondaryButton label="Mark this as its duplicate" onPress={() => void run(async () => { await markDuplicate({ db: device.db!, engine: device.engine! }, t.id, c.id); setNote("Marked as a duplicate. It no longer counts"); device.refresh(); })} />
+              </View>
+            </View>
+          ))}
         </Card>
       ) : null}
       <PrimaryButton label={t.categoryName ? "Change category" : "Choose a category"} onPress={() => setPick(true)} />

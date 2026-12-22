@@ -10,7 +10,12 @@ from datetime import date
 import pytest
 
 from arthashastra.parsers.files import FileError, open_document
-from arthashastra.parsers.statements.parse import StatementError, StatementLine, parse_statement
+from arthashastra.parsers.statements.parse import (
+    StatementError,
+    StatementLine,
+    parse_statement,
+    read_statement,
+)
 
 from ..statements import HEADER, ROWS, as_csv, as_pdf, as_xlsx
 
@@ -154,3 +159,110 @@ def test_lines_of_one_day_are_ordered_so_the_last_balance_is_the_latest() -> Non
     one_day_old = [_day(1, 900), _day(1, 800), _day(1, 700)]
     assert same_day_order(one_day_old) == [0, 1, 2]
     assert same_day_order([]) == []
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Transaction Reference",
+        "Transaction Particulars",
+        "Transaction Remarks",
+        "Transaction Narration",
+    ],
+)
+def test_narration_column_under_other_names(label: str) -> None:
+    """A consolidated statement: two digit years, Credit before Debit, a spare blank column,
+    and a zero in the unused amount column."""
+    header = ["Date", label, "", "Ref.No./Chq.No.", "Credit", "Debit", "Balance"]
+    rows = [
+        ["02-12-26", "NEFT/ACME LTD/SALARY", "", "-", "500.00", "0", "1500.00"],
+        ["03-12-26", "UPI/P2M/633512345678/FRESH MART", "", "-", "0", "120.50", "1379.50"],
+    ]
+    for build in (as_csv, as_pdf):
+        found = lines(build(rows, header))
+        assert [(x.direction, x.amount_paise, x.balance_paise) for x in found] == [
+            ("credit", 50000, 150000),
+            ("debit", 12050, 137950),
+        ]
+        assert found[0].date == date(2026, 12, 2)
+        assert found[1].narration == "UPI/P2M/633512345678/FRESH MART"
+
+
+def _csv(rows: list[list[str]]) -> bytes:
+    import csv
+
+    out = io.StringIO()
+    csv.writer(out).writerows(rows)
+    return out.getvalue().encode()
+
+
+_HEAD = ["Date", "Details", "Ref No/Cheque No", "Debit", "Credit", "Balance"]
+_A = ["02/12/2026", "UPI/P2M/633512345678/FRESH MART", "", "120.50", "", "879.50CR"]
+_B = ["03/12/2026", "NEFT/ACME LTD/SALARY", "", "", "5,000.00", "5,879.50CR"]
+
+
+def test_a_summary_row_after_the_last_line_is_not_a_payment() -> None:
+    """A bank adds counts and totals under the table: money, no date, nothing after it."""
+    summary = ["0.00", "2", "1", "120.50", "5,000.00", "5,879.50CR"]
+    found = lines(_csv([_HEAD, _A, _B, ["Summary", "", "", "", "", ""], summary]))
+    assert [(x.direction, x.amount_paise) for x in found] == [("debit", 12050), ("credit", 500000)]
+
+
+def test_money_without_a_date_between_payments_is_still_refused() -> None:
+    stray = ["", "something", "", "100.00", "", ""]
+    with pytest.raises(StatementError, match="unreadable-line"):
+        lines(_csv([_HEAD, _A, stray, _B]))
+
+
+_NO_LABELS = ["", "", "", "", "", "", "Balance"]
+
+
+def _unlabelled(debit_first: bool) -> list[list[str]]:
+    def row(day: str, text: str, out: str, into: str, bal: str) -> list[str]:
+        money = [out, into] if debit_first else [into, out]
+        return [day, day, text, "-", *money, bal]
+
+    return [
+        row("02/12/2026", "UPI/P2M/633512345678/FRESH MART", "120.50", "-", "879.50CR"),
+        row("03/12/2026", "NEFT/ACME LTD/SALARY", "-", "5,000.00", "5,879.50CR"),
+        row("04/12/2026", "ATM WDL SOMEWHERE", "2,000.00", "-", "3,879.50CR"),
+    ]
+
+
+@pytest.mark.parametrize("debit_first", [True, False])
+def test_columns_worked_out_when_the_header_has_no_labels(debit_first: bool) -> None:
+    """The labels of some PDFs are pictures. Date, text and money columns are found from the
+    data and which of the two amount columns is the debit is settled by the running balance."""
+    found = lines(as_pdf(_unlabelled(debit_first), _NO_LABELS))
+    assert [(x.direction, x.amount_paise, x.balance_paise) for x in found] == [
+        ("debit", 12050, 87950),
+        ("credit", 500000, 587950),
+        ("debit", 200000, 387950),
+    ]
+    assert found[0].narration.startswith("UPI/P2M/")
+
+
+def test_unlabelled_columns_are_refused_when_the_balance_cannot_settle_them() -> None:
+    """No balance to check against means the direction would be a guess."""
+    rows = [[*r[:-1], ""] for r in _unlabelled(True)]
+    with pytest.raises(StatementError, match="no-table"):
+        lines(as_pdf(rows, _NO_LABELS))
+
+
+def test_a_second_account_in_one_file_is_set_aside_not_mixed_in() -> None:
+    other = [
+        ["06/11/2026", "LOAN INTEREST", "", "900.00", "", "1,000,900.00DR"],
+        ["30/11/2026", "LOAN EMI", "", "", "900.00", "1,000,000.00DR"],
+    ]
+    data = _csv([_HEAD, _A, _B, _HEAD, *other])
+    document = open_document(data, protected=False, password=None)
+    result = read_statement(document)
+    assert [x.amount_paise for x in result.lines] == [12050, 500000]
+    assert (result.other_sections, result.other_lines) == (1, 2)
+    assert len(lines(data)) == 2  # parse_statement gives the main account only
+
+
+def test_a_header_repeated_on_the_next_page_continues_the_same_account() -> None:
+    data = _csv([_HEAD, _A, _HEAD, _B])
+    assert len(lines(data)) == 2
+    assert read_statement(open_document(data, protected=False, password=None)).other_sections == 0

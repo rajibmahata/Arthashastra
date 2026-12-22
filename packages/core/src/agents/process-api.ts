@@ -54,6 +54,9 @@ export interface StatementResult {
   lines: StatementLineIn[];
   period_from: string;
   period_to: string;
+  /** Other accounts in the same file (a loan next to savings): counted, not imported. Absent from an older server. */
+  other_sections?: number;
+  other_lines?: number;
 }
 
 export interface StatementRequest {

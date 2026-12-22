@@ -6,6 +6,7 @@ import { istDay } from "../agents/ledger";
 import { institutionName } from "../agents/sms-headers";
 import { openAlerts, textFor } from "../agents/alerts";
 import { cashInHand } from "../agents/cash";
+import { duplicatesOf } from "../agents/duplicates";
 import { accountBalance, type BalanceBasis } from "../agents/balances";
 import { netWorth, type NetWorth } from "../agents/portfolio";
 import { EXPENSE, INVESTED, MONEY_IN } from "./flow";
@@ -599,6 +600,19 @@ export interface TransactionDetail {
   balancePaise: number | null;
   /** The other leg of a move between your own accounts, or null. */
   pairedWith: { id: string; account: string | null; day: string } | null;
+  /** Set when this is marked as a copy of another record: it is not counted. */
+  duplicateOf: { id: string; payee: string; day: string } | null;
+  /** Copies of this record that are hidden from the totals. */
+  duplicates: { id: string; day: string; time: string }[];
+}
+
+function duplicateLeg(db: SqlDb, id: unknown): TransactionDetail["duplicateOf"] {
+  if (typeof id !== "string") return null;
+  const o = db.all<Row>(
+    `SELECT t.occurred_at, c.name AS cname, c.alias AS calias FROM transactions t LEFT JOIN counterparties c ON c.id = t.counterparty_id WHERE t.id = ? AND t.deleted = 0`,
+    [id],
+  )[0];
+  return o ? { id, payee: str(o["calias"]) || str(o["cname"]) || "Unknown payee", day: istDay(str(o["occurred_at"])) } : null;
 }
 
 export function transactionDetail(db: SqlDb, id: string): TransactionDetail | null {
@@ -636,6 +650,8 @@ export function transactionDetail(db: SqlDb, id: string): TransactionDetail | nu
     notes: str(t["notes"]),
     balancePaise: typeof t["balance_after_paise"] === "number" ? t["balance_after_paise"] : null,
     pairedWith: pairedLeg(db, t["paired_with"]),
+    duplicateOf: duplicateLeg(db, t["duplicate_of"]),
+    duplicates: duplicatesOf(db, id),
   };
 }
 

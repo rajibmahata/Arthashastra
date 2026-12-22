@@ -30,6 +30,9 @@ export interface StatementReport {
   merged: number;
   periodFrom: string;
   periodTo: string;
+  /** Other accounts the file held (such as a loan), left out of this import, and how many lines they had. */
+  otherAccounts: number;
+  otherLines: number;
 }
 
 export async function lineHash(accountId: string, line: StatementLineIn, occurrence: number): Promise<string> {
@@ -167,6 +170,8 @@ export async function importStatement(
     known: 0,
     created: 0,
     merged: 0,
+    otherAccounts: result.other_sections ?? 0,
+    otherLines: result.other_lines ?? 0,
     periodFrom: result.period_from,
     periodTo: result.period_to,
   };

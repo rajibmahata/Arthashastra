@@ -43,6 +43,7 @@ function line(over: Partial<StatementLineIn> = {}): StatementLineIn {
 class Fake implements ProcessApi {
   lines: StatementLineIn[] = [];
   hint: StatementResult["account_hint"] = undefined;
+  others = { other_sections: 0, other_lines: 0 };
   smsAnswers = new Map<string, ParsedTxn>();
   requests: StatementRequest[] = [];
   async sms(messages: SmsIn[]): Promise<SmsResult[]> {
@@ -68,7 +69,7 @@ class Fake implements ProcessApi {
   async statement(req: StatementRequest): Promise<StatementResult> {
     this.requests.push(req);
     const days = this.lines.map((l) => l.occurred_at.slice(0, 10)).sort();
-    return { ...(this.hint ? { account_hint: this.hint } : {}), lines: this.lines, period_from: days[0]!, period_to: days[days.length - 1]! };
+    return { ...(this.hint ? { account_hint: this.hint } : {}), lines: this.lines, period_from: days[0]!, period_to: days[days.length - 1]!, ...this.others };
   }
 }
 
@@ -108,6 +109,20 @@ beforeEach(async () => {
 });
 
 describe("importing a statement", () => {
+  it("tells you when the file held other accounts, and only the main one is recorded", async () => {
+    api.lines = [line()];
+    api.others = { other_sections: 1, other_lines: 2 };
+    const r = await importStatement(env, account, FILE);
+    expect(r).toMatchObject({ lines: 1, created: 1, otherAccounts: 1, otherLines: 2 });
+    expect(txns()).toHaveLength(1);
+  });
+
+  it("an older server that sends no count means none", async () => {
+    api.lines = [line()];
+    const r = await importStatement(env, account, FILE);
+    expect(r).toMatchObject({ otherAccounts: 0, otherLines: 0 });
+  });
+
   it("records each line once; the same statement again adds nothing (AC2.2 style idempotency)", async () => {
     api.lines = [line(), line({ index: 1, narration: "NEFT CR ACME SALARY", amount_paise: 8500000, direction: "credit", ref_no: "HDFCN1", mode: "neft", counterparty_raw: "ACME", occurred_at: "2026-12-02T12:00:00+05:30" })];
     const first = await importStatement(env, account, FILE);
