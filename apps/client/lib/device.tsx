@@ -28,6 +28,10 @@ interface Device {
   version: number;
   /** "synced", "offline" (the server could not be reached), "local" (demo, nothing to sync with). */
   sync: "syncing" | "synced" | "offline" | "local";
+  /** What the app is busy with in the background ("Reading messages", "Syncing"), or null. Screens show a loader for it. */
+  working: string | null;
+  /** Runs a job and shows `label` as a loader until it ends, even if it fails. */
+  track<T>(label: string, job: () => Promise<T>): Promise<T>;
   now(): number;
   refresh(): void;
   syncNow(): Promise<void>;
@@ -44,6 +48,17 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth();
   const [phase, setPhase] = useState<Phase>("opening");
   const [version, setVersion] = useState(0);
+  const [jobs, setJobs] = useState<{ id: number; label: string }[]>([]);
+  const jobId = useRef(0);
+  const track = useCallback(async <T,>(label: string, job: () => Promise<T>): Promise<T> => {
+    const id = ++jobId.current;
+    setJobs((j) => [...j, { id, label }]);
+    try {
+      return await job();
+    } finally {
+      setJobs((j) => j.filter((x) => x.id !== id));
+    }
+  }, []);
   const [syncState, setSync] = useState<Device["sync"]>(DEMO ? "local" : "syncing");
   const parts = useRef<{ db: SqlDb; engine: SyncEngine; env: LabelEnv; link: SyncLink | null } | null>(null);
   const token = useRef(session?.accessToken ?? "");
@@ -82,13 +97,12 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
         setPhase("ready");
         setVersion((v) => v + 1);
         if (!DEMO)
-          void openingTick(env, session.vault.email, now, link ? { db, engine, dk: session.dk, api: httpInboxApi(fetch as never, API_URL, async () => token.current) } : undefined)
+          void track("Reading your messages", () => openingTick(env, session.vault.email, now, link ? { db, engine, dk: session.dk, api: httpInboxApi(fetch as never, API_URL, async () => token.current) } : undefined))
             .catch(() => undefined)
             .then(() => !cancelled && setVersion((v) => v + 1));
         if (!link) setSync(DEMO ? "local" : "offline");
         else
-          engine
-            .sync()
+          track("Syncing", () => engine.sync())
             .then(() => !cancelled && setSync("synced"))
             .catch(() => !cancelled && setSync("offline"))
             .finally(() => !cancelled && setVersion((v) => v + 1));
@@ -113,30 +127,29 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
       const p = parts.current;
       if (state !== "active" || !p || Date.now() - lastResume.current < 60_000) return;
       lastResume.current = Date.now();
-      void openingTick(p.env, email, now)
-        .then(() => (p.link ? p.engine.sync() : undefined))
+      void track("Reading your messages", () => openingTick(p.env, email, now).then(() => (p.link ? p.engine.sync() : undefined)))
         .catch(() => undefined)
         .then(() => setVersion((v) => v + 1));
     });
     return () => sub.remove();
-  }, [session, now]);
+  }, [session, now, track]);
 
   const syncNow = useCallback(async () => {
     const p = parts.current;
     if (!p) return;
     setSync("syncing");
     try {
-      await p.engine.sync();
+      await track("Syncing", () => p.engine.sync());
       setSync(p.link ? "synced" : "offline");
     } catch {
       setSync("offline");
     }
     setVersion((v) => v + 1);
-  }, []);
+  }, [track]);
 
   const value = useMemo<Device>(
-    () => ({ phase, db: parts.current?.db ?? null, engine: parts.current?.engine ?? null, env: parts.current?.env ?? null, version, sync: syncState, now, refresh, syncNow }),
-    [phase, version, syncState, now, refresh, syncNow],
+    () => ({ phase, db: parts.current?.db ?? null, engine: parts.current?.engine ?? null, env: parts.current?.env ?? null, version, sync: syncState, working: jobs.length > 0 ? jobs[jobs.length - 1]!.label : null, track, now, refresh, syncNow }),
+    [phase, version, syncState, jobs, track, now, refresh, syncNow],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -149,9 +162,31 @@ export function useDevice(): Device {
   return d;
 }
 
-/** Runs a read model over the device database; reads again after every change. */
-export function useView<T>(read: (db: SqlDb, now: number) => T, deps: readonly unknown[] = []): { data: T | null; phase: Phase } {
+const sameDeps = (a: readonly unknown[], b: readonly unknown[]): boolean => a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
+
+/**
+ * Runs a read model over the device database; reads again after every change.
+ *
+ * The read runs just after the screen has drawn, so the loader shows first instead of the whole app freezing.
+ * While it reads again after a change (an edit, a sync) the earlier answer stays on screen, so nothing blanks or
+ * jumps. `data` is null until the first answer, and `loading` is true whenever a read is under way.
+ */
+export function useView<T>(read: (db: SqlDb, now: number) => T, deps: readonly unknown[] = []): { data: T | null; phase: Phase; loading: boolean } {
   const d = useDevice();
-  const data = useMemo(() => (d.db ? read(d.db, d.now()) : null), [d.db, d.version, ...deps]);
-  return { data, phase: d.phase };
+  const [held, setHeld] = useState<{ value: T; deps: readonly unknown[] } | null>(null);
+  const latest = useRef(read);
+  latest.current = read;
+  useEffect(() => {
+    if (!d.db) {
+      setHeld(null);
+      return undefined;
+    }
+    const db = d.db;
+    const timer = setTimeout(() => {
+      setHeld({ value: latest.current(db, d.now()), deps });
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [d.db, d.version, ...deps]);
+  const current = held && sameDeps(held.deps, deps) ? held.value : null;
+  return { data: current, phase: d.phase, loading: !!d.db && (held === null || !sameDeps(held.deps, deps)) };
 }

@@ -8,13 +8,13 @@ const DAY_MS = 86_400_000;
 
 export default function Alerts() {
   const device = useDevice();
-  const { data: alerts } = useView((db, now) => alertList(db, now));
+  const { data: alerts, loading } = useView((db, now) => alertList(db, now));
   const act = async (run: () => Promise<void>): Promise<void> => {
     await run();
     device.refresh();
   };
   return (
-    <SubScreen title="Alerts" back="/(tabs)">
+    <SubScreen title="Alerts" back="/(tabs)" loading={loading && !alerts}>
       {alerts && alerts.length === 0 ? (
         <EmptyState icon="notifications" title="No alerts" text="Due dates, price changes and low balances show up here." />
       ) : alerts ? (

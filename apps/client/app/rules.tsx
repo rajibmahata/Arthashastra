@@ -7,10 +7,10 @@ import { useDevice, useView } from "../lib/device";
 /** S9: the rules you made by fixing labels, and the categories the app uses. */
 export default function Rules() {
   const device = useDevice();
-  const { data } = useView((db) => ({ rules: device.env ? userRuleList(device.env) : [], groups: categoryGroups(db) }));
+  const { data, loading } = useView((db) => ({ rules: device.env ? userRuleList(device.env) : [], groups: categoryGroups(db) }));
   const { error, run } = useAction();
   return (
-    <SubScreen title="Categories and rules">
+    <SubScreen title="Categories and rules" loading={loading && !data}>
       <Text variant="title-lg">Your rules</Text>
       <Text variant="body-md" className="text-on-surface-variant">
         A rule is made when you fix a label and choose to remember it. Switch one off to stop it for new payments. Deleting a rule keeps the labels it already gave.

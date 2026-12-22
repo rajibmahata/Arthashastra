@@ -31,7 +31,7 @@ export default function Home() {
   const device = useDevice();
   const current = monthOf(new Date(device.now()).toISOString());
   const [month, setMonth] = useState(current);
-  const { data: h } = useView((db, now) => homeView(db, month, now), [month]);
+  const { data: h, loading } = useView((db, now) => homeView(db, month, now), [month]);
   const { data: daily } = useView((db, now) => dailySpend(db, month, now), [month]);
   const { data: cats } = useView((db) => categorySpend(db, month), [month]);
   const { data: nw } = useView((db) => needsAndWants(db, month), [month]);
@@ -66,7 +66,7 @@ export default function Home() {
   const spotted = (unusual?.length ?? 0) + (h?.insights.length ?? 0) + (tips?.length ?? 0);
 
   return (
-    <TabScreen title="Home">
+    <TabScreen title="Home" loading={loading && !h}>
       {h?.empty ? (
         <EmptyState icon="account_balance_wallet" title="No money moves yet" text="Add a bank statement or let the Android app read your bank messages. Everything stays on your devices.">
           <PrimaryButton label="Add a source" onPress={() => router.push("/sources")} />
@@ -92,6 +92,14 @@ export default function Home() {
               { label: "Ask", icon: "auto_awesome", tone: "warning", onPress: () => router.navigate("/ask") },
             ]}
           />
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Text variant="label-md" className="text-on-surface-variant">
+              See all
+            </Text>
+            <ChipButton label="Expenses" onPress={() => router.push({ pathname: "/activity", params: { filter: "spending" } })} />
+            <ChipButton label="Income" onPress={() => router.push({ pathname: "/activity", params: { filter: "income" } })} />
+            <ChipButton label="Investments" onPress={() => router.push({ pathname: "/activity", params: { filter: "investments" } })} />
+          </View>
           {spotted > 0 ? (
             <>
               <View className="flex-row items-center justify-between">

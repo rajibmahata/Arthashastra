@@ -6,7 +6,7 @@ import { ProcessHttpError, type ExcelMapping } from "@arthashastra/core/src/agen
 import { importCas, importExcel, proposeExcel, saveMapping, savedMapping, NoMapping } from "@arthashastra/core/src/agents/portfolio";
 import { AccountMismatch, importStatement, NeedAccount } from "@arthashastra/core/src/agents/statement";
 import { accountList } from "@arthashastra/core/src/views/index";
-import { Card, FilterChips, FormError, HeroChip, Icon, IconTile, InfoBanner, PrimaryButton, SecondaryButton, SubScreen, Text, TextField, ToggleRow } from "../components";
+import { Card, FilterChips, FormError, HeroChip, Icon, IconTile, InfoBanner, Loader, PrimaryButton, SecondaryButton, SubScreen, Text, TextField, ToggleRow } from "../components";
 import { pickNamedFile, useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
 import { formatDay, formatINR } from "../lib/format";
@@ -231,6 +231,7 @@ export default function Upload() {
             </Card>
           )}
           <FormError message={error} />
+          {busy ? <Loader label="Reading your file, then labelling and checking it. This can take a minute" /> : null}
           <PrimaryButton label={kind === "excel" && proposal ? "Use these columns and import" : kind === "excel" && !hasMapping ? "Find the columns" : "Read the file"} loading={busy} disabled={!file} onPress={() => void go()} />
         </>
       )}

@@ -13,3 +13,12 @@ export function backTarget(from: unknown, fallback: string): string {
 export function activityHref(filter: string): string {
   return filter === "all" ? "/activity" : `/activity?filter=${encodeURIComponent(filter)}`;
 }
+
+/**
+ * Back to the screen that opened this one, keeping its place (filter, scroll position). When there is no history
+ * (the page was opened straight from a link) it goes to the fallback instead.
+ */
+export function goBack(router: { canGoBack(): boolean; back(): void; replace(href: never): void }, fallback: string): void {
+  if (router.canGoBack()) router.back();
+  else router.replace(fallback as never);
+}
