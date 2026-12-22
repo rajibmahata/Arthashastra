@@ -66,6 +66,8 @@ A schema test fails if any server table gains a column for amounts, merchants, t
 
 `transactions.paired_with` (text, synced): the id of the other leg of a move between two own accounts, or `-` when the owner said it is not an own move. Own moves never count in spending or income (V4).
 
+`transactions.duplicate_of` (text, synced, device schema v7): the id of the record this one is a copy of, or null. A duplicate keeps `status = 'excluded'`, so spending, income and investment totals count the payment once, and it stays linked to its message so reading messages again does not recreate it. Set automatically only for identical twin messages (same sender, same text, within 10 minutes, same account and amount) and by hand from the payment details; "Not a duplicate" clears it. A copy of a copy points at the original.
+
 ## Device migration 5 (CR-025 step 2)
 
 `accounts.source` (text, `sms` when the app added it) and `accounts.needs_review` (0 or 1, 1 until the owner keeps it). New synced table `ignored_accounts` (`institution`, `last4`, `kind`): an account the owner deleted, so a later message does not add it again. Only a bank name and 4 digits, never a full number.

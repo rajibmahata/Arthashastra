@@ -95,6 +95,7 @@ export default function Upload() {
           setConfirmMismatch(false);
           await finish([
             ...(r.accountAdded ? ["Added a new account from the statement. Check it in Accounts: you can keep, change or delete it"] : []),
+            ...(r.otherAccounts > 0 ? [`This file also held ${r.otherAccounts === 1 ? "another account" : `${r.otherAccounts} other accounts`} (${r.otherLines} lines, such as a loan). ${r.otherAccounts === 1 ? "It was" : "They were"} not imported, because only the account with the most lines is read at a time`] : []),
             `${r.lines} lines read, covering ${formatDay(r.periodFrom, true)} to ${formatDay(r.periodTo, true)}`,
             `${r.created} new, ${r.merged} matched a bank message, ${r.known} were already here`,
           ]);

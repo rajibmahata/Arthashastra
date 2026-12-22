@@ -67,6 +67,10 @@ const v6: string[] = [
   `CREATE TABLE device_flags (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
 ];
 
+// v7 (CR-053): the record a duplicate copies. A duplicate is kept but excluded, so one payment counts once and the
+// message it came from stays known (re-reading it does not bring it back).
+const v7: string[] = [`ALTER TABLE transactions ADD COLUMN duplicate_of TEXT`];
+
 export const MIGRATIONS: Migration[] = [
   { version: 1, statements: v1 },
   { version: 2, statements: v2 },
@@ -74,6 +78,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 4, statements: v4 },
   { version: 5, statements: v5 },
   { version: 6, statements: v6 },
+  { version: 7, statements: v7 },
 ];
 
 /** Tables whose rows travel in change records. sync_state and sync_outbox never do. */

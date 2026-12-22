@@ -83,6 +83,10 @@ class StatementOut(BaseModel):
     lines: list[StatementLineOut]
     period_from: date
     period_to: date
+    # A file with several accounts (savings and a loan, say): the lines are the main
+    # account, and the others are only counted so the owner is told what was left out.
+    other_sections: int = Field(default=0, ge=0)
+    other_lines: int = Field(default=0, ge=0)
 
 
 class UserRuleIn(_In):

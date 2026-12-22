@@ -136,6 +136,15 @@ def _field(name: str) -> str | None:
         "transaction description",
     ):
         return "narration"
+    # "Transaction Reference", "Transaction Particulars" and the like: the text of the
+    # payment, not a date or an amount.
+    if name.startswith("transaction ") and words & {
+        "reference",
+        "particulars",
+        "remarks",
+        "narration",
+    }:
+        return "narration"
     if "ref" in name.split() or name.startswith(("chq", "cheque", "ref")):
         return "ref"
     if "balance" in name:
@@ -389,27 +398,54 @@ def _has_money(row: Row, columns: dict[str, int]) -> bool:
     return False
 
 
-def _lines(rows: Iterable[Row], card: bool) -> list[StatementLine]:
+def _continues(before: StatementLine, line: StatementLine) -> bool:
+    """Whether ``line`` can follow ``before`` in one account (either order), or cannot be told."""
+    if before.balance_paise is None or line.balance_paise is None:
+        return True
+    return _follows(line.balance_paise, before.balance_paise, line) or _follows(
+        before.balance_paise, line.balance_paise, before
+    )
+
+
+def _sections(rows: Iterable[Row], card: bool) -> list[list[StatementLine]]:
+    """The lines of each account in the file. A header that comes again starts a new account
+    only when the first line under it does not follow from the last line above it (a next page
+    does)."""
     columns: dict[str, int] | None = None
-    lines: list[StatementLine] = []
+    sections: list[list[StatementLine]] = [[]]
+    fresh = False  # a header was just seen: the next line may start another account
+    stray: StatementError | None = None  # money without a date: an error only if payments follow it
     for row in rows:
         header = _columns(row)
         if header:
             columns = header
+            fresh = bool(sections[-1])
             continue
         if columns is None or len(row) <= max(columns["date"], columns["narration"]):
             continue
+        lines = sections[-1]
         day = _date(row[columns["date"]])
         if day is not None:
             line = _line(row, columns, day, card)
             if line is not None:
+                if stray is not None:
+                    raise stray
+                if fresh and lines and not _continues(lines[-1], line):
+                    sections.append([])
+                    lines = sections[-1]
+                fresh = False
                 lines.append(line)
             continue
         words = [_text(row[columns["narration"]]), next((_text(c) for c in row if _text(c)), "")]
         footer = any(_FOOTER.match(w) for w in words)
         if _has_money(row, columns):
             if not footer:
-                raise StatementError("unreadable-line")
+                # Words in the text column: a payment that lost its date, refused at once.
+                # Only numbers there (counts and totals under the table) is a summary row,
+                # harmless after the last payment.
+                if re.search(r"[A-Za-z]", words[0]):
+                    raise StatementError("unreadable-line")
+                stray = stray or StatementError("unreadable-line")
             continue
         filled = [i for i, c in enumerate(row) if _text(c)]
         if lines and filled == [columns["narration"]] and not footer:
@@ -418,7 +454,82 @@ def _lines(rows: Iterable[Row], card: bool) -> list[StatementLine]:
             lines[-1] = replace(lines[-1], narration=joined)
     if columns is None:
         raise StatementError("no-table")
-    return lines
+    if stray is not None and not any(sections):
+        raise stray  # nothing was read, so the odd row is the reason
+    return [x for x in sections if x]
+
+
+def _is_amount(value: object) -> bool:
+    try:
+        return _money(value) is not None
+    except StatementError:
+        return False
+
+
+def _unlabelled_headers(rows: list[Row]) -> list[Row]:
+    """Header rows to try for a table whose column names are not text (some PDFs draw them as
+    pictures). The date, the payment text and the money columns come from the data. Which of the
+    two amount columns is the debit cannot be seen, so both are offered, debit first."""
+    dated = [r for r in rows if any(_date(c) is not None for c in r)]
+    if len(dated) < 2:
+        return []
+    width = max({len(r) for r in dated}, key=lambda w: sum(len(r) == w for r in dated))
+    body = [r for r in dated if len(r) == width]
+    first = [next(i for i, c in enumerate(r) if _date(c) is not None) for r in body]
+    date_col = max(set(first), key=first.count)
+    text_col = next(
+        (
+            i
+            for i in range(date_col + 1, width)
+            if _date(body[0][i]) is None
+            and all(re.search(r"[A-Za-z]{3}", _text(r[i])) for r in body)
+        ),
+        None,
+    )
+    if text_col is None:
+        return []
+    tail = [
+        i
+        for i in range(text_col + 1, width)
+        if all(_is_amount(r[i]) or _text(r[i]) in ("", "-") for r in body)
+    ]
+    if (
+        len(tail) < 3
+        or tail[-3:] != list(range(width - 3, width))
+        or not all(_is_amount(r[width - 1]) for r in body)
+    ):
+        return []
+    out, into, balance = width - 3, width - 2, width - 1
+    ref = text_col + 1 if text_col + 1 < out else None
+    candidates: list[Row] = []  # lists of labels
+    for debit, credit in ((out, into), (into, out)):
+        header: list[object] = [""] * width
+        header[date_col], header[text_col] = "Date", "Narration"
+        header[debit], header[credit], header[balance] = "Debit", "Credit", "Balance"
+        if ref is not None:
+            header[ref] = "Ref No"
+        candidates.append(header)
+    return candidates
+
+
+def _all_sections(rows_in: Iterable[Row], card: bool) -> list[list[StatementLine]]:
+    rows = list(rows_in)
+    if any(_columns(r) for r in rows):
+        return _sections(rows, card)
+    for header in _unlabelled_headers(rows):
+        try:
+            found = _sections([header, *rows], card)
+        except StatementError:
+            continue
+        # Without labels the debit column is only believed when the running balance proves it.
+        biggest = max(found, key=len)
+        if len(biggest) >= 2 and all(x.balance_paise is not None for x in biggest):
+            try:
+                _check_balances(biggest)
+            except StatementError:
+                continue
+            return found
+    raise StatementError("no-table")
 
 
 def _follows(balance: int, before: int, line: StatementLine) -> bool:
@@ -462,16 +573,32 @@ def same_day_order(lines: list[StatementLine]) -> list[int]:
     return position
 
 
-def parse_statement(document: Document, *, card: bool = False) -> list[StatementLine]:
-    """``card``: an amount without a Dr or Cr mark is a purchase."""
+@dataclass(frozen=True)
+class Statement:
+    """The main account of a file, and how much else it held (other accounts, such as a loan)."""
+
+    lines: list[StatementLine]
+    other_sections: int = 0
+    other_lines: int = 0
+
+
+def read_statement(document: Document, *, card: bool = False) -> Statement:
+    """``card``: an amount without a Dr or Cr mark is a purchase. A file with several accounts
+    gives the one with the most lines; the rest are counted so the owner is told, never dropped."""
     read = {"csv": _delimited, "xlsx": _sheets, "pdf": _pages}[document.kind]
-    lines = _lines(read(document.data), card)
-    if not lines:
+    sections = _all_sections(read(document.data), card)
+    if not sections:
         raise StatementError("no-lines")
-    if len(lines) > MAX_ROWS:
+    main = max(sections, key=len)
+    if sum(len(x) for x in sections) > MAX_ROWS:
         raise StatementError("too-many-lines")
-    _check_balances(lines)
-    return lines
+    _check_balances(main)
+    others = [x for x in sections if x is not main]
+    return Statement(main, len(others), sum(len(x) for x in others))
+
+
+def parse_statement(document: Document, *, card: bool = False) -> list[StatementLine]:
+    return read_statement(document, card=card).lines
 
 
 # Cell readers shared with the Excel tracker import (parsers/excel).

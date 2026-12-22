@@ -61,9 +61,10 @@ from arthashastra.parsers.sms.parse import Ignored, ParsedSms, parse_sms
 from arthashastra.parsers.statements.counterparty import counterparty_of
 from arthashastra.parsers.statements.header import AccountHint, read_header
 from arthashastra.parsers.statements.parse import (
+    Statement,
     StatementError,
     StatementLine,
-    parse_statement,
+    read_statement,
     same_day_order,
 )
 from arthashastra.security import auth_service
@@ -152,10 +153,10 @@ def _problem(code: str, reason: str | None = None) -> ProblemError:
 
 def _read(
     data: bytes, protected: bool, password: str | None, card: bool
-) -> tuple[list[StatementLine], AccountHint]:
+) -> tuple[Statement, AccountHint]:
     try:
         document = open_document(data, protected=protected, password=password)
-        return parse_statement(document, card=card), read_header(document)
+        return read_statement(document, card=card), read_header(document)
     except FileError as exc:
         raise _problem(exc.code) from None
     except StatementError as exc:
@@ -218,9 +219,10 @@ async def process_statement(
     if password and not password_protected:
         raise HTTPException(422, "Send a password only for a password protected file")
     data = await file.read()
-    lines, hint = await anyio.to_thread.run_sync(
+    statement, hint = await anyio.to_thread.run_sync(
         _read, data, password_protected, password, card, limiter=_PARSING
     )
+    lines = statement.lines
     order = same_day_order(lines)
     return StatementOut(
         account_hint=AccountHintOut(
@@ -229,6 +231,8 @@ async def process_statement(
         lines=[_line_out(i, line, order[i]) for i, line in enumerate(lines)],
         period_from=min(line.date for line in lines),
         period_to=max(line.date for line in lines),
+        other_sections=statement.other_sections,
+        other_lines=statement.other_lines,
     )
 
 

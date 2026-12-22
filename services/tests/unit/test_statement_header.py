@@ -146,3 +146,20 @@ def test_an_unreadable_header_is_an_empty_answer_not_an_error() -> None:
     from arthashastra.parsers.files import Document
 
     assert read_header(Document("pdf", b"not a pdf")) == AccountHint(None, None, "bank")
+
+
+def test_a_credit_card_row_in_an_account_summary_does_not_make_it_a_card_statement() -> None:
+    """A consolidated bank statement lists products, among them credit cards. It is still a bank file."""
+    text = (
+        "State Bank of India\nCustomer summary\nDeposit Accounts 2\nCredit Cards 0\nLoan Accounts 1"
+    )
+    assert hint_from_text(text).kind == "bank"
+    assert (
+        hint_from_text("HDFC Bank Credit Card Statement\nCard No: 4000 XXXX XXXX 1234").kind
+        == "card"
+    )
+
+
+def test_a_fraud_warning_that_names_card_numbers_does_not_make_it_a_card_statement() -> None:
+    text = "State Bank of India\nDO NOT SHARE YOUR ATM, DEBIT/CREDIT CARD NUMBER, PIN AND OTP WITH ANYONE"
+    assert hint_from_text(text).kind == "bank"

@@ -19,6 +19,7 @@ export * from "./balances";
 export * from "./savings";
 export * from "./unusual";
 export * from "./cash";
+export * from "./duplicates";
 export { institutionName } from "./sms-headers";
 export * from "./pipeline";
 export * from "./portfolio";

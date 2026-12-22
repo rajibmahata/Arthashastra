@@ -109,8 +109,11 @@ _ACCOUNT = re.compile(
     _I,
 )
 _CARD = re.compile(r"card\s*(?:no|number|num|#)\.?\s*[:\-]?\s*([0-9xX*•\- ]{8,26})", _I)
+# Not a bare "credit card": an account summary lists credit cards as a product row.
 _IS_CARD = re.compile(
-    r"credit\s*card|card\s*statement|statement\s*of\s*card|card\s*(?:no|number)", _I
+    r"credit\s*card\s*(?:statement|bill)|card\s*statement|statement\s*of\s*card"
+    r"|card\s*(?:no|number|num|#)\.?\s*[:\-]\s*[0-9xX*\u2022]",
+    _I,
 )
 
 

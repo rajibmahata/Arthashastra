@@ -54,7 +54,7 @@ Money fields are integer paise. Errors are problem+json. OpenAPI is the contract
 | Method | Path | Body | Returns |
 | --- | --- | --- | --- |
 | POST | /process/sms | `{messages:[{sender, body, received_at}], rules_snapshot, own_ids_hashes}` max 500 | Parsed + classified transactions or parse_failed reasons |
-| POST | /process/statement | multipart file + password? + bank hint + rules_snapshot | Rows (parsed + classified), plus `account_hint` {bank, last4, kind} read from the statement header (CR-028). Only the bank name and the last 4 digits ever leave the parser |
+| POST | /process/statement | multipart file + password? + bank hint + rules_snapshot | Rows (parsed + classified), plus `account_hint` {bank, last4, kind} read from the statement header (CR-028). Only the bank name and the last 4 digits ever leave the parser A file holding several accounts (savings and a loan) returns the one with the most lines, plus `other_sections` and `other_lines` counting what was left out. A table whose column names are not text is read from the data, and the debit and credit columns are only trusted when the running balance proves them. |
 | POST | /process/cas | multipart file + password | Instruments, holdings, investment transactions, `checks` (each total the statement prints against what was read, integer paise) |
 | POST | /process/excel | multipart file + mapping? | Column proposal or mapped rows |
 | POST | /process/classify | `{transactions:[minimal fields], rules_snapshot}` | Labels with rule_id and confidence |
