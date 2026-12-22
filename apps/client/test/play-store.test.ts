@@ -1,0 +1,31 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { DELETE_ACCOUNT_PATH, PRIVACY_PATH } from "../lib/links";
+import { SMS_DISCLOSURE } from "../lib/sms-disclosure";
+
+const read = (path: string): string => readFileSync(join(__dirname, "..", path), "utf8");
+
+describe("Google Play release settings", () => {
+  const { expo } = JSON.parse(read("app.json")) as {
+    expo: { android: { versionCode: number; permissions: string[]; blockedPermissions: string[] } };
+  };
+
+  it("ships a newer build than the site APK, without the permissions it does not use", () => {
+    expect(expo.android.versionCode).toBeGreaterThan(1);
+    for (const p of ["SYSTEM_ALERT_WINDOW", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE"]) {
+      expect(expo.android.blockedPermissions).toContain(`android.permission.${p}`);
+    }
+  });
+
+  it("has the public pages that the app and the store listing link to", () => {
+    for (const path of [PRIVACY_PATH, DELETE_ACCOUNT_PATH]) expect(read(`public${path}`)).toContain("Arthashastra");
+  });
+
+  it("says what is read and sent before asking for messages, in house style", () => {
+    const text = [SMS_DISCLOSURE.title, ...SMS_DISCLOSURE.points].join(" ");
+    expect(text).toContain("SMS");
+    expect(text).toContain("payee name");
+    expect(text).not.toMatch(/['’]/);
+  });
+});

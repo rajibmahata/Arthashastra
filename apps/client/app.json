@@ -3,7 +3,7 @@
     "name": "Arthashastra",
     "slug": "arthashastra",
     "scheme": "arthashastra",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "platforms": [
@@ -38,6 +38,7 @@
         {
           "android": {
             "minSdkVersion": 26,
+            "targetSdkVersion": 36,
             "extraProguardRules": "-keep class androidx.work.impl.** { *; }\n-keep class * extends androidx.room.RoomDatabase { <init>(); }"
           }
         }
@@ -48,12 +49,17 @@
     ],
     "android": {
       "package": "in.rajiblabs.arthashastra",
-      "versionCode": 1,
+      "versionCode": 2,
       "permissions": [
         "READ_SMS",
         "RECEIVE_SMS",
         "POST_NOTIFICATIONS",
         "USE_BIOMETRIC"
+      ],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
       "allowBackup": false,
       "adaptiveIcon": {

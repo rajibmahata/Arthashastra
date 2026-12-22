@@ -1,6 +1,6 @@
 import { Link, useRouter } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { FormError, Icon, PrimaryButton, PrivacyNote, Screen, Text, TextField } from "../../components";
 import { useAuth } from "../../lib/auth-context";
 import { useSubmit } from "../../lib/use-submit";
@@ -33,11 +33,14 @@ export default function SignIn() {
               </Text>
             </Link>
           </View>
-          <Link href="/welcome" accessibilityRole="link">
-            <Text variant="label-md" className="text-primary">
-              What is Arthashastra? Get the Android app
-            </Text>
-          </Link>
+          {/* Web only: a store build must not lead to an APK download. */}
+          {Platform.OS === "web" ? (
+            <Link href="/welcome" accessibilityRole="link">
+              <Text variant="label-md" className="text-primary">
+                What is Arthashastra? Get the Android app
+              </Text>
+            </Link>
+          ) : null}
           <View className="flex-row items-center gap-1">
             <Icon name="lock" size={14} />
             <Text variant="body-sm" className="text-on-surface-variant">
