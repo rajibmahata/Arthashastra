@@ -1,10 +1,12 @@
-import { SHORTCUT_ENABLED } from "../lib/config";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { View } from "react-native";
-import { Card, GroupLabel, Hero, HeroChip, NavRow, SecondaryButton, SourceRow, SubScreen, Text } from "../components";
+import { Linking, View } from "react-native";
+import { Card, GroupLabel, Hero, HeroChip, NavRow, PrimaryButton, SecondaryButton, SourceRow, SubScreen, Text } from "../components";
 import { useAuth } from "../lib/auth-context";
+import { API_URL, SHORTCUT_ENABLED } from "../lib/config";
 import { useDevice } from "../lib/device";
+import { PRIVACY_PATH } from "../lib/links";
+import { SMS_DISCLOSURE } from "../lib/sms-disclosure";
 import { hasSmsPermission, importSms, requestSmsPermission, rereadAllSms, smsSupported } from "../lib/sms";
 import { openingTick } from "../lib/tick";
 
@@ -18,6 +20,7 @@ export default function Sources() {
   const [perm, setPerm] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
   useEffect(() => {
     void hasSmsPermission().then(setPerm);
   }, []);
@@ -59,6 +62,7 @@ export default function Sources() {
     read,
     reread,
     allow: async () => {
+      setAsking(false);
       const ok = await requestSmsPermission();
       setPerm(ok);
       if (ok) await read();
@@ -79,11 +83,24 @@ export default function Sources() {
           <SourceRow
             title="Bank messages on this phone" icon="sms"
             sub={sms.perm ? "Reading new bank messages. One time codes and personal messages are ignored" : "Reads messages from bank senders only. One time codes and personal messages are ignored and never stored"}
-            {...(sms.perm ? { badge: "On", badgeTone: "success" as const, actionLabel: "Read now", onAction: () => void sms.read() } : { actionLabel: "Allow", onAction: () => void sms.allow() })}
+            {...(sms.perm ? { badge: "On", badgeTone: "success" as const, actionLabel: "Read now", onAction: () => void sms.read() } : { actionLabel: "Allow", onAction: () => setAsking(true) })}
           />
         ) : (
           <SourceRow title="Android app" icon="smartphone" sub="Reads bank messages on your phone. Only bank senders are read" actionLabel="Install" onAction={go("/android-install")} />
         )}
+        {asking && !sms.perm ? (
+          <View className="gap-3 px-1 pb-3">
+            <Text variant="title-md">{SMS_DISCLOSURE.title}</Text>
+            {SMS_DISCLOSURE.points.map((p) => (
+              <Text key={p} variant="body-md" className="text-on-surface-variant">
+                {p}
+              </Text>
+            ))}
+            <SecondaryButton label={SMS_DISCLOSURE.policy} onPress={() => void Linking.openURL(`${API_URL}${PRIVACY_PATH}`)} />
+            <PrimaryButton label={SMS_DISCLOSURE.agree} onPress={() => void sms.allow()} />
+            <SecondaryButton label={SMS_DISCLOSURE.decline} onPress={() => setAsking(false)} />
+          </View>
+        ) : null}
         {sms.perm && smsSupported ? (
           <View className="self-start px-1 pb-2">
             <SecondaryButton label="Read all messages again" icon="refresh" loading={busy} onPress={() => void sms.reread()} />
@@ -108,6 +125,7 @@ export default function Sources() {
         <NavRow icon="shield_lock" title="Security" sub="Sessions, password, lock" onPress={go("/security")} />
         <NavRow icon="backup" tone="brown" title="Export and backup" sub="CSV of your transactions, encrypted backup file" onPress={go("/backup")} />
         {auth.session?.role === "admin" ? <NavRow icon="admin_panel_settings" tone="neutral" title="Admin panel" sub="Recovery requests and users" onPress={go("/admin")} /> : null}
+        <NavRow icon="shield_lock" tone="neutral" title="Privacy policy" sub="What is read, stored and sent" onPress={() => void Linking.openURL(`${API_URL}${PRIVACY_PATH}`)} />
         <NavRow icon="delete_forever" danger title="Delete account" sub="Removes your account and wipes this device" onPress={go("/delete-account")} />
       </Card>
     </SubScreen>

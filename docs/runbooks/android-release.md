@@ -1,6 +1,6 @@
 # Android release build
 
-The Android app is shared as a signed APK from our own site (not Google Play). It is signed with our own key.
+The Android app is shared as a signed APK from our own site, signed with our own key. For Google Play (an app bundle), see [docs/play-store/README.md](../play-store/README.md).
 
 ## The signing key
 - Created once with `keytool` (RSA 4096, valid 25 years, alias `arthashastra`).
