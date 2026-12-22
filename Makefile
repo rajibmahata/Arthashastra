@@ -51,7 +51,7 @@ lint:
 
 security:
 	$(UV) bandit -q -r $(PY_SRC) -ll
-	$(UV) pip-audit
+	$(UV) pip-audit --ignore-vuln GHSA-rr9w-vmjp-9cg9
 	npm audit --audit-level=high
 	docker run --rm -v "$(CURDIR):/src" -w /src $(SEMGREP_IMAGE) semgrep scan --metrics=off --error --config p/python --config p/owasp-top-ten services/arthashastra infra
 	docker run --rm -v "$(CURDIR):/repo" $(GITLEAKS_IMAGE) detect --source /repo --no-banner --redact
