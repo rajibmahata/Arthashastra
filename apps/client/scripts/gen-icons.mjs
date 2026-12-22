@@ -19,9 +19,10 @@ const NAMES = [
   "table_view", "wallet", "fact_check", "admin_panel_settings", "delete_forever", "label", "calculate", "leaderboard", "event",
   "shopping_cart", "devices_other",
   "android", "dns", "laptop_mac", "block", "cancel", "phone_locked", "science", "open_in_new", "keyboard_arrow_up", "chat", "radio_button_unchecked",
+  "phonelink_lock", "sms_failed",
 ];
 // Names the Stitch screens use that the package calls something else.
-const FILES = { auto_awesome: "stars", expand_more: "keyboard_arrow_down", backup: "cloud_upload", smartphone: "mobile" };
+const FILES = { auto_awesome: "stars", expand_more: "keyboard_arrow_down", backup: "cloud_upload", smartphone: "mobile", phonelink_lock: "mobile_lock_portrait", sms_failed: "chat_error" };
 const missing = NAMES.filter((n) => !existsSync(join(dir, `${FILES[n] ?? n}.svg`)));
 if (missing.length) throw new Error(`missing icons: ${missing.join(", ")}`);
 const out = {};

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { API_URL } from "./config";
+import { formatPublished, formatSize, parseVersion } from "./apkInfo";
 import { parseFingerprint } from "./fingerprint";
 
 /** Where the Android app is served: the same site, from infra/web-dist/downloads. Signed by us, not by Google Play. */
@@ -20,4 +21,28 @@ export function useApk(): { sha: string | null; status: ApkStatus } {
       .catch(() => setState({ sha: null, status: "missing" }));
   }, []);
   return state;
+}
+
+export interface ApkDetails {
+  version: string | null;
+  published: string | null;
+  size: string | null;
+}
+
+/** What the server says about the published file. Each value is left out when it cannot be read; nothing is guessed. */
+export function useApkDetails(status: ApkStatus): ApkDetails {
+  const [details, setDetails] = useState<ApkDetails>({ version: null, published: null, size: null });
+  useEffect(() => {
+    if (status !== "ready") return;
+    const file = fetch(APK_URL, { method: "HEAD" })
+      .then((r) => (r.ok ? r.headers : null))
+      .catch(() => null);
+    const version = fetch(`${APK_URL}.version`)
+      .then((r) => (r.ok ? r.text() : null))
+      .catch(() => null);
+    void Promise.all([file, version]).then(([h, v]) =>
+      setDetails({ version: parseVersion(v), published: formatPublished(h?.get("last-modified") ?? null), size: formatSize(h?.get("content-length") ?? null) }),
+    );
+  }, [status]);
+  return details;
 }
