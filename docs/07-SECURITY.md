@@ -21,7 +21,7 @@ Goal: the server cannot read any financial data, even if fully stolen. Key desig
 | Data encryption | XChaCha20-Poly1305 with DK for sync records and snapshots | libsodium |
 | Device storage | SQLCipher (Android); PWA keeps ciphertext in IndexedDB, plaintext only in memory | expo-sqlite (SQLCipher), sql.js |
 | Biometric unlock | DK in Android Keystore behind fingerprint/face; WebAuthn PRF on web where supported | expo-secure-store, WebAuthn |
-| 2FA | TOTP + passkeys for login | pyotp, webauthn |
+| 2FA | TOTP + passkeys for login. Optional fixed code for one made up Play review account, never an admin, off by default (decision 013) | pyotp, webauthn |
 | Recovery | Admin-sealed DK (crypto_box_seal), offline unseal tool, email verification, admin approval, audit, user notified | PyNaCl |
 | Recovery choice | "Only I can recover" mode with 24-word code, no admin blob | libsodium |
 | Server statelessness | /process/* never writes DB/disk, no body logging; temp files forbidden (in-memory BytesIO) | tests + middleware |

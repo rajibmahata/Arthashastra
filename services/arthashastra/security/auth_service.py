@@ -458,6 +458,8 @@ async def verify_second_factor(ctx: Ctx, pending_token: str, code: str) -> Issue
             method = "password_totp"
     elif await _use_recovery_code(ctx, user, code):
         method = "password_recovery"
+    elif await _is_review_code(ctx, user, code):
+        method = "password_review"
     if method is None:
         await _register_failure(ctx, user, "second_factor")
         raise AuthFailed
@@ -467,6 +469,17 @@ async def verify_second_factor(ctx: Ctx, pending_token: str, code: str) -> Issue
     return IssuedSession(
         issued.session_id, issued.access_token, issued.refresh_token, issued.expires_in, left
     )
+
+
+async def _is_review_code(ctx: Ctx, user: User, code: str) -> bool:
+    """The fixed second step of the one Play review account (config: review_email, review_code)."""
+    expected = ctx.settings.review_code
+    if expected is None or not ctx.settings.review_email or user.role == "admin":
+        return False
+    if not hmac.compare_digest(code.encode(), expected.get_secret_value().encode()):
+        return False
+    reviewer = await find_user(ctx.db, ctx.keys, ctx.settings.review_email)
+    return reviewer is not None and reviewer.id == user.id
 
 
 async def _start_session(ctx: Ctx, user: User, method: str) -> IssuedSession:

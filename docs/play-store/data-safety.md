@@ -18,4 +18,4 @@ No location, contacts, photos, advertising ID or analytics. Recheck this table w
 - Financial features: none of lending, banking, payments, trading or crypto. Pick the budgeting or personal finance management entry if the form offers one.
 - Government app: No. Health: No. News: No. Ads: No.
 - Target audience: 18 and over. Content rating: fill the questionnaire as a utility or finance app with no user generated content.
-- App access: all features need a sign in. See the reviewer login item in README.md.
+- App access: all features need a sign in. Follow the reviewer login steps in README.md.

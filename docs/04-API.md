@@ -13,7 +13,7 @@ Money fields are integer paise. Errors are problem+json. OpenAPI is the contract
 | POST | /auth/prelogin | `{email}` -> `{kdf_salt, kdf_params}` (fake but stable values for unknown emails) |
 | POST | /auth/signup | email, kdf_salt, kdf_params, auth_key, wrapped keys (password + admin or code), recovery_mode |
 | POST | /auth/login | `{email, auth_key}` -> requires TOTP or passkey step |
-| POST | /auth/totp/verify | -> access token (15 min) + refresh cookie; returns `dk_by_password` blob |
+| POST | /auth/totp/verify | -> access token (15 min) + refresh cookie; returns `dk_by_password` blob. The one Play review account may send `REVIEW_CODE` instead (decision 013) |
 | POST | /auth/webauthn/register, /auth/webauthn/authenticate | Passkeys for login (+ PRF wrapped key if supported) |
 | POST | /auth/refresh, /auth/logout | |
 | POST | /keys/password | Change password: new salt, params, auth_key, `dk_by_password` (requires current session + current auth_key) |

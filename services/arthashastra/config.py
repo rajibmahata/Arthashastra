@@ -12,9 +12,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_prefix="",
-        secrets_dir="/run/secrets",
-        extra="ignore",
+        env_prefix="", secrets_dir="/run/secrets", extra="ignore", hide_input_in_errors=True
     )
 
     environment: str = "dev"
@@ -59,6 +57,11 @@ class Settings(BaseSettings):
     admin_emails: str = ""
     # Phase 1 has one user: signup closes after the first account unless this is true.
     allow_signup: bool = False
+    # Google Play review only (CR-057): this one account may type this fixed code as its second
+    # step, because a reviewer has no authenticator app. Both empty (the default) turns it off.
+    # The account must hold made up data; an admin can never use it. Clear both after the review.
+    review_email: str = ""
+    review_code: SecretStr | None = None
     # Only read when llm_enabled is true. The compose network blocks egress by default.
     openai_api_key: SecretStr | None = None
     allowed_origins: str = ""
@@ -78,6 +81,16 @@ class Settings(BaseSettings):
         # Credentialed CORS with "*" would let any site call the API with the session cookie.
         if "*" in v:
             raise ValueError("ALLOWED_ORIGINS must list explicit origins, not a wildcard")
+        return v
+
+    @field_validator("review_code")
+    @classmethod
+    def _strong_review_code(cls, v: SecretStr | None) -> SecretStr | None:
+        raw = "" if v is None else v.get_secret_value()
+        if not raw:
+            return None
+        if not (raw.isascii() and raw.isdigit() and 12 <= len(raw) <= 32):
+            raise ValueError("REVIEW_CODE must be 12 to 32 digits")
         return v
 
     @property
