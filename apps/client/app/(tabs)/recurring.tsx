@@ -19,6 +19,14 @@ const ROWS = [
   { id: "sips", label: "SIPs", icon: "savings", tone: "success", ring: "success" },
 ] as const satisfies readonly { id: string; label: string; icon: IconName; tone: TileTone; ring: RingTone }[];
 
+/** What a repeating payment is, in words and as an icon. */
+const KIND: Record<string, { label: string; icon: IconName }> = {
+  emi: { label: "EMI", icon: "real_estate_agent" },
+  subscription: { label: "Subscription", icon: "subscriptions" },
+  bill: { label: "Bill", icon: "bolt" },
+  sip: { label: "SIP", icon: "savings" },
+};
+
 export default function Recurring() {
   const [view, setView] = useState<"list" | "calendar">("list");
   const [month, setMonth] = useState<string | null>(null);
@@ -49,7 +57,7 @@ export default function Recurring() {
                   <SectionHeader title="Radar alerts" trailing={`${r.radar.length} ${r.radar.length === 1 ? "alert" : "alerts"}`} />
                   <InsightRow>
                     {r.radar.map((a) => (
-                      <InsightCard key={a.id} icon="event_repeat" tone="alert" title="Radar" text={a.text} />
+                      <InsightCard key={a.id} icon="event_repeat" tone="alert" title={a.title} text={a.text} />
                     ))}
                   </InsightRow>
                 </View>
@@ -64,8 +72,13 @@ export default function Recurring() {
               </View>
               <SectionHeader title="Coming up" />
               <Card>
+                {r.upcoming.length === 0 ? (
+                  <Text variant="body-md" className="py-2 text-on-surface-variant">
+                    Nothing due in the next 2 months.
+                  </Text>
+                ) : null}
                 {r.upcoming.map((d) => (
-                  <DueRow key={d.id} name={d.name} sub={d.accountLast4 ? `xx${d.accountLast4}` : undefined} amountPaise={d.amountPaise} daysUntil={d.daysUntil} tone={d.daysUntil < 0 ? "bad" : "neutral"} />
+                  <DueRow key={d.id} icon={KIND[d.kind]?.icon} name={d.name} sub={d.accountLast4 ? `xx${d.accountLast4}` : undefined} amountPaise={d.amountPaise} daysUntil={d.daysUntil} tone={d.daysUntil < 0 ? "bad" : "neutral"} />
                 ))}
               </Card>
             </>
@@ -86,19 +99,17 @@ function Calendar({ cal, onShift }: { cal: ReturnType<typeof dueCalendar>; onShi
     <View className="gap-3">
       <View className="flex-row items-center justify-between">
         <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => onShift(-1)} className="h-11 w-11 items-center justify-center">
-          <Icon name="arrow_back" />
+          <Icon name="chevron_left" />
         </Pressable>
         <Text variant="title-lg" accessibilityRole="header">
           {MONTHS[m - 1]} {y}
         </Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => onShift(1)} className="h-11 w-11 items-center justify-center">
-          <View style={{ transform: [{ rotate: "180deg" }] }}>
-            <Icon name="arrow_back" />
-          </View>
+          <Icon name="chevron_right" />
         </Pressable>
       </View>
       <Text variant="body-sm" className="text-on-surface-variant">
-        {cal.count} payments, {formatINR(cal.totalPaise)} due this month
+        {cal.count} {cal.count === 1 ? "payment" : "payments"}, {formatINR(cal.totalPaise)} due in {MONTHS[m - 1]}
       </Text>
       <Card>
         <View className="flex-row">
@@ -129,7 +140,7 @@ function Calendar({ cal, onShift }: { cal: ReturnType<typeof dueCalendar>; onShi
         {due.length === 0 ? <Text variant="body-md">Nothing is due this month.</Text> : null}
         {due.flatMap((c) =>
           c!.items.map((it) => (
-            <DueRow key={`${c!.day}-${it.id}`} name={it.name} sub={it.kind} whenText={`${c!.dayOfMonth} ${MONTHS[m - 1]}`} amountPaise={it.amountPaise} daysUntil={0} tone="neutral" />
+            <DueRow key={`${c!.day}-${it.id}`} name={it.name} icon={KIND[it.kind]?.icon} sub={KIND[it.kind]?.label} whenText={`${c!.dayOfMonth} ${MONTHS[m - 1]}`} amountPaise={it.amountPaise} daysUntil={0} tone="neutral" />
           )),
         )}
       </Card>

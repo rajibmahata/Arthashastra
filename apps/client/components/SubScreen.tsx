@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useEffect, type ReactNode } from "react";
-import { BackHandler, Pressable, View } from "react-native";
+import { BackHandler, Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "./Icon";
 import { KeyboardScroll } from "./KeyboardScroll";
@@ -15,6 +15,7 @@ export function SubScreen({ title, subtitle, back = "/sources", children }: { ti
   const insets = useSafeAreaInsets();
   const router = useRouter();
   useEffect(() => {
+    if (Platform.OS === "web") return; // the browser has its own back button
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       router.replace(back as never);
       return true;
@@ -29,7 +30,7 @@ export function SubScreen({ title, subtitle, back = "/sources", children }: { ti
             <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.replace(back as never)} className="h-11 w-11 items-center justify-center rounded-full">
               <Icon name="arrow_back" />
             </Pressable>
-            <Text variant="headline-md" accessibilityRole="header">
+            <Text variant="headline-md" accessibilityRole="header" className="flex-1">
               {title}
             </Text>
           </View>

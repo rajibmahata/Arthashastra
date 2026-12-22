@@ -4,6 +4,7 @@ import type { Row, SqlDb, SqlValue } from "../db/types";
 import { addDays, addMonths, dayDiff } from "../agents/days";
 import { istDay } from "../agents/ledger";
 import { institutionName } from "../agents/sms-headers";
+import { payeeWords } from "./payee";
 import { openAlerts, textFor } from "../agents/alerts";
 import { cashInHand } from "../agents/cash";
 import { duplicatesOf } from "../agents/duplicates";
@@ -137,7 +138,7 @@ export function homeView(db: SqlDb, month: string, now: number): HomeView {
     groups[groupOf(flow, typeof r["category_id"] === "string" ? r["category_id"] : null)] += n;
   }
   const spentPaise = Object.values(groups).reduce((a, b) => a + b, 0);
-  const review = db.all<{ n: number }>("SELECT count(*) AS n FROM transactions WHERE deleted = 0 AND status = 'needs_review'")[0]?.n ?? 0;
+  const review = reviewCount(db);
   const today = istDay(new Date(now).toISOString());
   const dues = upcomingDues(db, today, 14);
   const total = db.all<{ n: number }>("SELECT count(*) AS n FROM transactions WHERE deleted = 0")[0]?.n ?? 0;
@@ -199,18 +200,18 @@ export function activityList(db: SqlDb, opts: { filter?: ActivityFilter; query?:
     params.push(like, like, like, amount);
   }
   const rows = db.all<Row>(
-    `SELECT t.id, t.occurred_at, t.amount_paise, t.direction, t.flow_type, t.status, t.category_id,
+    `SELECT t.id, t.occurred_at, t.amount_paise, t.direction, t.flow_type, t.status, t.category_id, t.mode,
             c.name AS cname, c.alias AS calias, a.last4 AS last4, cat.name AS catname
        FROM transactions t
        LEFT JOIN counterparties c ON c.id = t.counterparty_id
        LEFT JOIN accounts a ON a.id = t.account_id
        LEFT JOIN categories cat ON cat.id = t.category_id
-      WHERE ${where.join(" AND ")} ORDER BY t.occurred_at DESC, t.id DESC LIMIT ?`,
+      WHERE ${where.join(" AND ")} ORDER BY datetime(t.occurred_at) DESC, t.id DESC LIMIT ?`,
     [...params, opts.limit ?? 200],
   );
   return rows.map((r) => ({
     id: str(r["id"]),
-    payee: str(r["calias"]) || str(r["cname"]) || "Unknown payee",
+    payee: payeeWords(r),
     categoryLabel: r["status"] === "needs_review" ? "Needs a label" : str(r["catname"]) || "Not labelled yet",
     day: istDay(str(r["occurred_at"])),
     amountPaise: num(r["amount_paise"]),
@@ -219,6 +220,17 @@ export function activityList(db: SqlDb, opts: { filter?: ActivityFilter; query?:
     flow: typeof r["flow_type"] === "string" ? r["flow_type"] : null,
     needsReview: r["status"] === "needs_review",
   }));
+}
+
+/** How many payments wait for a category. */
+export function reviewCount(db: SqlDb): number {
+  return db.all<{ n: number }>("SELECT count(*) AS n FROM transactions WHERE deleted = 0 AND status = 'needs_review'")[0]?.n ?? 0;
+}
+
+/** The month of the newest transaction, or null when there is none. */
+export function latestMonth(db: SqlDb): string | null {
+  const at = db.all<Row>("SELECT occurred_at FROM transactions WHERE deleted = 0 AND status != 'excluded' ORDER BY datetime(occurred_at) DESC LIMIT 1")[0]?.["occurred_at"];
+  return typeof at === "string" ? monthOf(at) : null;
 }
 
 // ------------------------------------------------------------------ recurring
@@ -235,7 +247,7 @@ export interface RecurringView {
   /** EMIs + subscriptions + bills. SIPs are shown apart (docs/11 section 3). */
   fixedCostsPaise: number;
   upcoming: DueItem[];
-  radar: { id: string; text: string }[];
+  radar: { id: string; title: string; text: string }[];
   empty: boolean;
 }
 
@@ -270,7 +282,7 @@ export function recurringView(db: SqlDb, now: number): RecurringView {
   }
   const radar = openAlerts(db, now)
     .filter((a) => ["price_change", "low_balance", "emi_mismatch", "unusual_spend"].includes(str(a["kind"])))
-    .map((a) => ({ id: str(a["id"]), text: alertText(db, a).body }));
+    .map((a) => { const t = alertText(db, a); return { id: str(a["id"]), title: t.title, text: t.body }; });
   return {
     groups: Object.values(acc),
     fixedCostsPaise: acc.emis.monthlyPaise + acc.subscriptions.monthlyPaise + acc.bills.monthlyPaise,
@@ -612,7 +624,7 @@ function duplicateLeg(db: SqlDb, id: unknown): TransactionDetail["duplicateOf"] 
     `SELECT t.occurred_at, c.name AS cname, c.alias AS calias FROM transactions t LEFT JOIN counterparties c ON c.id = t.counterparty_id WHERE t.id = ? AND t.deleted = 0`,
     [id],
   )[0];
-  return o ? { id, payee: str(o["calias"]) || str(o["cname"]) || "Unknown payee", day: istDay(str(o["occurred_at"])) } : null;
+  return o ? { id, payee: payeeWords(o), day: istDay(str(o["occurred_at"])) } : null;
 }
 
 export function transactionDetail(db: SqlDb, id: string): TransactionDetail | null {
@@ -629,7 +641,7 @@ export function transactionDetail(db: SqlDb, id: string): TransactionDetail | nu
   const codes = typeof t["codes"] === "string" && t["codes"] ? (JSON.parse(t["codes"]) as string[]) : [];
   return {
     id,
-    payee: str(t["calias"]) || str(t["cname"]) || "Unknown payee",
+    payee: payeeWords(t),
     payeeId: typeof t["counterparty_id"] === "string" ? t["counterparty_id"] : null,
     amountPaise: num(t["amount_paise"]),
     direction: t["direction"] === "credit" ? "credit" : "debit",

@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { Pressable, View } from "react-native";
 import { monthlyReport, reportMonthFor } from "@arthashastra/core/src/insights/index";
 import { monthName } from "@arthashastra/core/src/chat/index";
-import { shiftMonth } from "@arthashastra/core/src/views/index";
+import { monthOf, shiftMonth } from "@arthashastra/core/src/views/index";
 import { Card, EmptyState, Icon, Money, SubScreen, Text } from "../components";
 import { useDevice, useView } from "../lib/device";
 import { formatINR } from "../lib/format";
@@ -24,9 +24,13 @@ export default function Report() {
         <Text variant="title-lg" accessibilityRole="header">
           {monthName(month)}
         </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => go(1)} className="h-11 w-11 items-center justify-center rounded-full">
-          <Icon name="chevron_right" />
-        </Pressable>
+        {month < monthOf(new Date(device.now()).toISOString()) ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => go(1)} className="h-11 w-11 items-center justify-center rounded-full">
+            <Icon name="chevron_right" />
+          </Pressable>
+        ) : (
+          <View className="h-11 w-11" />
+        )}
       </View>
       {r ? (
         r.empty ? (

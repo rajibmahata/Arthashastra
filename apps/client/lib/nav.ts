@@ -9,7 +9,8 @@ export function backTarget(from: unknown, fallback: string): string {
   return from;
 }
 
-/** The Activity address for a filter, so going back keeps the chosen filter. */
-export function activityHref(filter: string): string {
-  return filter === "all" ? "/activity" : `/activity?filter=${encodeURIComponent(filter)}`;
+/** The Activity address for a filter and a month, so going back keeps what was chosen. */
+export function activityHref(filter: string, month?: string): string {
+  const q = [...(filter === "all" ? [] : [`filter=${encodeURIComponent(filter)}`]), ...(month ? [`month=${encodeURIComponent(month)}`] : [])];
+  return q.length ? `/activity?${q.join("&")}` : "/activity";
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { exportBackup, importBackup, transactionsCsv } from "@arthashastra/core/src/account/index";
+import { istDay } from "@arthashastra/core/src/agents/ledger";
 import { Card, FormError, InfoBanner, PrimaryButton, SecondaryButton, SubScreen, Text } from "../components";
 import { download, pickFile, useAction } from "../lib/account";
 import { useAuth } from "../lib/auth-context";
@@ -12,7 +13,11 @@ export default function Backup() {
   const device = useDevice();
   const { busy, error, run } = useAction();
   const [done, setDone] = useState<string | null>(null);
-  const today = new Date(device.now()).toISOString().slice(0, 10);
+  const act = (work: () => Promise<void>) => {
+    setDone(null); // an old success must not stand next to a new error
+    return run(work);
+  };
+  const today = istDay(new Date(device.now()).toISOString());
   const ready = !!(device.db && device.engine && session);
 
   return (
@@ -26,10 +31,12 @@ export default function Backup() {
           <SecondaryButton
             label="Download CSV"
             disabled={!ready}
-            onPress={() => {
-              download(`arthashastra-transactions-${today}.csv`, transactionsCsv(device.db!), "text/csv");
-              setDone("Your CSV was saved");
-            }}
+            onPress={() =>
+              void act(async () => {
+                await download(`arthashastra-transactions-${today}.csv`, transactionsCsv(device.db!), "text/csv");
+                setDone(Platform.OS === "web" ? "Your CSV was saved" : "Your CSV is ready");
+              })
+            }
           />
         </View>
       </Card>
@@ -43,10 +50,10 @@ export default function Backup() {
             label="Download backup file"
             disabled={!ready || busy}
             onPress={() =>
-              void run(async () => {
+              void act(async () => {
                 const bytes = await exportBackup(device.db!, session!.dk);
-                download(`arthashastra-backup-${today}.arthabackup`, bytes, "application/octet-stream");
-                setDone("Your backup file was saved");
+                await download(`arthashastra-backup-${today}.arthabackup`, bytes, "application/octet-stream");
+                setDone(Platform.OS === "web" ? "Your backup file was saved" : "Your backup file is ready");
               })
             }
           />
@@ -54,12 +61,12 @@ export default function Backup() {
             label="Restore from backup file"
             disabled={!ready || busy}
             onPress={() =>
-              void run(async () => {
+              void act(async () => {
                 const bytes = await pickFile(".arthabackup,application/octet-stream");
                 if (!bytes) return;
                 const r = await importBackup(device.engine!, device.db!, session!.dk, bytes);
                 device.refresh();
-                setDone(`Restored ${r.restored} items. ${r.skipped} were already here`);
+                setDone(`Restored ${r.restored} ${r.restored === 1 ? "item" : "items"}. ${r.skipped} ${r.skipped === 1 ? "was" : "were"} already here`);
               })
             }
           />

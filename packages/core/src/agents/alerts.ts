@@ -118,6 +118,9 @@ export interface Notifier {
   show(n: Notification): Promise<void> | void;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2026-12-19" as "19 Dec 2026". */
+const dayWords = (day: string): string => `${Number(day.slice(8, 10))} ${MONTHS[Number(day.slice(5, 7)) - 1] ?? ""} ${day.slice(0, 4)}`;
 const rupees = (paise: number): string => `Rs ${(paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
 /** The plain-words title and body of an alert. */
@@ -129,7 +132,7 @@ export function textFor(db: SqlDb, kind: string, p: Record<string, unknown>): { 
     )[0]?.name ?? "A payment";
   switch (kind) {
     case "due_soon":
-      return { title: "Payment due soon", body: `${name(p["series_id"])}: ${rupees(Number(p["amount_paise"]))} is due on ${String(p["due_on"])}.` };
+      return { title: "Payment due soon", body: `${name(p["series_id"])}: ${rupees(Number(p["amount_paise"]))} is due on ${dayWords(String(p["due_on"]))}.` };
     case "low_balance":
       return { title: "Low balance", body: `Dues of ${rupees(Number(p["dues_paise"]))} in the next days are more than your balance of ${rupees(Number(p["balance_paise"]))}.` };
     case "balance_gap":

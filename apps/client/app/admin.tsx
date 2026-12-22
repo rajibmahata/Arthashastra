@@ -40,7 +40,7 @@ function RequestCard({ r, onChange }: { r: AdminRequest; onChange: () => void })
             onPress={() =>
               void run(async () => {
                 const { dk_by_admin } = await api.admin.blob(r.id);
-                download(`recovery-${r.id}.blob`, await fromBase64(dk_by_admin), "application/octet-stream");
+                await download(`recovery-${r.id}.blob`, await fromBase64(dk_by_admin), "application/octet-stream");
                 setNote("The blob was saved");
               })
             }

@@ -242,3 +242,20 @@ describe("AC13.1 report numbers equal dashboard numbers", () => {
     expect(reportMonthFor(Date.parse("2027-01-02T09:00:00+05:30"))).toBe("2026-12");
   });
 });
+
+describe("bills due soon", () => {
+  it("answers with overdue and due today payments too", async () => {
+    const d = await device(new FakeServer(), await newKey(), "dev-1", () => NOW);
+    const add = async (name: string, due: string): Promise<void> => {
+      const c = await d.engine.upsert("counterparties", { name, normalized: name.toLowerCase(), kind: "merchant" });
+      await d.engine.upsert("recurring_series", { counterparty_id: c, kind: "bill", interval: "monthly", amount_typical_paise: 100_000, next_due_on: due, active: 1 });
+    };
+    await add("Power", "2026-12-14");
+    await add("Water", "2026-12-16");
+    await add("Gas", "2026-12-17");
+    const a = answer(d.db, "what bills are due soon", NOW);
+    expect(a.text).toContain("Power (2 days overdue)");
+    expect(a.text).toContain("Water (today)");
+    expect(a.text).toContain("Gas (in 1 day)");
+  });
+});

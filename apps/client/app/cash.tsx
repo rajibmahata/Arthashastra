@@ -44,7 +44,7 @@ export default function Cash() {
       );
       device.refresh();
       void device.syncNow();
-      setAdded(`${formatINR(paise, { paise: true })} for ${SPENDING.find((c) => c.id === category)?.label ?? "spending"}${r.created ? "" : " (already added)"}`);
+      setAdded(`Added ${formatINR(paise, { paise: true })} for ${SPENDING.find((c) => c.id === category)?.label ?? "spending"}${r.created ? "" : " (already added)"}`);
       key.current = newKey();
       setAmount("");
       setPayee("");
@@ -61,8 +61,8 @@ export default function Cash() {
 
   return (
     <SubScreen title="Add a cash spend" subtitle="For money you paid in cash, so your totals are complete." back="/">
-      {added ? <InfoBanner tone="info" text={`Added ${added}`} /> : null}
-      <TextField label="Amount in rupees" value={amount} onChangeText={setAmount} icon="payments" placeholder="120" autoComplete="off" />
+      {added ? <InfoBanner tone="info" text={added} /> : null}
+      <TextField label="Amount in rupees" value={amount} onChangeText={setAmount} icon="payments" keyboardType="decimal-pad" placeholder="120" autoComplete="off" />
       <View className="gap-2">
         <Text variant="label-md" className="text-on-surface-variant">
           What was it for?

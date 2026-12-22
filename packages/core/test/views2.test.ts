@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { accountList, activityList, categoryOptions, dueCalendar, maskUpi, seedDemo, transactionDetail } from "../src/views/index";
+import { accountList, activityList, categoryOptions, dueCalendar, latestMonth, maskUpi, reviewCount, seedDemo, transactionDetail } from "../src/views/index";
 import type { SqlDb } from "../src/db/types";
-import { FakeServer, device, newKey } from "./helpers";
+import { FakeServer, device, newKey, txn } from "./helpers";
 
 const NOW = Date.parse("2026-12-16T09:00:00+05:30");
 let db: SqlDb;
@@ -65,5 +65,30 @@ describe("recurring calendar", () => {
   it("steps backward and forward, so other months show the same payments", () => {
     expect(dueCalendar(db, "2026-10").count).toBeGreaterThan(0);
     expect(dueCalendar(db, "2027-03").count).toBeGreaterThan(0);
+  });
+});
+
+describe("month and review helpers for Activity", () => {
+  it("counts what needs a label and finds the newest month", async () => {
+    expect(reviewCount(db)).toBe(activityList(db, { filter: "review", limit: 1000 }).length);
+    expect(latestMonth(db)).toBe("2026-12");
+    const empty = await device(new FakeServer(), await newKey(), "dev-9", () => NOW);
+    expect(latestMonth(empty.db)).toBeNull();
+    expect(reviewCount(empty.db)).toBe(0);
+  });
+  it("orders by the moment, whatever time zone the text was written in", async () => {
+    const d = await device(new FakeServer(), await newKey(), "dev-8", () => NOW);
+    await d.engine.upsert("transactions", { id: "early", ...txn({ occurred_at: "2026-12-05T10:00:00+05:30" }) }); // 04:30 UTC
+    await d.engine.upsert("transactions", { id: "late", ...txn({ occurred_at: "2026-12-05T06:00:00.000Z" }) });
+    expect(activityList(d.db).map((t) => t.id)).toEqual(["late", "early"]);
+  });
+});
+
+describe("payments without a payee", () => {
+  it("says cash withdrawal for an ATM, not unknown payee", async () => {
+    const d = await device(new FakeServer(), await newKey(), "dev-7", () => NOW);
+    await d.engine.upsert("transactions", { id: "atm", ...txn({ mode: "atm" }) });
+    expect(activityList(d.db)[0]!.payee).toBe("Cash withdrawal");
+    expect(transactionDetail(d.db, "atm")!.payee).toBe("Cash withdrawal");
   });
 });

@@ -9,17 +9,29 @@ export default function TwoFactor() {
   const auth = useAuth();
   const router = useRouter();
   const [code, setCode] = useState("");
+  const [recovery, setRecovery] = useState(false);
   const { busy, error, run } = useSubmit();
   if (!auth.pending) return auth.status === "signed-in" ? null : <Redirect href="/sign-in" />;
   const go = async () => {
     await run(() => auth.verifyCode(code));
   };
   return (
-    <Screen sideTitle="One more check" sideText="A code from your authenticator app proves it is really you." title="Enter your code" subtitle="Open your authenticator app and type the 6 digit code. A recovery code also works.">
+    <Screen sideTitle="One more check" sideText="A code from your authenticator app proves it is really you." title="Enter your code" subtitle="Open your authenticator app and type the 6 digit code.">
       <View className="gap-4">
-        <TextField label="Code" icon="shield_lock" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" mono big onSubmit={go} />
+        {recovery ? (
+          <TextField label="Recovery code" icon="key" value={code} onChangeText={setCode} placeholder="abcde-12345" autoComplete="off" mono onSubmit={go} />
+        ) : (
+          <TextField label="Code" icon="shield_lock" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" mono big onSubmit={go} />
+        )}
         <FormError message={error} />
         <PrimaryButton large label="Verify" loading={busy} disabled={code.trim().length < 6} onPress={go} />
+        <SecondaryButton
+          label={recovery ? "Use my authenticator app" : "Use a recovery code"}
+          onPress={() => {
+            setRecovery((r) => !r); // recovery codes have letters, which the number keyboard cannot type
+            setCode("");
+          }}
+        />
         <SecondaryButton label="Back" onPress={() => router.replace("/sign-in")} />
         <PrivacyNote text="Codes are checked once and cannot be reused." />
       </View>

@@ -20,6 +20,7 @@ import {
 import { ADMIN_PUBLIC_KEY, API_URL } from "./config";
 import { biometrics } from "./biometrics";
 import { disableBackground } from "./background";
+import { freshToken } from "./fresh-token";
 import { vaultStore } from "./vault-store";
 
 export type Status = "loading" | "signed-out" | "locked" | "signed-in";
@@ -141,7 +142,7 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
       },
       async changePassword(current, next) {
         if (!session) throw new Error("Sign in again");
-        await open(await changePasswordFlow(api, session, current, next));
+        await open(await changePasswordFlow(api, { ...session, accessToken: await freshToken(session) }, current, next));
       },
       lock() {
         setSession(null);

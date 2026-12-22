@@ -12,7 +12,8 @@ import re
 from dataclasses import dataclass
 
 _PREFIX = re.compile(
-    r"^(?:(?:UPI|IMPS|NEFT|RTGS|POS|ECOM|BIL|ONL|ACH|NACH|P2M|P2P|P2A)(?:\s+|$))+", re.IGNORECASE
+    r"^(?:(?:UPI|IMPS|NEFT|RTGS|POS|ECOM|BIL|ONL|ACH|NACH|P2M|P2P|P2A)(?:\s+(?:DR|CR)(?=\s|$))?(?:\s+|$))+",
+    re.IGNORECASE,
 )
 _NUMBER = re.compile(r"(?<![A-Z0-9])\d{6,}(?![A-Z0-9])", re.IGNORECASE)
 _DATE = re.compile(r"(?<!\d)\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}(?!\d)")

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { Card, FormError, InfoBanner, PrimaryButton, SubScreen, Text } from "../components";
 import { API_URL, SHORTCUT_ENABLED } from "../lib/config";
+import { freshToken } from "../lib/fresh-token";
 import { useAuth } from "../lib/auth-context";
 import { useDevice } from "../lib/device";
 
@@ -36,7 +37,7 @@ function Shortcut() {
     try {
       const res = await fetch(`${API_URL}/api/v1/devices`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${session?.accessToken ?? ""}`, "Content-Type": "application/json" },
+        headers: { Authorization: `Bearer ${await freshToken(session)}`, "Content-Type": "application/json" },
         body: JSON.stringify({ name: "iPhone Shortcut", platform: "ios" }),
       });
       if (!res.ok) throw new Error(String(res.status));

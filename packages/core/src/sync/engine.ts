@@ -14,6 +14,9 @@ const dec = new TextDecoder();
 
 export const SNAPSHOT_EVERY_RECORDS = 5000;
 export const SNAPSHOT_MAX_AGE_DAYS = 30;
+/** Stands for this device and user while they are not known yet (never connected). Changes sealed under it are sealed
+ * again before they are sent, because no other device could open them. */
+export const LOCAL_ID = "local";
 const ID_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 export const recordAd = (userId: string, deviceId: string): Uint8Array =>
@@ -62,6 +65,7 @@ export class SyncEngine {
   private readonly o: Required<Omit<EngineOptions, "now">> & { now: () => number };
   private readonly columns = new Map<string, string[]>();
   private chain: Promise<unknown> = Promise.resolve();
+  private outboxChecked = false;
 
   constructor(opts: EngineOptions) {
     this.o = {
@@ -132,6 +136,35 @@ export class SyncEngine {
 
   // ------------------------------------------------------------------ sync
 
+  /** The server is reachable at last: use the real ids from now on. What was written before goes with the next push. */
+  connect(link: { userId: string; deviceId: string; api: SyncApi }): Promise<void> {
+    return this.exclusive(async () => {
+      this.o.userId = link.userId;
+      this.o.deviceId = link.deviceId;
+      this.o.api = link.api;
+      this.outboxChecked = false;
+    });
+  }
+
+  /** Changes written under the placeholder ids are sealed again under the real ones, once, before the first push. */
+  private async resealLocal(): Promise<void> {
+    if (this.outboxChecked || this.o.deviceId === LOCAL_ID) return;
+    const { db } = this.o;
+    const fixed: { seq: number; ciphertext: string }[] = [];
+    for (const r of db.all<{ seq: number; ciphertext: string }>("SELECT seq, ciphertext FROM sync_outbox ORDER BY seq")) {
+      const rec = await this.openAs(r.ciphertext, LOCAL_ID, LOCAL_ID).catch(() => null);
+      if (rec) fixed.push({ seq: r.seq, ciphertext: await this.seal({ ...rec, device_id: this.o.deviceId }) });
+    }
+    if (fixed.length > 0) {
+      db.transaction(() => {
+        for (const f of fixed) db.run("UPDATE sync_outbox SET ciphertext = ? WHERE seq = ?", [f.ciphertext, f.seq]);
+        // The batch no longer holds the same bytes, so it needs a new idempotency key. Records are safe to repeat.
+        db.run("UPDATE sync_state SET batch_key = NULL, batch_last_outbox = NULL");
+      });
+    }
+    this.outboxChecked = true;
+  }
+
   /** Push, then pull, then upload a snapshot if one is due. Safe to call at any time. */
   sync(): Promise<{ pushed: number; pulled: number; snapshot: boolean }> {
     return this.exclusive(async () => {
@@ -143,6 +176,8 @@ export class SyncEngine {
   }
 
   private async push(): Promise<number> {
+    if (this.o.deviceId === LOCAL_ID) throw new Error("Sync is not connected");
+    await this.resealLocal();
     const { db, api } = this.o;
     let total = 0;
     for (;;) {
@@ -266,7 +301,18 @@ export class SyncEngine {
   }
 
   private async open(ciphertext: string, deviceId: string): Promise<ChangeRecord> {
-    const plain = await unlock(this.o.dk, await fromBase64(ciphertext), recordAd(this.o.userId, deviceId));
+    try {
+      return await this.openAs(ciphertext, this.o.userId, deviceId);
+    } catch (e) {
+      // Older apps could send a change still sealed under the placeholder ids. One such record must not stop sync for good.
+      const old = await this.openAs(ciphertext, LOCAL_ID, LOCAL_ID).catch(() => null);
+      if (old) return old;
+      throw e;
+    }
+  }
+
+  private async openAs(ciphertext: string, userId: string, deviceId: string): Promise<ChangeRecord> {
+    const plain = await unlock(this.o.dk, await fromBase64(ciphertext), recordAd(userId, deviceId));
     const rec = JSON.parse(dec.decode(plain)) as ChangeRecord;
     if (rec.device_id !== deviceId) throw new Error("record device mismatch");
     return rec;

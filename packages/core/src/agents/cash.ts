@@ -37,6 +37,12 @@ export function parseRupeesToPaise(text: string): number | null {
   return paise > 0 && paise <= MAX_CASH_PAISE ? paise : null;
 }
 
+/** 31 February parses as 3 March: only a day that reads back the same is a day. */
+const isRealDay = (day: string): boolean => {
+  const ms = Date.parse(`${day}T00:00:00Z`);
+  return !Number.isNaN(ms) && new Date(ms).toISOString().slice(0, 10) === day;
+};
+
 function setting(db: SqlDb, key: string): { id: string; value: string } | undefined {
   return db.all<{ id: string; value: string }>("SELECT id, value FROM settings WHERE deleted = 0 AND key = ?", [key])[0];
 }
@@ -74,7 +80,7 @@ export interface CashExpenseResult {
 export async function addCashExpense(env: CashEnv, input: CashExpenseInput, now: number): Promise<CashExpenseResult> {
   if (!Number.isInteger(input.amountPaise) || input.amountPaise <= 0 || input.amountPaise > MAX_CASH_PAISE) throw new Error("Enter an amount above zero");
   if (!input.categoryKey.startsWith("spending.")) throw new Error("Choose what the money was spent on");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.day) || Number.isNaN(Date.parse(`${input.day}T00:00:00Z`))) throw new Error("Choose the day");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.day) || !isRealDay(input.day)) throw new Error("That day does not exist. Check the date");
   const today = istDay(new Date(now).toISOString());
   if (input.day > today) throw new Error("The day cannot be in the future");
   if (input.key.length < 8) throw new Error("Missing form key");

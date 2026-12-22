@@ -91,12 +91,13 @@ export function HeroCard({
   children?: ReactNode;
 }) {
   const over = leftPaise < 0;
+  const past = pace.daysLeft === 0;
   return (
     <View className="gap-4 overflow-hidden rounded-xl bg-primary-container p-5">
       <View className="flex-row items-start justify-between gap-3">
         <View className="flex-1">
           <Text variant="label-md" className="text-on-primary-container">
-            {over ? "Spent more than income by" : incomePaise > 0 ? "Left to spend this month" : "Spent this month"}
+            {incomePaise === 0 ? (past ? "Spent in the month" : "Spent this month") : over ? "Spent more than income by" : past ? "Left at the end of the month" : "Left to spend this month"}
           </Text>
           <Money text={formatINR(incomePaise > 0 ? Math.abs(leftPaise) : spentPaise)} variant="display-lg-mobile" className="text-on-primary-container" />
           {pace.perDayPaise !== null ? (
@@ -235,7 +236,7 @@ export function ChipButton({ label, onPress, solid }: { label: string; onPress: 
 
 export function InsightRow({ children }: { children: ReactNode }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="items-start gap-3 pr-4" className="-mr-4">
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="items-stretch gap-3 pr-4" className="-mr-4">
       {children}
     </ScrollView>
   );

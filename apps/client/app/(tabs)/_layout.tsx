@@ -1,5 +1,6 @@
 import { Tabs, useRouter } from "expo-router";
-import { BottomTabBar, type TabDef } from "../../components";
+import { useWindowDimensions } from "react-native";
+import { BottomTabBar, SideTabBar, WIDE, type TabDef } from "../../components";
 
 const TABS: readonly TabDef[] = [
   { id: "index", label: "Home", icon: "home" },
@@ -11,11 +12,13 @@ const TABS: readonly TabDef[] = [
 
 export default function TabsLayout() {
   const router = useRouter();
+  const wide = useWindowDimensions().width >= WIDE;
+  const Bar = wide ? SideTabBar : BottomTabBar;
   return (
     <Tabs
-      screenOptions={{ headerShown: false }}
+      screenOptions={{ headerShown: false, tabBarPosition: wide ? "left" : "bottom" }}
       tabBar={({ state }) => (
-        <BottomTabBar tabs={TABS} active={state.routes[state.index]?.name ?? "index"} onSelect={(id) => router.navigate(id === "index" ? "/(tabs)" : `/${id}`)} />
+        <Bar tabs={TABS} active={state.routes[state.index]?.name ?? "index"} onSelect={(id) => router.navigate(id === "index" ? "/(tabs)" : `/${id}`)} />
       )}
     >
       {TABS.map((t) => (

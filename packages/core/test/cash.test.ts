@@ -68,6 +68,7 @@ describe("adding a cash expense", () => {
     await expect(bad({ categoryKey: "income.salary" })).rejects.toThrow("spent on");
     await expect(bad({ day: "10-12-2026" })).rejects.toThrow("day");
     await expect(bad({ day: "2026-12-11" })).rejects.toThrow("future");
+    await expect(bad({ day: "2026-02-31" })).rejects.toThrow("day");
     expect(db.all("SELECT 1 FROM transactions")).toHaveLength(0);
   });
 

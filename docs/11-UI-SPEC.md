@@ -121,7 +121,7 @@ Design these in Stitch with the same Arthashastra system (preferred), or Claude 
 
 ## 7. Navigation
 
-Bottom tabs (as designed): Home, Activity, Recurring, Wealth, Ask. Before M12, the fifth tab is Alerts. Avatar (top right) opens Sources and security; Alerts bell opens S3. Auth stack: sign-in, create-account, reset-password, two-factor.
+Bottom tabs (as designed): Home, Activity, Recurring, Wealth, Ask. Before M12, the fifth tab is Alerts. Avatar (top right) opens Sources and security; Alerts bell opens S3. From 1000 px wide the same five tabs stand in a bar on the left and the content is a 720 px column. Auth stack: sign-in, create-account, reset-password, two-factor.
 
 ## 8. Design QA
 

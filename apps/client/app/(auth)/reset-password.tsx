@@ -8,6 +8,13 @@ import { useSubmit } from "../../lib/use-submit";
 
 type Phase = "email" | "code" | "waiting" | "words" | "done";
 
+const WAITING: Record<string, string> = {
+  approved: "Approved. The admin is making your temporary password.",
+  done: "Done. Sign in with the temporary password the admin gave you.",
+  rejected: "The admin did not approve this request. Speak to the admin, then ask again.",
+  expired: "This request has run out. Go back to sign in and ask again.",
+};
+
 export default function ResetPassword() {
   const auth = useAuth();
   const router = useRouter();
@@ -60,9 +67,9 @@ export default function ResetPassword() {
       await run(async () => setState(await auth.recoveryStatus()));
     };
     return (
-      <Screen sideTitle="Locked out?" sideText="We will check it is you, then help you set a new password." title="Waiting for approval" subtitle="The admin has been asked to check that this is you. You will get an email with a temporary password when it is done.">
+      <Screen sideTitle="Locked out?" sideText="We will check it is you, then help you set a new password." title="Waiting for approval" subtitle="The admin has been asked to check that this is you. The admin gives you a temporary password when it is done, and an email tells you to sign in with it.">
         <View className="gap-4">
-          <InfoBanner tone={state === "done" || state === "completed" ? "success" : "info"} text={state === "done" || state === "completed" ? "Approved. Sign in with the temporary password from your email." : "Not approved yet. You can close this page and come back."} />
+          <InfoBanner tone={state === "done" ? "success" : state === "rejected" || state === "expired" ? "warning" : "info"} text={WAITING[state] ?? "Not approved yet. You can close this page: an email tells you when it is done."} />
           <FormError message={error} />
           <SecondaryButton label="Check again" loading={busy} onPress={check} />
           <PrimaryButton label="Go to sign in" onPress={() => { auth.clearRecovery(); router.replace("/sign-in"); }} />
