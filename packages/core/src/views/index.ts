@@ -71,6 +71,9 @@ export interface HomeView {
   month: string;
   incomePaise: number;
   spentPaise: number;
+  /** Purchases that came back this month. Not income, but it is yours to spend again. */
+  refundedPaise: number;
+  /** Income minus spent plus refunds. */
   leftPaise: number;
   /** Money moved between your own accounts this month. Not spending and not income. */
   movedPaise: number;
@@ -125,6 +128,7 @@ export function homeView(db: SqlDb, month: string, now: number): HomeView {
   const groups: Record<FlowGroup, number> = { fixed: 0, investments: 0, daily: 0, lifestyle: 0, transfers: 0, other: 0 };
   let incomePaise = 0;
   let movedPaise = 0;
+  let refundedPaise = 0;
   for (const r of rows) {
     const flow = typeof r["flow_type"] === "string" ? r["flow_type"] : null;
     const n = num(r["n"]);
@@ -132,6 +136,7 @@ export function homeView(db: SqlDb, month: string, now: number): HomeView {
     // Any money in from outside is income, labelled or not (views/flow.ts MONEY_IN). Refunds and own moves are not.
     const list = listOf(str(r["direction"]), flow, str(r["label_source"]) || null);
     if (list === "income") incomePaise += n;
+    if (list === "refund" && r["direction"] === "credit") refundedPaise += n;
     if (list !== "expenses" && list !== "investments") continue;
     groups[groupOf(flow, typeof r["category_id"] === "string" ? r["category_id"] : null)] += n;
   }
@@ -144,7 +149,8 @@ export function homeView(db: SqlDb, month: string, now: number): HomeView {
     month,
     incomePaise,
     spentPaise,
-    leftPaise: incomePaise - spentPaise,
+    refundedPaise,
+    leftPaise: incomePaise - spentPaise + refundedPaise,
     movedPaise,
     groups,
     needsReview: review,
@@ -559,7 +565,7 @@ export function categoryOptions(db: SqlDb): CategoryOption[] {
 }
 
 const MODE_WORDS: Record<string, string> = { upi: "UPI", neft: "NEFT", imps: "IMPS", rtgs: "RTGS", card: "Card", atm: "ATM cash", nach: "Auto-debit", cheque: "Cheque", other: "Other" };
-const SOURCE_WORDS: Record<string, string> = { sms: "Bank message", statement: "Bank statement", manual: "Added by you", excel: "Excel tracker" };
+const SOURCE_WORDS: Record<string, string> = { sms: "Bank message", statement: "Bank statement", manual: "Added by you", excel: "Your own list" };
 const LABEL_WORDS: Record<string, string> = {
   user: "You",
   ownership: "Your own accounts",

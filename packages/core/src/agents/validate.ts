@@ -29,13 +29,13 @@ export async function checkBalances(env: ValidateEnv, now: number): Promise<numb
   );
   for (const { account_id: account } of accounts) {
     const rows = env.db.all<Row>(
-      "SELECT * FROM transactions WHERE deleted = 0 AND account_id = ? AND status != 'excluded' ORDER BY occurred_at, id",
+      "SELECT * FROM transactions WHERE deleted = 0 AND account_id = ? AND status != 'excluded' ORDER BY datetime(occurred_at), id",
       [account],
     );
     const groups: Row[][] = [];
     for (const r of rows) {
       const g = groups[groups.length - 1];
-      if (g && g[0]!["occurred_at"] === r["occurred_at"]) g.push(r);
+      if (g && Date.parse(String(g[0]!["occurred_at"])) === Date.parse(String(r["occurred_at"]))) g.push(r);
       else groups.push([r]);
     }
     let anchor: number | null = null;

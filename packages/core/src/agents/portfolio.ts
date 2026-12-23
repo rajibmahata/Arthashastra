@@ -9,7 +9,7 @@ import type { SyncEngine } from "../sync/engine";
 import { raiseAlert, lastBalance } from "./alerts";
 import { addDays, dayDiff } from "./days";
 import { istDay } from "./ledger";
-import type { CasResult, ExcelMapping, ExcelResult, FileRequest, ProcessApi } from "./process-api";
+import { ProcessHttpError, type CasResult, type ExcelMapping, type ExcelResult, type FileRequest, type ProcessApi } from "./process-api";
 
 export interface PortfolioEnv {
   db: SqlDb;
@@ -89,8 +89,13 @@ export async function recordCas(env: PortfolioEnv, cas: CasResult): Promise<CasR
     });
     report.holdingsUpdated += 1;
   }
+  const seen = new Map<string, number>();
   for (const t of cas.transactions) {
-    const id = `itx:${(await sha256Hex([t.instrument_key, t.folio_last4, t.date, t.kind, t.units, t.amount_paise].join("|"))).slice(0, 32)}`;
+    const same = [t.instrument_key, t.folio_last4, t.date, t.kind, t.units, t.amount_paise].join("|");
+    // Two equal purchases on one day are two: the second and later ones get their number in the id.
+    const nth = (seen.get(same) ?? 0) + 1;
+    seen.set(same, nth);
+    const id = `itx:${(await sha256Hex(nth === 1 ? same : `${same}|${nth}`)).slice(0, 32)}`;
     if (env.engine.get("investment_txns", id)) {
       report.knownTransactions += 1;
       continue;
@@ -121,6 +126,9 @@ async function rememberCasPeriod(env: PortfolioEnv, to: string): Promise<void> {
 // ------------------------------------------------------------------ SIP confirmation (V5, AC10.3)
 
 export const SIP_WINDOW_DAYS = 7;
+/** Stamp duty of 0.005 percent is taken from the money before units are bought, so a SIP of 5,000 shows as 4,999.75.
+ * Twice that, and a paisa for rounding, is let through. */
+export const stampDutyRoom = (paise: number): number => Math.ceil(paise / 10_000) + 1;
 
 export interface SipStatus {
   transactionId: string;
@@ -130,7 +138,7 @@ export interface SipStatus {
 }
 
 /**
- * Every SIP debit (a debit labelled mutual funds) should have a purchase of the same amount in
+ * Every SIP debit (a debit labelled mutual funds) should have a purchase of the same amount (less stamp duty) in
  * a CAS within 7 days after it. A match is recorded on the investment transaction. A debit that
  * a CAS has covered (its period reaches 7 days past the debit) with no purchase raises a
  * "SIP unconfirmed" alert, once.
@@ -148,9 +156,9 @@ export async function confirmSips(env: Pick<PortfolioEnv, "db" | "engine">, now:
     let matched = earlier?.id ?? null;
     if (!matched) {
       const candidate = env.db.all<{ id: string; date: string }>(
-        `SELECT id, date FROM investment_txns WHERE deleted = 0 AND kind IN ('sip','purchase') AND amount_paise = ?
-           AND matched_transaction_id IS NULL AND date >= ? AND date <= ? ORDER BY date, id LIMIT 1`,
-        [amount, day, addDays(day, SIP_WINDOW_DAYS)],
+        `SELECT id, date FROM investment_txns WHERE deleted = 0 AND kind IN ('sip','purchase') AND amount_paise <= ? AND amount_paise >= ?
+           AND matched_transaction_id IS NULL AND date >= ? AND date <= ? ORDER BY date, amount_paise DESC, id LIMIT 1`,
+        [amount, amount - stampDutyRoom(amount), day, addDays(day, SIP_WINDOW_DAYS)],
       )[0];
       if (candidate) {
         await env.engine.upsert("investment_txns", { id: candidate.id, matched_transaction_id: String(d["id"]) });
@@ -201,19 +209,54 @@ export interface ExcelReport {
   updated: number;
   unchanged: number;
   skipped: number;
+  /** Loans in the tracker: money you owe, taken away from net worth. */
+  loans: number;
+  /** Sheets whose columns could not be matched. */
+  unreadSheets: string[];
 }
 
-/** Import the tracker with the saved mapping. Rows are matched by name, so a changed value
- * updates the asset and the same file again changes nothing. */
+/** "PPF 123456789012" is kept as "PPF xx9012": a full account number is never stored (docs/07). */
+const shortNumbers = (name: string): string => name.replace(/\d(?:[ -]?\d){8,}/g, (n) => `xx${n.replace(/\D/g, "").slice(-4)}`);
+
+/** The saved mapping is for another tracker: its columns are not in this file. */
+const otherTracker = (e: unknown): boolean => e instanceof ProcessHttpError && e.code === "missing-column";
+
+/** Import the tracker with the saved mapping. Rows are matched by name (and their order, when two have one name), so a
+ * changed value updates the asset and the same file again changes nothing. Throws NoMapping when there is none, or
+ * when the one saved is for a file with other columns. */
 export async function importExcel(env: PortfolioEnv, req: FileRequest): Promise<ExcelReport> {
   const mapping = savedMapping(env.db);
   if (!mapping) throw new NoMapping();
-  const out = await env.api.excel({ ...req, mapping });
-  const report: ExcelReport = { created: 0, updated: 0, unchanged: 0, skipped: out.skipped };
+  const out = await env.api.excel({ ...req, mapping }).catch((e: unknown) => {
+    throw otherTracker(e) ? new NoMapping() : e;
+  });
+  const report: ExcelReport = { created: 0, updated: 0, unchanged: 0, skipped: out.skipped, loans: 0, unreadSheets: out.unread_sheets ?? [] };
+  const seen = new Map<string, number>();
   for (const a of out.assets ?? []) {
-    const id = `asset:${(await sha256Hex(a.name.toUpperCase().split(/\s+/).join(" "))).slice(0, 24)}`;
+    const name = a.name.toUpperCase().split(/\s+/).join(" ");
+    const nth = (seen.get(name) ?? 0) + 1;
+    seen.set(name, nth);
+    const key = (await sha256Hex(nth === 1 ? name : `${name}|${nth}`)).slice(0, 24);
+    const id = `asset:${key}`;
+    if (a.kind === "loan") {
+      report.loans += 1;
+      // Before CR-063 a loan was taken for something you own.
+      if (env.engine.get("other_assets", id)?.["deleted"] === 0) await env.engine.remove("other_assets", id);
+      const loan = { lender: shortNumbers(a.name), principal_paise: a.value_paise, emi_paise: a.emi_paise ?? null, end_on: a.maturity_on };
+      // A loan you typed yourself under the same name is this loan.
+      const typed = env.db.all<{ id: string; lender: string }>("SELECT id, lender FROM loans WHERE deleted = 0 ORDER BY id").find((l) => l.lender.trim().toUpperCase().split(/\s+/).join(" ") === name);
+      const loanId = nth === 1 && typed ? typed.id : `loan:${key}`;
+      const had = env.engine.get("loans", loanId);
+      if (had && (Object.keys(loan) as (keyof typeof loan)[]).every((k) => had[k] === loan[k])) report.unchanged += 1;
+      else {
+        await env.engine.upsert("loans", { id: loanId, ...loan });
+        if (had) report.updated += 1;
+        else report.created += 1;
+      }
+      continue;
+    }
     const have = env.engine.get("other_assets", id);
-    const next = { kind: a.kind, name: a.name, value_paise: a.value_paise, maturity_on: a.maturity_on, premium_due_on: a.premium_due_on };
+    const next = { kind: a.kind, name: shortNumbers(a.name), value_paise: a.value_paise, maturity_on: a.maturity_on, premium_due_on: a.premium_due_on };
     if (have && (Object.keys(next) as (keyof typeof next)[]).every((k) => have[k] === next[k])) {
       report.unchanged += 1;
       continue;
@@ -239,7 +282,7 @@ import { cashInHand } from "./cash";
 const sum = (db: SqlDb, sql: string): number => db.all<{ n: number | null }>(sql)[0]?.n ?? 0;
 
 /** What you own: holdings, other assets and the last known balance of each bank or wallet
- * account. Loan outstanding is not subtracted: the app only knows the EMI, not the balance. */
+ * account. Loans are not in here: the Wealth view takes them away (wealthView netPaise). */
 export function netWorth(db: SqlDb): NetWorth {
   const holdingsPaise = sum(db, "SELECT sum(value_paise) AS n FROM holdings WHERE deleted = 0");
   const otherAssetsPaise = sum(db, "SELECT sum(value_paise) AS n FROM other_assets WHERE deleted = 0");

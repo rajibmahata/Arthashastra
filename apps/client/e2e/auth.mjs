@@ -119,7 +119,7 @@ const sourcesPage = async (name, title, scheme = "light") => {
 async function accountPages() {
   await sources();
   await check("sources");
-  for (const must of ["Android app", "Bank statement", "Accounts and UPI IDs", "Devices and sync", "Delete account"]) await text(must);
+  for (const must of ["Android app", "Bank or card statement", "Accounts and UPI IDs", "Devices and sync", "Delete account"]) await text(must);
 
   await sourcesPage("How this app works", "How this app works");
   await text("1. Start");
@@ -191,7 +191,7 @@ async function uploadFlow() {
   await back();
   await heading("Sources and security");
 
-  await page.getByRole("button", { name: "Upload", exact: true }).first().click();
+  await page.getByRole("button", { name: "Upload", exact: true }).nth(1).click(); // the first is "Any file"
   await heading("Upload a bank statement");
   const pick = async () => {
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), press("Choose a file")]);
@@ -221,6 +221,29 @@ async function uploadFlow() {
   await fill("File password", process.env.E2E_STATEMENT_PASSWORD); // the box stays ticked, the password was not kept
   await press("Read the file");
   await text("4 already here");
+  await check("upload-again");
+  await back();
+  // any file: the app finds out what it is (CR-063)
+  const any = async (name, body) => {
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: /^Choose a(nother)? file$/ }).click()]);
+    await chooser.setFiles({ name, mimeType: "application/octet-stream", buffer: Buffer.from(body, "latin1") });
+    await press("Read the file");
+  };
+  await page.getByRole("button", { name: "Upload", exact: true }).first().click();
+  await heading("Upload a file");
+  await check("upload-any");
+  await any("spends.csv", "Date,Item,Category,Amount\n05/12/2025,Vegetables,Groceries,450\n06/12/2025,Bus,Travel,60\n");
+  await text("Read as your own list of payments");
+  await text("2 new");
+  await check("upload-list");
+  await press("Upload another file");
+  await any("photo.jpg", "\xff\xd8\xff\xe0 not a statement");
+  await text("This is a photo or a picture");
+  await any("tracker.csv", "Asset,Current Value\nHDFC FD,200000\nHome loan,150000\n");
+  await text("How the columns match");
+  await check("upload-tracker");
+  await press("Use these columns and import");
+  await text("1 loan counted as money you owe");
   await back();
   await sourcesPage("Validation status", "Validation status");
   await text("1 Dec 2026 to 3 Dec 2026");

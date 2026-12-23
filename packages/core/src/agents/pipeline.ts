@@ -2,6 +2,7 @@
  * transactions arrive, daily, and when the app opens. Safe to run again at any time. */
 import type { LabelEnv } from "./label";
 import { labelPending } from "./label";
+import { labelCardCredits } from "./card-credits";
 import { applyCashTracking, cashTracking } from "./cash";
 import { markTwinMessages } from "./duplicates";
 import { notifyDue, raiseDueAlerts, type Notifier } from "./alerts";
@@ -23,6 +24,7 @@ export interface PipelineReport {
 
 export async function runPipeline(env: LabelEnv, notifier: Notifier, now: number): Promise<PipelineReport> {
   await labelOwnNameMoves(env); // money from or to your own name: a move between your accounts, before any other label
+  await labelCardCredits(env); // a bill payment or a refund on a card is never income
   const labels = await labelPending(env);
   await markTwinMessages(env); // the same message delivered twice counts once
   if (cashTracking(env.db)) await applyCashTracking(env); // ATM withdrawals are cash in hand, not spending

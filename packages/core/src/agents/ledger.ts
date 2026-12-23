@@ -14,6 +14,8 @@ import type { SyncEngine } from "../sync/engine";
 import { institutionName, isInstitution } from "./sms-headers";
 import type { ParsedTxn } from "./process-api";
 
+/** Payments read from your own list (an expense sheet), not from a bank. */
+export const LIST_SOURCE = "excel";
 export const MERGE_WINDOW_MS = 3 * 60 * 1000;
 const PHONE_HANDLE = /^(?:\+?91)?\d{10}@\w+$/;
 
@@ -49,7 +51,7 @@ async function debitCardAccount(ctx: Ctx, p: ParsedTxn, header: string | null): 
   return banks[0]!.id;
 }
 
-async function accountFor(ctx: Ctx, p: ParsedTxn, header: string | null): Promise<string | null> {
+export async function accountFor(ctx: Ctx, p: ParsedTxn, header: string | null): Promise<string | null> {
   if (p.account_last4 === null) return null;
   if (p.account_kind === "card" && p.card_type === "debit") return debitCardAccount(ctx, p, header);
   const kinds = p.account_kind === "card" ? ["card"] : ["bank", "wallet"];
@@ -86,7 +88,7 @@ async function suggestAccount(ctx: Ctx, p: ParsedTxn, header: string | null): Pr
   return ctx.engine.upsert("accounts", { kind, institution, last4: p.account_last4, is_own: 1, source: "sms", needs_review: 1 });
 }
 
-async function counterpartyFor(ctx: Ctx, name: string | null): Promise<string | null> {
+export async function counterpartyFor(ctx: Ctx, name: string | null): Promise<string | null> {
   if (name === null) return null;
   const normalized = normalizeName(name);
   const found = ctx.db.all<{ id: string }>("SELECT id FROM counterparties WHERE deleted = 0 AND normalized = ?", [normalized]);
@@ -104,7 +106,21 @@ const sourcesOf = (ctx: Ctx, id: string): string[] =>
     .all<{ source: string }>("SELECT source FROM transaction_sources WHERE deleted = 0 AND transaction_id = ?", [id])
     .map((r) => r.source);
 
-const isLabelled = (t: TxnRow): boolean => t["category_id"] !== null || t["label_source"] !== null || t["status"] !== "auto";
+/** You decided something about this record. A label from a rule or the model is not a decision: it is made again. */
+const isYours = (t: TxnRow): boolean => t["label_source"] === "user" || t["status"] === "confirmed" || t["status"] === "excluded" || t["paired_with"] === "-";
+
+const LABEL = ["flow_type", "category_id", "subcategory_id", "confidence", "rule_id", "label_source", "status", "paired_with"] as const;
+
+/** What the record that stays takes from the one that goes: its label when you gave it, or when the other has none, and
+ * the note. */
+function carried(keep: TxnRow, drop: TxnRow): Record<string, SqlValue> {
+  const out: Record<string, SqlValue> = {};
+  if (isYours(drop) || (!isYours(keep) && keep["category_id"] === null && drop["category_id"] !== null)) {
+    for (const k of LABEL) out[k] = drop[k] ?? null;
+  }
+  if (keep["notes"] === null && drop["notes"] !== null) out["notes"] = drop["notes"] ?? null;
+  return out;
+}
 
 function mergeCodes(a: SqlValue, b: string[]): string {
   const have = typeof a === "string" && a ? (JSON.parse(a) as string[]) : [];
@@ -179,6 +195,7 @@ export async function recordParsed(
   });
   await link(id);
   const survivor = await mergeStatement(ctx, await mergeClose(ctx, id));
+  if (survivor === id) await mergeListed(ctx, id);
   return { id: survivor, created: survivor === id, merged: survivor !== id };
 }
 
@@ -248,8 +265,8 @@ export async function mergeClose(ctx: Ctx, id: string): Promise<string> {
   // Keep the report that has the reference; otherwise the older one (ids sort by creation time).
   const rank = (t: TxnRow): string => `${t["ref_no"] === null ? 1 : 0}${t.id}`;
   let [keep, drop] = [one, other].sort((a, b) => (rank(a) < rank(b) ? -1 : 1)) as [TxnRow, TxnRow];
-  if (isLabelled(drop)) [keep, drop] = [drop, keep];
-  if (isLabelled(drop)) return id; // both labelled: never delete one
+  if (isYours(drop)) [keep, drop] = [drop, keep];
+  if (isYours(drop)) return id; // you decided about both: never delete one
   await absorb(ctx, keep, drop);
   return keep.id;
 }
@@ -259,7 +276,13 @@ async function absorb(ctx: Ctx, keep: TxnRow, drop: TxnRow): Promise<void> {
   for (const l of links) await ctx.engine.upsert("transaction_sources", { id: l.id, transaction_id: keep.id });
   await ctx.engine.remove("transactions", drop.id);
   const codes = typeof drop["codes"] === "string" && drop["codes"] ? (JSON.parse(drop["codes"]) as string[]) : [];
-  await ctx.engine.upsert("transactions", filled(keep, drop, codes));
+  await ctx.engine.upsert("transactions", { ...filled(keep, drop, codes), ...carried(keep, drop) });
+  // What pointed at the record that goes points at the one that stays: the other leg of a move, a marked copy.
+  for (const column of ["paired_with", "duplicate_of"] as const) {
+    for (const r of ctx.db.all<{ id: string }>(`SELECT id FROM transactions WHERE deleted = 0 AND ${column} = ?`, [drop.id])) {
+      if (r.id !== keep.id) await ctx.engine.upsert("transactions", { id: r.id, [column]: keep.id });
+    }
+  }
 }
 
 const IST_OFFSET_MS = 5.5 * 3_600_000;
@@ -306,9 +329,35 @@ export async function mergeStatement(ctx: Ctx, id: string): Promise<string> {
   const back = counterparts(ctx, others[0]!, isLine);
   if (back.length !== 1 || back[0]!.id !== id) return id;
   const [line, report] = isLine ? [one, others[0]!] : [others[0]!, one];
-  if (isLabelled(line)) return id; // a line the owner labelled or confirmed is not dropped
+  // A line you hid stays hidden, and when you decided about both, both stay. Any other label moves over with the line.
+  if (line["status"] === "excluded" || report["status"] === "excluded" || (isYours(line) && isYours(report))) return id;
   await absorb(ctx, report, line); // the report has the real time
   return report.id;
+}
+
+export const onlyListed = (sources: string[]): boolean => sources.length > 0 && sources.every((s) => s === LIST_SOURCE);
+
+/** Payments of your own list that are the same payment as this one: same amount and side, a day either side at most. A list
+ * does not say the account. */
+export function samePayments(ctx: Ctx, amount: number, direction: string, day: string, fits: (sources: string[]) => boolean): TxnRow[] {
+  const [from, to] = [dayShift(day, -1), dayShift(day, 1)];
+  return ctx.db
+    .all<TxnRow>("SELECT * FROM transactions WHERE deleted = 0 AND status != 'excluded' AND amount_paise = ? AND direction = ? ORDER BY occurred_at, id", [amount, direction])
+    .filter((o) => {
+      const d = istDay(String(o["occurred_at"]));
+      return d >= from && d <= to && fits(sourcesOf(ctx, o.id));
+    })
+    .sort((a, b) => Number(istDay(String(a["occurred_at"])) !== day) - Number(istDay(String(b["occurred_at"])) !== day));
+}
+
+/** A bank message or statement line of a payment that your own list already holds takes the place of the listed one.
+ * When the list has several equal ones, each bank payment takes one of them. The category from the list stays. */
+async function mergeListed(ctx: Ctx, id: string): Promise<void> {
+  const one = ctx.engine.get("transactions", id) as TxnRow | undefined;
+  if (!one || one["deleted"] === 1) return;
+  const listed = samePayments(ctx, Number(one["amount_paise"]), String(one["direction"]), istDay(String(one["occurred_at"])), onlyListed).find((o) => o.id !== id);
+  if (!listed || (isYours(one) && isYours(listed))) return;
+  await absorb(ctx, one, listed);
 }
 
 export interface Unmatched {

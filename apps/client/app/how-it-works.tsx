@@ -14,7 +14,7 @@ const SECTIONS: { title: string; steps: string[] }[] = [
     title: "2. Add your money",
     steps: [
       "Android phone: allow Arthashastra to read bank messages. It looks only at messages from banks. One time codes and personal messages are dropped on the phone.",
-      "Bank statement: Sources, then Upload. A PDF, CSV or Excel file works. If the PDF has a password you type it each time. It is never saved.",
+      "Files: tap Upload and choose any file: a bank or card statement, a CAS, your own list of payments or your tracker. PDF, Excel, CSV, text, HTML, ODS and ZIP files work. The app finds out what it is. If it has a password you type it each time. It is never saved.",
       "Investments: upload your CAS (mutual funds and demat) or your Excel tracker for FD, PPF, EPF and loans.",
     ],
   },

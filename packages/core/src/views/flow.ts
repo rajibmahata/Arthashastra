@@ -6,7 +6,8 @@
 //   is still income).
 // - money out: a debit to the outside. Spend, including EMIs, loan payments, mutual funds, stocks and IPOs.
 // - moved: money between your own accounts (flow own_move). Neither income nor spend.
-// Refunds and reversals are left out of both, as before.
+// - refund: a purchase that came back. It is not income, and not a payment, so it is on its own line, but what is left of
+//   the month is income minus spend plus refunds (CR-063).
 //
 // Every screen that shows income or spend (Home, Activity, chat, savings, the spend graphs) uses these
 // clauses, so the same month shows the same totals everywhere. Queries alias transactions as `t`.
@@ -29,6 +30,8 @@ export const EXPENSE = `${MONEY_OUT} AND COALESCE(t.flow_type, '') != 'investmen
 export const INVESTED = `${MONEY_OUT} AND t.flow_type = 'investment'`;
 /** A move between your own accounts, counted once, on the sending side. */
 export const MOVED = `${LIVE} AND t.direction = 'debit' AND t.flow_type = 'own_move'`;
+/** Money that came back from a purchase. */
+export const REFUNDED = `${LIVE} AND t.direction = 'credit' AND t.flow_type = 'refund'`;
 /** Two parameters: from (inclusive) and to (exclusive). datetime() because times are stored with +05:30 or Z. */
 export const IN_RANGE = "datetime(t.occurred_at) >= datetime(?) AND datetime(t.occurred_at) < datetime(?)";
 
@@ -45,6 +48,7 @@ export interface FlowTotals {
   incomePaise: number;
   spentPaise: number;
   movedPaise: number;
+  refundedPaise: number;
 }
 
 const sum = (db: SqlDb, clause: string, from: string, to: string): number => {
@@ -54,5 +58,5 @@ const sum = (db: SqlDb, clause: string, from: string, to: string): number => {
 
 /** Income, spend and moved between two instants. */
 export function flowTotals(db: SqlDb, from: string, to: string): FlowTotals {
-  return { incomePaise: sum(db, MONEY_IN, from, to), spentPaise: sum(db, MONEY_OUT, from, to), movedPaise: sum(db, MOVED, from, to) };
+  return { incomePaise: sum(db, MONEY_IN, from, to), spentPaise: sum(db, MONEY_OUT, from, to), movedPaise: sum(db, MOVED, from, to), refundedPaise: sum(db, REFUNDED, from, to) };
 }

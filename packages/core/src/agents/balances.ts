@@ -1,8 +1,9 @@
 /**
  * balances: what is in each of your accounts, from what you told the app and what your bank told it (CR-045).
  *
- * Two kinds of anchor give a balance at one moment:
+ * Three kinds of anchor give a balance at one moment:
  *   - a bank message or statement line that states the balance after a payment (balance_after_paise);
+ *   - a bank message that only states the balance ("Available balance in A/c XX1234 is Rs 5,000");
  *   - a balance you set yourself on the Accounts screen ("there is ₹X in this account now").
  * The latest anchor wins. Every payment of the account after it is added (credits) or taken away (debits), so the
  * figure moves with your payments even when the bank does not print a balance. An excluded payment never counts.
@@ -31,6 +32,7 @@ export interface AccountBalance {
 }
 
 const KEY = (accountId: string): string => `balance:${accountId}`;
+const SEEN = (accountId: string): string => `balance_seen:${accountId}`;
 /** Rs 1,000 crore: anything larger is a typing slip. */
 const MAX_PAISE = 10 ** 12;
 
@@ -43,8 +45,8 @@ function setting(db: SqlDb, key: string): { id: string; value: string } | undefi
   return db.all<{ id: string; value: string }>("SELECT id, value FROM settings WHERE deleted = 0 AND key = ? ORDER BY hlc DESC LIMIT 1", [key])[0];
 }
 
-function savedBalance(db: SqlDb, accountId: string): SetBalance | null {
-  const row = setting(db, KEY(accountId));
+function savedBalance(db: SqlDb, key: string): SetBalance | null {
+  const row = setting(db, key);
   if (!row) return null;
   try {
     const v = JSON.parse(row.value) as Partial<SetBalance>;
@@ -62,6 +64,15 @@ export async function setAccountBalance(env: BalanceEnv, accountId: string, pais
   if (account["kind"] === "card") throw new Error("A credit card has a limit and a bill, not a balance");
   const row = setting(env.db, KEY(accountId));
   await env.engine.upsert("settings", { ...(row ? { id: row.id } : {}), key: KEY(accountId), value: JSON.stringify({ paise, at: at.toISOString() }) });
+}
+
+/** A message told the balance of the account at a moment. An older message never replaces a newer one. */
+export async function noteBalance(env: BalanceEnv, accountId: string, paise: number, at: string): Promise<void> {
+  if (!Number.isSafeInteger(paise) || Math.abs(paise) > MAX_PAISE) return;
+  const have = savedBalance(env.db, SEEN(accountId));
+  if (have && time(have.at) >= time(at)) return;
+  const row = setting(env.db, SEEN(accountId));
+  await env.engine.upsert("settings", { ...(row ? { id: row.id } : {}), key: SEEN(accountId), value: JSON.stringify({ paise, at }) });
 }
 
 /** Forget the balance you set: the figure goes back to what the bank messages say. */
@@ -83,9 +94,11 @@ export function accountBalance(db: SqlDb, accountId: string): AccountBalance {
       ORDER BY datetime(occurred_at) DESC, id DESC LIMIT 1`,
     [accountId],
   )[0];
-  const mine = savedBalance(db, accountId);
+  const told = savedBalance(db, SEEN(accountId));
+  const mine = savedBalance(db, KEY(accountId));
   let anchor: { paise: number; at: string; basis: BalanceBasis; skip: string | null } | null = null;
   if (bank) anchor = { paise: bank.b, at: bank.at, basis: "bank", skip: bank.id };
+  if (told && (!anchor || time(told.at) > time(anchor.at))) anchor = { paise: told.paise, at: told.at, basis: "bank", skip: null };
   if (mine && (!anchor || time(mine.at) >= time(anchor.at))) anchor = { paise: mine.paise, at: mine.at, basis: "set", skip: null };
   if (!anchor) return { balancePaise: null, anchorAt: null, basis: null, since: 0 };
   const after = db.all<{ id: string; direction: string; amount_paise: number; occurred_at: string }>(

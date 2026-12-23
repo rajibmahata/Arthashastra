@@ -59,6 +59,20 @@ export interface StatementResult {
   other_lines?: number;
 }
 
+/** A line of your own payment list, with the category your word for it stands for. */
+export interface PaymentLineIn extends StatementLineIn {
+  category_key: string | null;
+}
+
+export interface PaymentsResult {
+  lines: PaymentLineIn[];
+  period_from: string;
+  period_to: string;
+}
+
+/** What an uploaded file is: a bank or card statement, a CAS, your own payment list, or your tracker of assets and loans. */
+export type FileKind = "statement" | "cas" | "payments" | "assets";
+
 export interface StatementRequest {
   /** Raw bytes on every platform. A Blob also works (browser and tests), but Android's JavaScript engine cannot make a Blob from bytes. */
   file: Blob | Uint8Array;
@@ -69,6 +83,8 @@ export interface StatementRequest {
   password?: string;
   /** A card statement: an amount without a Dr or Cr mark is a purchase. */
   card?: boolean;
+  /** For a file with several accounts: 0 (or absent) is the one with the most lines, 1 the next. */
+  section?: number;
 }
 
 export interface ClassifyItem {
@@ -188,6 +204,8 @@ export interface ExcelAsset {
   value_paise: number;
   maturity_on: string | null;
   premium_due_on: string | null;
+  /** Loans only. Absent from an older server. */
+  emi_paise?: number | null;
 }
 
 export interface ExcelResult {
@@ -195,6 +213,8 @@ export interface ExcelResult {
   proposed: ExcelMapping | null;
   assets: ExcelAsset[] | null;
   skipped: number;
+  /** Sheets with rows that could not be matched to columns. Absent from an older server. */
+  unread_sheets?: string[];
 }
 
 export interface ProcessApi {
@@ -208,6 +228,9 @@ export interface ProcessApi {
   /** At most 500 messages per call. */
   sms(messages: SmsIn[]): Promise<SmsResult[]>;
   statement(req: StatementRequest): Promise<StatementResult>;
+  /** Your own list of payments (date, what, amount). */
+  payments(req: FileRequest): Promise<PaymentsResult>;
+  detect(req: FileRequest): Promise<FileKind>;
 }
 
 export const SMS_BATCH = 500;
@@ -218,7 +241,8 @@ type FetchLike = (
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 /** code is the problem type of the server: password-required, wrong-password,
- * unsupported-file, file-too-large or unreadable-statement. */
+ * unsupported-file, picture-file, scanned-pdf, no-direction, no-section, missing-column, file-too-large or
+ * unreadable-statement, among others. */
 export class ProcessHttpError extends Error {
   constructor(
     readonly status: number,
@@ -298,6 +322,12 @@ export function httpProcessApi(fetchFn: FetchLike, baseUrl: string, getToken: ()
     async excel(req) {
       return postFile<ExcelResult>("/process/excel", req, req.mapping ? { mapping: JSON.stringify(req.mapping) } : {});
     },
+    async payments(req) {
+      return postFile<PaymentsResult>("/process/payments", req);
+    },
+    async detect(req) {
+      return (await postFile<{ kind: FileKind }>("/process/detect", req)).kind;
+    },
     async classify(items, userRules) {
       const out = await postJson<{ results: { ref: string; label: LabelResult | null }[] }>("/process/classify", {
         transactions: items,
@@ -309,7 +339,7 @@ export function httpProcessApi(fetchFn: FetchLike, baseUrl: string, getToken: ()
       return postJson<TrainResult>("/ml/train", { examples });
     },
     async statement(req) {
-      const { body, headers } = fileBody(req, req.card ? { card: "true" } : {});
+      const { body, headers } = fileBody(req, { ...(req.card ? { card: "true" } : {}), ...(req.section ? { section: String(req.section) } : {}) });
       const res = await fetchFn(`${baseUrl}/api/v1/process/statement`, {
         method: "POST",
         headers: { Authorization: `Bearer ${await getToken()}`, ...headers },

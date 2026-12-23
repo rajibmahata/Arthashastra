@@ -3,7 +3,7 @@ import { payeeWords } from "../views/payee";
 import type { Row, SqlDb } from "../db/types";
 import { istDay } from "../agents/ledger";
 import { upcomingDues, wealthView, monthRange } from "../views/index";
-import { IN_RANGE, MONEY_IN, MONEY_OUT } from "../views/flow";
+import { flowTotals, IN_RANGE, MONEY_IN, MONEY_OUT } from "../views/flow";
 import { count, days, paise, type Fact } from "./facts";
 
 const num = (v: unknown): number => (typeof v === "number" ? v : 0);
@@ -152,9 +152,14 @@ export function compareSpend(db: SqlDb, a: Range, b: Range): ToolResult {
 }
 
 export function leftToSpend(db: SqlDb, range: Range): ToolResult {
-  const income = num(db.all<Row>(`SELECT COALESCE(sum(t.amount_paise), 0) AS n FROM transactions t WHERE ${INCOME} AND ${IN_RANGE}`, [range.from, range.to])[0]?.["n"]);
-  const spent = num(db.all<Row>(`SELECT COALESCE(sum(t.amount_paise), 0) AS n FROM transactions t WHERE ${SPEND} AND ${IN_RANGE}`, [range.from, range.to])[0]?.["n"]);
-  return { tool: "left_to_spend", params: { range: range.label }, facts: { income: paise(income), spent: paise(spent), left: paise(income - spent) }, rows: [], transactions: [] };
+  const t = flowTotals(db, range.from, range.to);
+  return {
+    tool: "left_to_spend",
+    params: { range: range.label },
+    facts: { income: paise(t.incomePaise), spent: paise(t.spentPaise), refunds: paise(t.refundedPaise), left: paise(t.incomePaise - t.spentPaise + t.refundedPaise) },
+    rows: [],
+    transactions: [],
+  };
 }
 
 /** Names the user may refer to: counterparties (with their alias) and categories. */

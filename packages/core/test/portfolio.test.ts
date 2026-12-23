@@ -64,6 +64,12 @@ class Fake implements ProcessApi {
   async sms(): Promise<never> {
     throw new Error("unused");
   }
+  async payments(): Promise<never> {
+    throw new Error("unused");
+  }
+  async detect(): Promise<never> {
+    throw new Error("unused");
+  }
   async statement(): Promise<never> {
     throw new Error("unused");
   }
@@ -221,7 +227,7 @@ describe("Excel tracker (AC10.4)", () => {
     expect(proposal.proposed?.columns).toEqual({ name: "Particulars", value: "Current Value" });
     await expect(importExcel(env, FILE)).rejects.toBeInstanceOf(NoMapping);
     await saveMapping(env, proposal.proposed!);
-    expect(await importExcel(env, FILE)).toEqual({ created: 2, updated: 0, unchanged: 0, skipped: 1 });
+    expect(await importExcel(env, FILE)).toEqual({ created: 2, updated: 0, unchanged: 0, skipped: 1, loans: 0, unreadSheets: [] });
     expect(api.lastMapping).toEqual(proposal.proposed);
     expect(await importExcel(env, FILE)).toMatchObject({ created: 0, unchanged: 2 });
     await recordCas(env, cas());

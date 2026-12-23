@@ -57,6 +57,12 @@ class Fake implements ProcessApi {
   async excel(): Promise<never> {
     throw new Error("not used");
   }
+  async payments(): Promise<never> {
+    throw new Error("unused");
+  }
+  async detect(): Promise<never> {
+    throw new Error("unused");
+  }
   async statement(): Promise<never> {
     throw new Error("not used");
   }

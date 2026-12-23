@@ -15,10 +15,11 @@ export async function download(name: string, data: string | Uint8Array, mime: st
   }
 }
 
-/** Opens the system file picker. `accept` is a web style list (".pdf,.csv"); on Android it is mapped to types. */
+/** Opens the system file picker. Every file can be chosen: Android phones name the type of a bank file in many ways (an .xls
+ * can arrive as text/html or octet-stream), so a filter would hide good files. The server tells what a file is. */
 export async function pickNamedFile(accept: string): Promise<{ bytes: Uint8Array; name: string } | null> {
-  const types = accept.includes("application/") || accept.includes("*/") ? "*/*" : ["application/pdf", "text/csv", "text/comma-separated-values", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/octet-stream"];
-  const res = await DocumentPicker.getDocumentAsync({ type: types, copyToCacheDirectory: true, multiple: false });
+  void accept; // the browser uses it, see files.web.ts
+  const res = await DocumentPicker.getDocumentAsync({ type: "*/*", copyToCacheDirectory: true, multiple: false });
   const asset = res.canceled ? null : res.assets[0];
   if (!asset) return null;
   const file = new File(asset.uri);

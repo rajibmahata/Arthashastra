@@ -7,15 +7,14 @@ A header that does not say is not an error: the answer is empty and the app asks
 
 from __future__ import annotations
 
-import csv
 import io
 import re
 from dataclasses import dataclass
 
-import openpyxl
 import pdfplumber
 
 from arthashastra.parsers.files import Document
+from arthashastra.parsers.tables import plain_text, tables
 
 _I = re.IGNORECASE
 HEADER_LINES = 40
@@ -161,18 +160,9 @@ def _header_text(document: Document) -> str:
         with pdfplumber.open(io.BytesIO(document.data)) as pdf:
             return (pdf.pages[0].extract_text() or "") if pdf.pages else ""
     if document.kind == "csv":
-        raw = document.data.decode("utf-8-sig", errors="replace")
-        return "\n".join(
-            " ".join(row)
-            for _, row in zip(range(HEADER_LINES), csv.reader(io.StringIO(raw)), strict=False)
-        )
-    workbook = openpyxl.load_workbook(io.BytesIO(document.data), read_only=True, data_only=True)
-    try:
-        sheet = workbook.worksheets[0]
-        rows = sheet.iter_rows(min_row=1, max_row=HEADER_LINES, values_only=True)
-        return "\n".join(" ".join(str(c) for c in row if c is not None) for row in rows)
-    finally:
-        workbook.close()
+        return "\n".join(plain_text(document.data).splitlines()[:HEADER_LINES]).replace(",", " ")
+    rows = next((t.rows for t in tables(document) if t.rows), [])
+    return "\n".join(" ".join(str(c) for c in row if c is not None) for row in rows[:HEADER_LINES])
 
 
 def read_header(document: Document) -> AccountHint:

@@ -312,10 +312,11 @@ async def test_excel_mapping_errors(client: httpx.AsyncClient, h: dict[str, str]
     assert (
         await _post(client, h, "excel", tracker(), "t.xlsx", mapping="not json")
     ).status_code == 422
-    nosheet = {**bad, "sheet": "Nope", "columns": {"name": "Particulars", "value": "Current Value"}}
+    # The sheet was given another name since: the same columns are still the same tracker (CR-063).
+    renamed = {**bad, "sheet": "Nope", "columns": {"name": "Particulars", "value": "Current Value"}}
     assert (
-        await _post(client, h, "excel", tracker(), "t.xlsx", mapping=json.dumps(nosheet))
-    ).status_code == 422
+        await _post(client, h, "excel", tracker(), "t.xlsx", mapping=json.dumps(renamed))
+    ).status_code == 200
     assert (await _post(client, h, "excel", as_pdf(), "t.pdf")).status_code == 422
 
 

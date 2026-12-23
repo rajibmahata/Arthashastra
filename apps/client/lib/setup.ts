@@ -25,7 +25,7 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
   const steps: SetupStep[] = [
     f.phone
       ? { id: "money", title: "Read your bank messages", text: "Fills in the last 90 days. A statement works too", done: f.hasPayments, path: "/sources" }
-      : { id: "money", title: "Add a bank statement", text: "PDF, CSV or Excel. The password is never saved", done: f.hasPayments, path: "/upload?kind=statement" },
+      : { id: "money", title: "Add a bank statement", text: "Any file from your bank. The password is never saved", done: f.hasPayments, path: "/upload?kind=any" },
     { id: "accounts", title: "Check which accounts are yours", text: "So moves between them are not counted as spending", done: f.hasAccounts, path: "/accounts" },
   ];
   if (f.alertsPossible) steps.push({ id: "alerts", title: "Turn on alerts", text: "Bills, price changes and low balances", done: f.alertsOn, path: "/notifications" });

@@ -28,6 +28,7 @@ from arthashastra.api.schemas.process import (
     ClassifyIn,
     ClassifyOut,
     ClassifyResult,
+    DetectOut,
     ExcelMapping,
     ExcelOut,
     HoldingOut,
@@ -35,6 +36,8 @@ from arthashastra.api.schemas.process import (
     InvestmentTxnOut,
     LabelOut,
     ParsedTxn,
+    PaymentOut,
+    PaymentsOut,
     SheetOut,
     SmsBatchIn,
     SmsBatchOut,
@@ -53,6 +56,7 @@ from arthashastra.classify.normalise import normalise
 from arthashastra.classify.seeds import engine_from_seeds
 from arthashastra.db.seed import load_seed_files
 from arthashastra.parsers.cas.parse import CasError, parse_cas
+from arthashastra.parsers.detect import detect
 from arthashastra.parsers.excel.parse import ExcelError, propose, read_assets
 from arthashastra.parsers.files import Document, FileError, open_document
 from arthashastra.parsers.sms.codes import extract_codes, mode_for
@@ -64,9 +68,11 @@ from arthashastra.parsers.statements.parse import (
     Statement,
     StatementError,
     StatementLine,
+    read_payment_list,
     read_statement,
     same_day_order,
 )
+from arthashastra.parsers.statements.spend_words import category_for
 from arthashastra.security import auth_service
 from arthashastra.security.ratelimit import PROCESS_LIMIT, limiter
 
@@ -132,7 +138,11 @@ async def process_sms(request: Request, body: SmsBatchIn, p: CurrentPrincipal) -
 _PROBLEMS = {
     "password-required": (422, "This file is password protected. Enter the password."),
     "wrong-password": (422, "The password does not open this file."),
-    "unsupported-file": (422, "Upload a PDF, CSV or XLSX statement."),
+    "unsupported-file": (422, "Upload a PDF, Excel, CSV, text or web page file."),
+    "picture-file": (422, "A photo cannot be read exactly. Upload the file from your bank."),
+    "scanned-pdf": (422, "This PDF is a scan. Upload the PDF from your bank."),
+    "no-section": (422, "This file has no other account."),
+    "no-direction": (422, "This file does not say which amounts came in and which went out."),
     "file-too-large": (413, "The file is too large."),
     "unreadable-statement": (
         422,
@@ -151,16 +161,27 @@ def _problem(code: str, reason: str | None = None) -> ProblemError:
     return ProblemError(status, f"urn:arthashastra:problem:{code}", "Upload refused", detail)
 
 
+def _unreadable(exc: StatementError) -> ProblemError:
+    if exc.code in ("scanned-pdf", "no-section", "no-direction"):
+        return _problem(exc.code)
+    return _problem("unreadable-statement", exc.code)
+
+
 def _read(
-    data: bytes, protected: bool, password: str | None, card: bool
-) -> tuple[Statement, AccountHint]:
+    data: bytes, protected: bool, password: str | None, card: bool, section: int
+) -> tuple[Statement, AccountHint, bool]:
+    document = _open(data, protected, password)
+    hint = read_header(document)
     try:
-        document = open_document(data, protected=protected, password=password)
-        return read_statement(document, card=card), read_header(document)
-    except FileError as exc:
-        raise _problem(exc.code) from None
+        try:
+            return read_statement(document, card=card, section=section), hint, card
+        except StatementError as exc:
+            # The file itself says that it is a card statement: a purchase needs no mark.
+            if card or exc.code != "no-direction" or hint.kind != "card":
+                raise
+            return read_statement(document, card=True, section=section), hint, True
     except StatementError as exc:
-        raise _problem("unreadable-statement", exc.code) from None
+        raise _unreadable(exc) from None
 
 
 def _line_out(index: int, line: StatementLine, position: int = 0) -> StatementLineOut:
@@ -212,16 +233,16 @@ async def process_statement(
     password_protected: Annotated[bool, Form()],
     password: Annotated[str | None, Form(max_length=128)] = None,
     card: Annotated[bool, Form()] = False,
+    section: Annotated[int, Form(ge=0, le=50)] = 0,
 ) -> StatementOut:
     """Read in memory, answer, forget. The password is used to open the file and dropped."""
-    if password_protected and not password:
-        raise HTTPException(422, "Enter the password, or choose not password protected")
-    if password and not password_protected:
-        raise HTTPException(422, "Send a password only for a password protected file")
+    _check_password_fields(password_protected, password)
     data = await file.read()
-    statement, hint = await anyio.to_thread.run_sync(
-        _read, data, password_protected, password, card, limiter=_PARSING
+    statement, hint, as_card = await anyio.to_thread.run_sync(
+        _read, data, password_protected, password, card, section, limiter=_PARSING
     )
+    if section:  # the header names the main account, not this one
+        hint = AccountHint(hint.bank, None, hint.kind)
     lines = statement.lines
     order = same_day_order(lines)
     return StatementOut(
@@ -233,7 +254,68 @@ async def process_statement(
         period_to=max(line.date for line in lines),
         other_sections=statement.other_sections,
         other_lines=statement.other_lines,
+        card=as_card,
     )
+
+
+def _payments(data: bytes, protected: bool, password: str | None) -> list[StatementLine]:
+    document = _open(data, protected, password)
+    try:
+        return read_payment_list(document)
+    except StatementError as exc:
+        raise _unreadable(exc) from None
+
+
+@statement_router.post("/payments", response_model=PaymentsOut)
+@limiter.limit(PROCESS_LIMIT)
+async def process_payments(
+    request: Request,
+    p: CurrentPrincipal,
+    file: Annotated[UploadFile, File()],
+    password_protected: Annotated[bool, Form()],
+    password: Annotated[str | None, Form(max_length=128)] = None,
+) -> PaymentsOut:
+    """The owner's own list of payments, such as a monthly expense sheet (CR-063)."""
+    _check_password_fields(password_protected, password)
+    data = await file.read()
+    lines = await anyio.to_thread.run_sync(
+        _payments, data, password_protected, password, limiter=_PARSING
+    )
+    order = same_day_order(lines)
+    return PaymentsOut(
+        lines=[
+            PaymentOut(
+                **_line_out(i, line, order[i]).model_dump(),
+                category_key=category_for(line.category, line.direction)
+                or category_for(line.narration, line.direction),
+            )
+            for i, line in enumerate(lines)
+        ],
+        period_from=min(line.date for line in lines),
+        period_to=max(line.date for line in lines),
+    )
+
+
+def _detect(data: bytes, protected: bool, password: str | None) -> str:
+    return detect(_open(data, protected, password))
+
+
+@statement_router.post("/detect", response_model=DetectOut)
+@limiter.limit(PROCESS_LIMIT)
+async def process_detect(
+    request: Request,
+    p: CurrentPrincipal,
+    file: Annotated[UploadFile, File()],
+    password_protected: Annotated[bool, Form()],
+    password: Annotated[str | None, Form(max_length=128)] = None,
+) -> DetectOut:
+    """Which kind of file this is. Nothing of the file is in the answer."""
+    _check_password_fields(password_protected, password)
+    data = await file.read()
+    kind = await anyio.to_thread.run_sync(
+        _detect, data, password_protected, password, limiter=_PARSING
+    )
+    return DetectOut(kind=cast("Literal['statement', 'cas', 'payments', 'assets']", kind))
 
 
 @lru_cache(maxsize=1)
@@ -392,7 +474,11 @@ def _excel(
             "Upload refused",
             _PROBLEMS["unreadable-sheet"][1] + f" Reason: {exc.code}.",
         ) from None
-    return ExcelOut(assets=[AssetOut(**vars(a)) for a in read.assets], skipped=read.skipped)
+    return ExcelOut(
+        assets=[AssetOut(**vars(a)) for a in read.assets],
+        skipped=read.skipped,
+        unread_sheets=read.unread_sheets,
+    )
 
 
 @statement_router.post("/excel", response_model=ExcelOut)

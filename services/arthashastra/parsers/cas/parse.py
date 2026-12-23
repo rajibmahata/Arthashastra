@@ -261,6 +261,21 @@ def _add_nsdl_extras(document: Document, result: CasResult) -> None:
     )
 
 
+def _one_per_holding(holdings: list[Holding]) -> list[Holding]:
+    """The same share in two demat accounts is one holding of both: the app keeps one row per
+    share and folio, so the second would otherwise take the place of the first."""
+    out: dict[tuple[str, str | None], Holding] = {}
+    for h in holdings:
+        key = (h.instrument_key, h.folio_last4)
+        have = out.get(key)
+        if have is None:
+            out[key] = h
+            continue
+        have.units = _text(Decimal(have.units) + Decimal(h.units)) or "0"
+        have.value_paise += h.value_paise
+    return list(out.values())
+
+
 def parse_cas(document: Document) -> CasResult:
     """Read a CAS held in memory. The PDF must already be opened (no password)."""
     if document.kind != "pdf":
@@ -292,6 +307,7 @@ def parse_cas(document: Document) -> CasResult:
             _add_nsdl_extras(document, result)
         except Exception:
             result.warning_count += 1
+    result.holdings = _one_per_holding(result.holdings)
     if not result.holdings and not result.transactions:
         raise CasError("unreadable-cas")
     return result

@@ -70,6 +70,7 @@ export function monthlyReport(db: SqlDb, month: string, now: number): MonthlyRep
     if (m) lines.push(`You paid ${m.label} the most: ${inr(m.fact.value)}.`);
     const big = largest[0];
     if (big) lines.push(`Your largest payment was ${inr(big.amountPaise)} to ${big.payee} on ${shortDay(big.day)}.`);
+    if (home.refundedPaise > 0) lines.push(`${inr(home.refundedPaise)} came back as refunds.`);
     if (home.groups.investments > 0) lines.push(`${inr(home.groups.investments)} went into investments.`);
     if (home.needsReview > 0) lines.push(`${home.needsReview} ${home.needsReview === 1 ? "payment still needs" : "payments still need"} a label, so these numbers may change.`);
   }
