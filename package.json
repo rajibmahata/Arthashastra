@@ -22,6 +22,9 @@
     "vitest": "^5.1.2"
   },
   "overrides": {
+    "css-select": "^7.0.0",
+    "css-what": "^8.1.0",
+    "domutils": "^4.1.2",
     "plist": "^5.0.1"
   }
 }
