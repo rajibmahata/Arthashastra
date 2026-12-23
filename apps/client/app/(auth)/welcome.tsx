@@ -16,7 +16,7 @@ const STEPS = [
 ];
 
 const PROMISES = [
-  "Your money data stays on your own devices. This server never sees your amounts, merchants or balances.",
+  "Your money data stays on your own devices. This server never stores your amounts, merchants or balances in a form it can read.",
   "What is stored here is locked with your password on your device, so nobody here can read it.",
   "Your password never leaves your device. If you forget it, only the recovery option you chose at signup can restore your data.",
   "Bank messages are read on your phone only to find money messages. One time codes and personal messages are dropped, never stored or sent.",
@@ -33,7 +33,7 @@ const BADGES: { icon: IconName; text: string }[] = [
 
 const FAQ = [
   { q: "Why is it not on Google Play?", a: "Arthashastra is a lab product from RajibLabs. There is no budget for a Google Play listing yet, so the app is shared directly from this site and signed by us. Android shows a warning for apps from outside Google Play, and that is expected here. We plan to publish on Google Play as the product grows. Until then, compare the file fingerprint on this page with your download before you install." },
-  { q: "Can you see my bank balance?", a: "No. Amounts, merchants and balances are worked out on your own device and locked with your password before anything is sent. The server only holds locked data and has no key to open it." },
+  { q: "Can you see my bank balance?", a: "No. The server never stores your balance in a form it can read. What it keeps for you is locked with your password on your device, and it has no key to open it. A statement you upload is read to pull out the entries, then forgotten." },
   { q: "What if I forget my password?", a: "Your password never leaves your device, so we cannot read it or reset your data for you. Only the recovery option you chose at signup can restore your data." },
   { q: "Does it read my one time codes or personal messages?", a: "Bank messages are read on your phone only to find money messages. One time codes and personal messages are dropped, never stored and never sent." },
   { q: "Does it tell me what to invest in?", a: "No. It helps you budget and plan cash flow. It never gives investment advice." },
@@ -333,7 +333,7 @@ export default function Welcome() {
               Know where every rupee goes. <Text variant={wide ? "display-lg" : "display-lg-mobile"} className="text-primary">Your data never leaves your phone.</Text>
             </Text>
             <Text variant="body-lg" className="max-w-[560px] text-on-surface-variant">
-              Arthashastra reads your bank messages and statements on your own device, sorts every rupee and reminds you before bills are due. Our server only keeps locked data it cannot open.
+              Arthashastra reads your bank messages on your phone, takes in your statements, sorts every rupee and reminds you before bills are due. Our server only keeps locked data it cannot open.
             </Text>
             <View className={`gap-4 ${wide ? "flex-row items-center" : ""}`}>
               <DownloadButton status={status} size={apk.size} />
@@ -364,11 +364,11 @@ export default function Welcome() {
         </View>
 
         <Section band onLayoutY={mark("how")}>
-          <Heading kicker="How your data moves" title="Your money is read on your phone, not on our server" text="Everything readable stays on devices you own. The server only passes locked data between your phone and your laptop, so there is nothing useful for it to leak." />
+          <Heading kicker="How your data moves" title="Your money is kept on your devices, not on our server" text="Your records are readable only on devices you own. The server passes locked data between your phone and your laptop and never stores anything it can read." />
           <View className={`gap-3 ${wide ? "flex-row items-stretch" : ""}`}>
             <Node icon="smartphone" tone="teal" title="Your phone" text="Reads messages from bank senders only, sorts every rupee and keeps it in an encrypted database." />
             <Hop wide={wide} label="Locked with your key" />
-            <Node icon="dns" tone="warning" title="Our server" text="Keeps your login (email and sign in details) and locked data. It has no key to open it, so it never sees your bank accounts, amounts, merchants or balances." />
+            <Node icon="dns" tone="warning" title="Our server" text="Keeps your login (email and sign in details) and locked data. It has no key to open it, so it never stores your bank accounts, amounts, merchants or balances in a form it can read." />
             <Hop wide={wide} label="Opened only by you" />
             <Node icon="laptop_mac" tone="success" title="Your laptop" text="Opens the same locked data with your password, for uploads and a bigger view." />
           </View>
@@ -385,9 +385,9 @@ export default function Welcome() {
             <View className="flex-1 rounded-lg bg-surface-container-lowest p-5">
               <View className="flex-row items-center gap-2 pb-1">
                 <Icon name="cancel" tone="error" />
-                <Text variant="title-lg">What it never sees or keeps</Text>
+                <Text variant="title-lg">What it never stores</Text>
               </View>
-              <Link icon="payments" tone="on-surface-variant" label="Amounts, merchants, balances or investments" />
+              <Link icon="payments" tone="on-surface-variant" label="Readable amounts, merchants, balances or investments" />
               <Link icon="key" tone="on-surface-variant" label="Your password or PDF passwords" />
               <Link icon="sms" tone="on-surface-variant" label="One time codes, personal messages or full account numbers" />
             </View>
