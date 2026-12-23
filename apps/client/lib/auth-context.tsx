@@ -22,6 +22,7 @@ import { ADMIN_PUBLIC_KEY, API_URL } from "./config";
 import { biometrics } from "./biometrics";
 import { disableBackground } from "./background";
 import { freshToken } from "./fresh-token";
+import { kv } from "./kv";
 import { vaultStore } from "./vault-store";
 
 export type Status = "loading" | "signed-out" | "locked" | "signed-in";
