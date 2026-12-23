@@ -32,7 +32,7 @@ const SECTIONS: { title: string; steps: string[] }[] = [
   {
     title: "4. Keep it right",
     steps: [
-      "Check lists items the app was not sure about. Confirm or fix them and the app learns your rules.",
+      "Needs a label in Activity lists the payments the app was not sure about. Pick a category and the app learns your rules.",
       "Alerts (the bell) reminds you about bills, a low balance or anything odd. They are made on your device.",
     ],
   },

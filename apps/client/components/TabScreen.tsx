@@ -1,11 +1,11 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { alertList } from "@arthashastra/core/src/views/index";
 import { useAuth } from "../lib/auth-context";
 import { useDevice, useView } from "../lib/device";
-import { AppHeader } from "./Chrome";
+import { AppHeader, WIDE } from "./Chrome";
 import { KeyboardScroll } from "./KeyboardScroll";
 import { ErrorState, InfoBanner, Skeleton } from "./Surfaces";
 import { Text } from "./Text";
@@ -16,6 +16,8 @@ const initialsOf = (email: string | undefined): string => (email ?? "you").split
 export function TabScreen({ title, trailing, children }: { title: string; trailing?: ReactNode; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const wide = useWindowDimensions().width >= WIDE;
+  const column = `w-full ${wide ? "max-w-[720px]" : "max-w-[480px]"}`;
   const { vault } = useAuth();
   const device = useDevice();
   const alerts = useView((db, now) => alertList(db, now)).data;
@@ -31,12 +33,12 @@ export function TabScreen({ title, trailing, children }: { title: string; traili
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <View className="items-center">
-        <View className="w-full max-w-[480px]">
-          <AppHeader alertCount={alerts?.length ?? 0} avatarInitials={initialsOf(vault?.email)} onAlerts={() => router.push("/alerts")} onAvatar={() => router.push("/sources")} />
+        <View className={column}>
+          <AppHeader hideTitle={wide} alertCount={alerts?.length ?? 0} avatarInitials={initialsOf(vault?.email)} onAlerts={() => router.push("/alerts")} onAvatar={() => router.push("/sources")} />
         </View>
       </View>
       <KeyboardScroll tabIndex={0} contentContainerClassName="items-center px-4 pb-8 pt-2">
-        <View className="w-full max-w-[480px] gap-4">
+        <View className={`${column} gap-4`}>
           <View className="flex-row items-center justify-between">
             <Text variant="headline-lg" accessibilityRole="header">
               {title}
@@ -51,7 +53,7 @@ export function TabScreen({ title, trailing, children }: { title: string; traili
               <Skeleton height={96} />
             </View>
           ) : device.phase === "error" ? (
-            <ErrorState text="Your data could not be opened on this device." />
+            <ErrorState text="Your data could not be opened on this device." onRetry={device.reopen} />
           ) : (
             children
           )}

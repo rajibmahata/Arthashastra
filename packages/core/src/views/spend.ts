@@ -1,6 +1,7 @@
 // Read models for the Home spending graphs (CR-024): spend per day, spend per category, one day in detail.
 // "Spend" here is exactly what Home calls spent: money that left an account, not counting moves between your own
 // accounts, refunds or lines you excluded. So the bars always add up to the month total on Home.
+import { payeeWords } from "./payee";
 import type { Row, SqlDb } from "../db/types";
 import { istDay } from "../agents/ledger";
 import { monthOf, monthRange, shiftMonth } from "./index";
@@ -50,7 +51,7 @@ export function lines(db: SqlDb, from: string, to: string): Line[] {
         paise: num(r["amount_paise"]),
         categoryId: typeof r["category_id"] === "string" ? r["category_id"] : null,
         categoryName: str(r["cat"]) || NOT_LABELLED,
-        payee: str(r["calias"]) || str(r["cname"]) || (r["mode"] === "cash" ? "Cash" : "Unknown payee"),
+        payee: payeeWords(r),
         accountLast4: typeof r["last4"] === "string" ? r["last4"] : null,
       };
     });

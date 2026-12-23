@@ -206,7 +206,7 @@ async function uploadFlow() {
   await forAccount();
   await fill("File password", process.env.E2E_STATEMENT_PASSWORD); // the box stays ticked, the password was not kept
   await press("Read the file");
-  await text("4 were already here");
+  await text("4 already here");
   await back();
   await sourcesPage("Validation status", "Validation status");
   await text("1 Dec 2026 to 3 Dec 2026");
@@ -380,7 +380,7 @@ try {
     await text("Radar alerts");
     await page.getByRole("radio", { name: "Calendar", exact: true }).click();
     await text("payments,");
-    await text("due this month");
+    await text(" due in ");
     await text("Mon");
     await check("recurring-calendar");
     await page.getByRole("button", { name: "Previous month" }).click();
@@ -430,6 +430,24 @@ try {
     await page.getByText("does not open your data").waitFor();
     await fill("Password", PW);
     await press("Unlock");
+    await home();
+  });
+
+  await step("what was typed is still there after the page is loaded again", async () => {
+    if (demo) return;
+    await page.goto(base);
+    await fill("Password", PW);
+    await press("Unlock");
+    await home();
+    await tab("Activity", "Activity");
+    await text("Groceries"); // the label chosen by hand
+    await tab("Home", "Home");
+    await sources();
+    await sourcesPage("Accounts and UPI IDs", "Accounts and UPI IDs");
+    await text("xx1234");
+    await text("as***@demobank");
+    await back();
+    await back();
     await home();
   });
 

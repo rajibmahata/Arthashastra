@@ -13,7 +13,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ThemeProvider } from "../design/theme";
 import { AuthProvider, useAuth } from "../lib/auth-context";
 import "../lib/background"; // registers the background task before anything renders
-import { AutoLock } from "../lib/auto-lock";
+import { ScreenGuard } from "../components/ScreenGuard";
 import { DeviceProvider } from "../lib/device";
 import { ThemeChoiceProvider } from "../lib/theme-choice";
 
@@ -48,7 +48,11 @@ function Gate() {
     if (ready && target) router.replace(target as never);
   }, [ready, target, router]);
   if (status === "loading") return null;
-  return <Slot />;
+  return (
+    <ScreenGuard place={[first, second].join("/")}>
+      <Slot />
+    </ScreenGuard>
+  );
 }
 
 export default function RootLayout() {

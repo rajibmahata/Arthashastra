@@ -75,7 +75,7 @@ export async function dismissSuggestion(env: SavingsEnv, id: string): Promise<vo
   await env.engine.upsert("settings", { ...(row ? { id: row.id } : {}), key: DISMISSED, value: JSON.stringify([...next].sort()) });
 }
 
-const rupees = (paise: number): string => `Rs ${Math.round(paise / 100).toLocaleString("en-IN")}`;
+const rupees = (paise: number): string => `₹${Math.round(paise / 100).toLocaleString("en-IN")}`;
 
 /** What you could look at, biggest saving first. Rules only, over this month and last month. */
 export function suggestionsFor(db: SqlDb, month: string, _now: number): Suggestion[] {

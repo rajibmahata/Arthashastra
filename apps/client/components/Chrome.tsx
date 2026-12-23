@@ -7,12 +7,16 @@ import { IconButton } from "./Buttons";
 import { Icon, type IconName } from "./Icon";
 import { Text } from "./Text";
 
-export function AppHeader({ title = "Arthashastra", alertCount = 0, avatarInitials, onAlerts, onAvatar }: { title?: string; alertCount?: number; avatarInitials: string; onAlerts?: () => void; onAvatar?: () => void }) {
+export function AppHeader({ hideTitle = false, title = "Arthashastra", alertCount = 0, avatarInitials, onAlerts, onAvatar }: { hideTitle?: boolean; title?: string; alertCount?: number; avatarInitials: string; onAlerts?: () => void; onAvatar?: () => void }) {
   return (
     <View className="flex-row items-center justify-between px-4 py-2">
-      <Text variant="headline-md" accessibilityRole="header" className="text-primary">
-        {title}
-      </Text>
+      {hideTitle ? (
+        <View />
+      ) : (
+        <Text variant="headline-md" accessibilityRole="header" className="text-primary">
+          {title}
+        </Text>
+      )}
       <View className="flex-row items-center gap-1">
         <IconButton icon="notifications" label="Alerts" badge={alertCount} onPress={onAlerts} />
         <Pressable accessibilityRole="button" accessibilityLabel={`Account ${avatarInitials}, sources and security`} onPress={onAvatar} className="h-11 w-11 items-center justify-center rounded-full bg-primary-container">
@@ -65,6 +69,38 @@ export function BottomTabBar({ tabs, active, onSelect }: { tabs: readonly TabDef
   );
 }
 
+/** From this width (a laptop) the tabs are a list on the left and the page is wider. */
+export const WIDE = 1000;
+
+/** The tabs of a laptop window: always in view, close to the page, with their names beside the icons. */
+export function SideTabBar({ tabs, active, onSelect }: { tabs: readonly TabDef[]; active: string; onSelect: (id: string) => void }) {
+  return (
+    <View className="w-[232px] gap-6 bg-surface-container-lowest px-4 py-6">
+      <View className="flex-row items-center gap-3 px-3">
+        <View className="h-9 w-9 items-center justify-center rounded-md bg-primary-container">
+          <Icon name="account_balance_wallet" size={20} tone="on-primary-container" />
+        </View>
+        <Text variant="title-lg" className="text-primary">
+          Arthashastra
+        </Text>
+      </View>
+      <View accessibilityRole="tablist" className="gap-1">
+        {tabs.map((t) => {
+          const on = t.id === active;
+          return (
+            <Pressable key={t.id} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => onSelect(t.id)} className={`min-h-[48px] flex-row items-center gap-3 rounded-full px-4 ${on ? "bg-primary-container" : "hover:bg-surface-container-high"}`}>
+              <Icon name={t.icon} size={22} tone={on ? "on-primary-container" : "on-surface-variant"} />
+              <Text variant="label-lg" className={on ? "text-on-primary-container" : "text-on-surface-variant"}>
+                {t.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 const ENTER_MS = parseInt(MOTION["surface-enter"].duration, 10);
 const EXIT_MS = parseInt(MOTION["surface-exit"].duration, 10);
 
@@ -83,9 +119,9 @@ export function Sheet({ visible, title, onClose, children }: { visible: boolean;
   return (
     <Modal visible={visible} transparent statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" className="flex-1">
-        <View className="flex-1 justify-end bg-black/40">
+        <View className="flex-1 items-center justify-end bg-black/40">
           <Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={onClose} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
-          <Animated.View style={{ opacity: o, transform: [{ translateY: y }] }}>
+          <Animated.View style={{ width: "100%", maxWidth: 640, opacity: o, transform: [{ translateY: y }] }}>
             <View className="rounded-t-xl bg-surface-container-lowest p-4" style={{ elevation: 16, paddingBottom: 16 + insets.bottom, maxHeight: Math.round(height * 0.9) }}>
               <View className="flex-row items-center justify-between pb-3">
                 <Text variant="title-lg" accessibilityRole="header">

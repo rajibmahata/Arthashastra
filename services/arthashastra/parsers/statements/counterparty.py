@@ -6,7 +6,10 @@ import re
 
 _VPA = re.compile(r"(?<![\w.-])([\w.-]{2,}@[a-z]{2,})", re.IGNORECASE)
 _UPI_PATH = re.compile(r"\bUPI[/-](?:P2[AM][/-])?\d{6,}[/-]([^/-]{2,40})", re.IGNORECASE)
-_PREFIX = re.compile(r"^(?:(?:UPI|IMPS|NEFT|RTGS|POS|ECOM|BIL|ONL|ACH|NACH)[\s/-]+)+", re.I)
+# "NACH DR " and "NEFT CR ": the side is part of the bank code, not of the name.
+_PREFIX = re.compile(
+    r"^(?:(?:UPI|IMPS|NEFT|RTGS|POS|ECOM|BIL|ONL|ACH|NACH)[\s/-]+(?:(?:DR|CR)[\s/-]+)?)+", re.I
+)
 
 # Long numbers and masked card numbers never go into a counterparty name.
 # One run of digits and mask marks, matched in a single pass whatever its length.

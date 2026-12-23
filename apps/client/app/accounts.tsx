@@ -210,7 +210,7 @@ export default function Accounts() {
     run(async () => {
       if (institution.trim().length < 2) return void setError("Enter the bank or wallet name");
       if (LONG_NUMBER.test(institution) || LONG_NUMBER.test(name)) return void setError(NUMBER_WARNING);
-      if (!/^\d{3,4}$/.test(last4)) return void setError("Enter only the last 4 digits");
+      if (!/^\d{4}$/.test(last4)) return void setError("Enter the last 4 digits");
       const paise = opening.trim() === "" || kind === "card" ? null : rupeesToPaise(opening);
       if (opening.trim() !== "" && kind !== "card" && paise === null) return void setError("Enter the balance in rupees, for example 12500.50");
       const same = accounts?.some((a) => a.kind === kind && a.last4 === last4 && a.institution.toLowerCase() === institution.trim().toLowerCase());

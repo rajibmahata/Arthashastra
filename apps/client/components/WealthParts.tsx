@@ -1,10 +1,13 @@
 import { View } from "react-native";
+import { COLORS } from "../design/tokens";
 import { formatDay, formatINR, maskLast4 } from "../lib/format";
 import { IconTile } from "./ScreenParts";
 import { Tappable } from "./Rows";
 import { Money, Text } from "./Text";
 
-const TONE: Record<string, string> = { cash: "bg-primary", investments: "bg-tertiary", other: "bg-secondary" };
+// The bar sits on the teal hero, which is dark in both themes, so it uses the colours made for dark surfaces.
+const TONE: Record<string, string> = { cash: COLORS.dark.primary, investments: COLORS.dark.success, other: COLORS.dark.secondary };
+const toneOf = (key: string): string => TONE[key] ?? COLORS.dark.outline;
 
 /** What you own, split into bank and cash, investments and other assets, as one bar with a legend. */
 export function MixBar({ mix }: { mix: { key: string; label: string; paise: number; pct: number }[] }) {
@@ -14,16 +17,16 @@ export function MixBar({ mix }: { mix: { key: string; label: string; paise: numb
       <View
         accessibilityRole="image"
         accessibilityLabel={mix.map((m) => `${m.label} ${m.pct} percent`).join(", ")}
-        className="h-3 flex-row overflow-hidden rounded-full bg-surface-container"
+        className="h-3 flex-row overflow-hidden rounded-full bg-on-primary-container/15"
       >
         {mix.map((m) => (
-          <View key={m.key} style={{ flex: m.pct }} className={TONE[m.key] ?? "bg-outline"} />
+          <View key={m.key} style={{ flex: m.pct, backgroundColor: toneOf(m.key) }} />
         ))}
       </View>
       <View className="mt-3 gap-2">
         {mix.map((m) => (
           <View key={m.key} className="flex-row items-center gap-2">
-            <View className={`h-2.5 w-2.5 rounded-full ${TONE[m.key] ?? "bg-outline"}`} />
+            <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: toneOf(m.key) }} />
             <Text variant="body-sm" className="flex-1 text-on-primary-container">
               {m.label} {m.pct}%
             </Text>

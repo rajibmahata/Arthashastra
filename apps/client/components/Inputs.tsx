@@ -103,7 +103,7 @@ export function FilterChips<T extends string>({ options, selected, onSelect }: {
             aria-checked={on}
             accessibilityState={{ checked: on }}
             onPress={() => onSelect(o.id)}
-            className={`min-h-[36px] justify-center rounded-full px-4 ${on ? "bg-primary" : "bg-surface-container-high"}`}
+            className={`min-h-[44px] justify-center rounded-full px-4 ${on ? "bg-primary" : "bg-surface-container-high"}`}
           >
             <Text variant="label-lg" className={on ? "text-on-primary" : "text-on-surface-variant"}>
               {o.label}
@@ -121,7 +121,7 @@ export function SegmentedToggle<T extends string>({ options, value, onChange }: 
       {options.map((o) => {
         const on = o.id === value;
         return (
-          <Pressable key={o.id} accessibilityRole="radio" aria-checked={on} accessibilityState={{ checked: on }} onPress={() => onChange(o.id)} className={`min-h-[40px] flex-1 items-center justify-center rounded-full ${on ? "bg-surface-container-lowest" : ""}`}>
+          <Pressable key={o.id} accessibilityRole="radio" aria-checked={on} accessibilityState={{ checked: on }} onPress={() => onChange(o.id)} className={`min-h-[44px] flex-1 items-center justify-center rounded-full ${on ? "bg-surface-container-lowest" : ""}`}>
             <Text variant="label-lg" className={on ? "text-primary" : "text-on-surface-variant"}>
               {o.label}
             </Text>

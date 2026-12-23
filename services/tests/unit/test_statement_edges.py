@@ -134,3 +134,17 @@ def test_too_many_rows_are_refused_early(row: bytes) -> None:
     started = time.perf_counter()
     assert code_of(lambda: parse_statement(Document("csv", data))) == "too-many-lines"
     assert time.perf_counter() - started < 5
+
+
+@pytest.mark.parametrize(
+    ("narration", "name"),
+    [
+        ("NACH DR BAJAJ FINANCE LTD EMI", "BAJAJ FINANCE LTD EMI"),
+        ("NEFT CR ACME SOFTWARE SALARY", "ACME SOFTWARE SALARY"),
+        ("ACH-DR-LIC PREMIUM", "LIC PREMIUM"),
+        ("NEFT DRISHTI OPTICALS", "DRISHTI OPTICALS"),
+        ("NEFT CREDILA FINANCE", "CREDILA FINANCE"),
+    ],
+)
+def test_the_side_of_a_bank_code_is_not_part_of_the_name(narration: str, name: str) -> None:
+    assert counterparty_of(narration, "neft") == name

@@ -60,9 +60,9 @@ export interface RecoveryResult {
 
 type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
-export function accountApi(fetchFn: FetchLike, baseUrl: string, getToken: () => string) {
+export function accountApi(fetchFn: FetchLike, baseUrl: string, getToken: () => string | Promise<string>) {
   async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const headers: Record<string, string> = { Authorization: `Bearer ${getToken()}` };
+    const headers: Record<string, string> = { Authorization: `Bearer ${await getToken()}` };
     const init: { method: string; headers: Record<string, string>; body?: string } = { method, headers };
     if (body !== undefined) {
       headers["Content-Type"] = "application/json";

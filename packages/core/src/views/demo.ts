@@ -114,7 +114,7 @@ export async function seedDemo(env: { db: SqlDb; engine: SyncEngine }, opts: Dem
   };
   await fund("Index fund (direct)", "mutual_fund", 1100000);
   await fund("Flexi cap fund (direct)", "mutual_fund", 600000);
-  await fund("Equity shares", "stock", 350000);
+  await fund("Equity shares", "equity", 350000);
   await engine.upsert("other_assets", { kind: "ppf", name: "PPF and EPF", value_paise: R(360000) });
   await engine.upsert("loans", { account_id: account, lender: "Demo Bank home loan", principal_paise: R(570000), emi_paise: R(18500) });
 

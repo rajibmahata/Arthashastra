@@ -65,7 +65,7 @@ export default function Transaction() {
       setOwnName("");
       device.refresh();
       const parts = [`Saved as ${chosenName}. It now shows in ${list} in Activity`];
-      if (remember && r.relabelled > 0) parts.push(`${r.relabelled} earlier payments to ${t.payee} were labelled the same way`);
+      if (remember && r.relabelled > 0) parts.push(`${r.relabelled} earlier ${r.relabelled === 1 ? "payment" : "payments"} to ${t.payee} ${r.relabelled === 1 ? "was" : "were"} labelled the same way`);
       if (r.learned > 0) parts.push(`the app learned from it and labelled ${r.learned} more waiting for a label`);
       setNote(parts.join(", "));
     });
@@ -74,7 +74,7 @@ export default function Transaction() {
       const r = await saveNote({ db: device.db!, engine: device.engine! }, t.id, notes ?? "");
       setNotes(null);
       device.refresh();
-      const parts = ["Note saved. It stays on this phone and the app learns from it"];
+      const parts = ["Note saved. The app learns from it"];
       if (r.category) parts.push(`it matched an earlier note, so this is now ${nameOf(r.category)}`);
       if (r.learned > 0) parts.push(`${r.learned} more payments waiting for a label were labelled from it`);
       setNote(parts.join(", "));
@@ -253,7 +253,7 @@ export default function Transaction() {
               tone="info"
               text={
                 preview
-                  ? `This will label this payment ${chosenName}, and make a rule: ${preview.willChange} other payments to ${preview.payee ?? "this payee"} will change${preview.stay > 0 ? `, ${preview.stay} you labelled yourself will stay` : ""}. Future ones will follow it`
+                  ? `This will label this payment ${chosenName}, and make a rule: ${preview.willChange} other ${preview.willChange === 1 ? "payment" : "payments"} to ${preview.payee ?? "this payee"} will change${preview.stay > 0 ? `, ${preview.stay} you labelled yourself will stay` : ""}. Future ones will follow it`
                   : `This will label only this payment ${chosenName}`
               }
             />

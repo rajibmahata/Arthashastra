@@ -9,7 +9,7 @@ import {
   mutedKinds,
   notifyDue,
   setKindMuted,
-  openAlerts,
+  openAlerts, textFor,
   raiseDueAlerts,
   runPipeline,
   snoozeAlert,
@@ -231,6 +231,7 @@ describe("alerts (AC11.x)", () => {
     await notifyDue(env, shown, now);
     const id = String(alerts("due_soon")[0]!["id"]);
     expect(openAlerts(env.db, now)).toHaveLength(1);
+    expect(textFor(env.db, "due_soon", JSON.parse(String(alerts("due_soon")[0]!["payload"])) as Record<string, unknown>).body).toMatch(/is due on \d{1,2} Dec 2026\.$/);
     await snoozeAlert(env, id, new Date(now + 86_400_000).toISOString());
     await env.engine.sync();
 

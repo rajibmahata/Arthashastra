@@ -4,12 +4,12 @@ import { BadBackup } from "@arthashastra/core/src/account/backup";
 import { WrongPassword } from "@arthashastra/core/src/auth/service";
 import { useAuth } from "./auth-context";
 import { API_URL } from "./config";
+import { freshToken } from "./fresh-token";
 
 /** The server account calls, signed with the current access token. */
 export function useAccountApi(): AccountApi {
   const { session } = useAuth();
-  const token = session?.accessToken ?? "";
-  return useMemo(() => accountApi(fetch as never, API_URL, () => token), [token]);
+  return useMemo(() => accountApi(fetch as never, API_URL, () => freshToken(session)), [session]);
 }
 
 /** Plain words for what can go wrong on these screens. */
@@ -17,7 +17,7 @@ export function describe(e: unknown): string {
   if (e instanceof WrongPassword) return "That password does not open your data";
   if (e instanceof BadBackup) return e.message;
   if (e instanceof AccountHttpError) {
-    if (e.status === 401) return "Your sign in has expired. Lock the app, unlock it again and retry";
+    if (e.status === 401) return "Your sign in has ended. Go to Security, sign out, then sign in again";
     if (e.status === 403) return "This needs a fresh sign in. Sign out, sign in again and retry";
     if (e.status === 404) return "That no longer exists";
     if (e.status === 409) return "That cannot be done in the current state";

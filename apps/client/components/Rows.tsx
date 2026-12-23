@@ -36,7 +36,7 @@ export function Tappable({ onPress, className, children }: { onPress: (() => voi
   );
 }
 
-export function TxnRow({ txn, onPress, quickChips, onChip }: { txn: TxnView; onPress?: () => void; quickChips?: string[]; onChip?: (chip: string) => void }) {
+export function TxnRow({ txn, onPress, quickChips, onChip, hideDay = false }: { txn: TxnView; /** Under a day header the day is already said. */ hideDay?: boolean; onPress?: () => void; quickChips?: string[]; onChip?: (chip: string) => void }) {
   const credit = txn.direction === "credit";
   const amount = formatINR(credit ? txn.amountPaise : -txn.amountPaise, { signed: true });
   const look = categoryLook(txn.categoryLabel, credit);
@@ -49,7 +49,8 @@ export function TxnRow({ txn, onPress, quickChips, onChip }: { txn: TxnView; onP
             {txn.payee}
           </Text>
           <Text variant="body-sm" className="text-on-surface-variant" numberOfLines={1}>
-            {txn.categoryLabel} · {formatDay(txn.day)}
+            {txn.categoryLabel}
+            {hideDay ? "" : ` · ${formatDay(txn.day)}`}
             {txn.accountLast4 ? ` · ${maskLast4(txn.accountLast4)}` : ""}
           </Text>
         </View>

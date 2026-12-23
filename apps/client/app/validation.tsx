@@ -9,6 +9,7 @@ export default function Validation() {
   const device = useDevice();
   const { data } = useView((db, now) => ({
     accounts: accountList(db),
+    covered: db.all("SELECT 1 FROM settings WHERE deleted = 0 AND key LIKE 'statement_cover:%' LIMIT 1").length > 0,
     report: device.engine ? reconcileReport({ db, engine: device.engine }) : { statementOnly: [], smsOnly: [] },
     gaps: alertList(db, now).filter((a) => a.kind === "balance_gap"),
   }));
@@ -30,8 +31,11 @@ export default function Validation() {
           </Text>
         </Card>
       ))}
+      {data && data.accounts.length > 0 && !data.covered ? <InfoBanner tone="info" text="Upload a statement to check your bank messages against it" /> : null}
       {data ? (
         <>
+          {data.covered ? (
+            <>
           <InfoBanner
             tone={data.report.statementOnly.length === 0 ? "success" : "warning"}
             text={data.report.statementOnly.length === 0 ? "Every statement line has a matching bank message or none were expected" : `${data.report.statementOnly.length} statement lines have no bank message`}
@@ -40,6 +44,8 @@ export default function Validation() {
             tone={data.report.smsOnly.length === 0 ? "success" : "warning"}
             text={data.report.smsOnly.length === 0 ? "Every bank message inside a statement period appears on the statement" : `${data.report.smsOnly.length} bank messages are missing from the statement`}
           />
+            </>
+          ) : null}
           {data.gaps.map((g) => (
             <InfoBanner key={g.id} tone="alert" text={g.body} />
           ))}

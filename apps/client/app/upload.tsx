@@ -36,18 +36,26 @@ function uploadError(e: unknown): string {
       case "unreadable-statement":
         return "We could not read this statement. Try the PDF from your bank app, or a CSV";
     }
-    if (e.status === 401) return "Your sign in has expired. Lock the app, unlock it again and retry";
+    if (e.status === 401) return "Your sign in has ended. Go to Security, sign out, then sign in again";
     if (e.status === 429) return "Too many tries. Wait a minute and try again";
     if (e.status === 422) return "That file could not be used as this kind of statement";
   }
   return "Something went wrong. Check your connection and try again";
 }
 
+/** "1 holding", "2 holdings". */
+const some = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
 const none = { show: () => undefined };
 
+/** One form for each kind of file, so nothing chosen for one is carried over to another. */
 export default function Upload() {
   const params = useLocalSearchParams<{ kind?: string }>();
   const kind: Kind = params.kind === "cas" || params.kind === "excel" ? params.kind : "statement";
+  return <UploadForm key={kind} kind={kind} />;
+}
+
+function UploadForm({ kind }: { kind: Kind }) {
   const device = useDevice();
   const { data: accounts } = useView((db) => accountList(db));
   const [file, setFile] = useState<{ bytes: Uint8Array; name: string } | null>(null);
@@ -83,6 +91,7 @@ export default function Upload() {
       try {
         const env = device.env;
         if (kind === "statement") {
+          if (accountId === "") return void setError("Choose the account this statement is for");
           let chosen: string | null = accountId === "auto" ? null : accountId;
           if (accountId === "new") {
             const bank = newBank.trim();
@@ -96,15 +105,15 @@ export default function Upload() {
           await finish([
             ...(r.accountAdded ? ["Added a new account from the statement. Check it in Accounts: you can keep, change or delete it"] : []),
             ...(r.otherAccounts > 0 ? [`This file also held ${r.otherAccounts === 1 ? "another account" : `${r.otherAccounts} other accounts`} (${r.otherLines} lines, such as a loan). ${r.otherAccounts === 1 ? "It was" : "They were"} not imported, because only the account with the most lines is read at a time`] : []),
-            `${r.lines} lines read, covering ${formatDay(r.periodFrom, true)} to ${formatDay(r.periodTo, true)}`,
-            `${r.created} new, ${r.merged} matched a bank message, ${r.known} were already here`,
+            `${some(r.lines, "line")} read, covering ${formatDay(r.periodFrom, true)} to ${formatDay(r.periodTo, true)}`,
+            `${r.created} new, ${r.merged} matched a bank message, ${r.known} already here`,
           ]);
         } else if (kind === "cas") {
           const r = await importCas(env, request());
           const bad = r.checks.filter((c) => !c.ok);
           await finish([
-            `${r.instruments} new funds or shares found, ${r.holdingsUpdated} holdings updated`,
-            `${r.newTransactions} new transactions, ${r.knownTransactions} were already here`,
+            `${some(r.instruments, "new fund or share", "new funds or shares")} found, ${some(r.holdingsUpdated, "holding")} updated`,
+            `${some(r.newTransactions, "new transaction")}, ${r.knownTransactions} already here`,
             ...(r.valueAfterPaise !== r.valueBeforePaise || r.valueBeforePaise > 0
               ? [`Holdings are now worth ${formatINR(r.valueAfterPaise, { paise: true })}${r.valueBeforePaise > 0 ? `, before this statement ${formatINR(r.valueBeforePaise, { paise: true })}` : ""}`]
               : []),
@@ -113,13 +122,13 @@ export default function Upload() {
               : bad.length === 0
                 ? [`Checked against the totals printed in the statement: all ${r.checks.length} match`]
                 : [`Check the statement: ${bad.map((c) => c.label).join(", ")} did not match the printed total. Do not rely on those numbers yet`]),
-            ...(r.holdingsOlder > 0 ? [`${r.holdingsOlder} holdings were older than what you have and were left alone`] : []),
-            ...(r.holdingsNotListed > 0 ? [`${r.holdingsNotListed} holdings from earlier statements are not in this one. They are kept until you remove them`] : []),
+            ...(r.holdingsOlder > 0 ? [`${some(r.holdingsOlder, "holding")} left alone, because what you have is newer`] : []),
+            ...(r.holdingsNotListed > 0 ? [`${some(r.holdingsNotListed, "holding")} from earlier statements not in this one. Kept until you remove them`] : []),
           ]);
         } else if (savedMapping(device.db) || proposal) {
           if (proposal) await saveMapping(env, proposal);
           const r = await importExcel(env, request());
-          await finish([`${r.created} new, ${r.updated} changed, ${r.unchanged} unchanged`, `${r.skipped} rows skipped`]);
+          await finish([`${r.created} new, ${r.updated} changed, ${r.unchanged} unchanged`, `${some(r.skipped, "row")} skipped`]);
         } else {
           const p = await proposeExcel(env, request());
           if (!p.proposed) return void setError("We could not find the columns. Check that the sheet has a header row");
@@ -128,7 +137,7 @@ export default function Upload() {
       } catch (e) {
         if (e instanceof NeedAccount) {
           setWarn("We could not tell which account this statement is for. Choose one below, or add it. Nothing was imported yet");
-          setAccountId(accounts && accounts.length > 0 ? accounts[0]!.id : "new");
+          setAccountId(accounts && accounts.length > 0 ? "" : "new"); // never guess: the wrong account would get the payments
           return;
         }
         if (e instanceof AccountMismatch) {
@@ -168,7 +177,7 @@ export default function Upload() {
             <Text variant="body-md" className="text-on-primary-container">
               {HELP[kind]}
             </Text>
-            <HeroChip text="Read on this device, then forgotten" />
+            <HeroChip text="Read once, never kept on the server" />
           </View>
           {kind === "statement" ? (
             <View className="gap-2">

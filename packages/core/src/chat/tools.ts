@@ -1,3 +1,4 @@
+import { payeeWords } from "../views/payee";
 // The chat tools: fixed, read-only queries over the device database. Every number an answer shows comes from here.
 import type { Row, SqlDb } from "../db/types";
 import { istDay } from "../agents/ledger";
@@ -48,13 +49,13 @@ function entityClause(e: Entity | undefined): { sql: string; params: string[] } 
   return { sql: " AND (t.category_id = ? OR t.category_id IN (SELECT id FROM categories WHERE parent_id = ? AND deleted = 0))", params: [e.id, e.id] };
 }
 
-const TXN_SELECT = `SELECT t.id, t.occurred_at, t.amount_paise, t.direction, c.name AS cname, c.alias AS calias, cat.name AS catname
+const TXN_SELECT = `SELECT t.id, t.occurred_at, t.amount_paise, t.direction, t.mode, c.name AS cname, c.alias AS calias, cat.name AS catname
   FROM transactions t LEFT JOIN counterparties c ON c.id = t.counterparty_id LEFT JOIN categories cat ON cat.id = t.category_id`;
 
 const toRef = (r: Row): TxnRef => ({
   id: str(r["id"]),
   day: istDay(str(r["occurred_at"])),
-  payee: str(r["calias"]) || str(r["cname"]) || "Unknown payee",
+  payee: payeeWords(r),
   category: str(r["catname"]) || "Not labelled yet",
   amountPaise: num(r["amount_paise"]),
   direction: r["direction"] === "credit" ? "credit" : "debit",
@@ -118,15 +119,17 @@ export function listTransactions(db: SqlDb, range: Range, entity?: Entity): Tool
   return { tool: "list_transactions", params: { range: range.label, entity: entity?.name ?? null }, facts: { count: count(num(total?.["c"])) }, rows: [], transactions: rows.map(toRef) };
 }
 
+const dueIn = (n: number): string => (n === 0 ? "today" : n > 0 ? `in ${n} ${n === 1 ? "day" : "days"}` : `${-n} ${n === -1 ? "day" : "days"} overdue`);
+
 export function dues(db: SqlDb, today: string, withinDays = 30): ToolResult {
   const items = upcomingDues(db, today, withinDays);
   return {
     tool: "upcoming_dues",
     params: { withinDays },
     facts: { count: count(items.length), total: paise(items.reduce((a, d) => a + d.amountPaise, 0)) },
-    rows: items.slice(0, 5).map((d) => ({ label: `${d.name} (in ${d.daysUntil} ${d.daysUntil === 1 ? "day" : "days"})`, fact: paise(d.amountPaise) })),
+    rows: items.slice(0, 5).map((d) => ({ label: `${d.name} (${dueIn(d.daysUntil)})`, fact: paise(d.amountPaise) })),
     transactions: [],
-    extras: [days(withinDays), ...items.slice(0, 5).map((d) => days(d.daysUntil))],
+    extras: [days(withinDays), ...items.slice(0, 5).map((d) => days(Math.abs(d.daysUntil)))],
   };
 }
 

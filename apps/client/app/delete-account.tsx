@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { confirmPassword } from "@arthashastra/core/src/auth/service";
 import { Card, FormError, PrimaryButton, SecondaryButton, SubScreen, Text, TextField } from "../components";
@@ -10,6 +11,7 @@ import { forgetDeviceId } from "../lib/sync-link";
 export default function DeleteAccount() {
   const api = useAccountApi();
   const auth = useAuth();
+  const router = useRouter();
   const [password, setPassword] = useState("");
   const { busy, error, run } = useAction();
   return (
@@ -38,7 +40,7 @@ export default function DeleteAccount() {
           })
         }
       />
-      <SecondaryButton label="Keep my account" onPress={() => history.back()} />
+      <SecondaryButton label="Keep my account" onPress={() => router.replace("/sources")} />
     </SubScreen>
   );
 }
