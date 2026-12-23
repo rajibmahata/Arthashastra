@@ -2,7 +2,8 @@ import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { runPipeline } from "@arthashastra/core/src/agents/pipeline";
-import { ProcessHttpError, type ExcelMapping } from "@arthashastra/core/src/agents/process-api";
+import { ProcessHttpError, type ExcelMapping, type FileKind } from "@arthashastra/core/src/agents/process-api";
+import { importPaymentList } from "@arthashastra/core/src/agents/payment-list";
 import { importCas, importExcel, proposeExcel, saveMapping, savedMapping, NoMapping } from "@arthashastra/core/src/agents/portfolio";
 import { AccountMismatch, importStatement, NeedAccount } from "@arthashastra/core/src/agents/statement";
 import { accountList } from "@arthashastra/core/src/views/index";
@@ -11,14 +12,20 @@ import { pickNamedFile, useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
 import { formatDay, formatINR } from "../lib/format";
 
-type Kind = "statement" | "cas" | "excel";
-const TITLE: Record<Kind, string> = { statement: "Upload a bank statement", cas: "Upload a CAS", excel: "Import your Excel tracker" };
+/** What the file is said to be. "any": the app finds out. */
+type Kind = "any" | "statement" | "cas" | "payments" | "excel";
+const FOUND: Record<FileKind, Kind> = { statement: "statement", cas: "cas", payments: "payments", assets: "excel" };
+const FOUND_WORDS: Record<FileKind, string> = { statement: "a bank or card statement", cas: "a CAS", payments: "your own list of payments", assets: "your tracker of assets and loans" };
+const ACCEPT = ".pdf,.csv,.tsv,.txt,.xls,.xlsx,.xlsm,.ods,.html,.htm,.xml,.zip";
+const TITLE: Record<Kind, string> = { any: "Upload a file", payments: "Import your payment list", statement: "Upload a bank statement", cas: "Upload a CAS", excel: "Import your Excel tracker" };
 const HELP: Record<Kind, string> = {
-  statement: "A PDF, CSV or Excel statement from your bank. The file is read and forgotten: the server keeps nothing. If it has a password, type it here. It is used once and never saved.",
+  any: "A bank or card statement, a CAS, your own list of payments or your tracker. The app finds out what it is. The file is read and forgotten: the server keeps nothing. If it has a password, type it here. It is used once and never saved.",
+  payments: "A sheet with a date, what it was and an amount on each line. Income and expense columns, and a category column, are read too. Payments the app already has are not added twice.",
+  statement: "A PDF, Excel, CSV, text or HTML statement from your bank or card. The file is read and forgotten: the server keeps nothing. If it has a password, type it here. It is used once and never saved.",
   cas: "The consolidated account statement for mutual funds and demat holdings. The file is read and forgotten. If it has a password, type it here. It is used once and never saved.",
   excel: "A spreadsheet of your fixed deposits, PPF, EPF and loans. The columns are matched once and remembered.",
 };
-const FIELD_WORDS: Record<string, string> = { name: "Name", value: "Current value", kind: "Type", maturity_on: "Maturity date", premium_due_on: "Premium due date" };
+const FIELD_WORDS: Record<string, string> = { name: "Name", value: "Current value", kind: "Type", maturity_on: "Maturity date", premium_due_on: "Premium due date", emi: "Monthly EMI" };
 
 /** Plain words for what the server can say about a file. */
 function uploadError(e: unknown): string {
@@ -30,15 +37,28 @@ function uploadError(e: unknown): string {
       case "wrong-password":
         return "That password does not open the file";
       case "unsupported-file":
-        return "This file type is not supported. Use a PDF, CSV or Excel file";
+        return "This file type is not supported. Use a PDF, Excel, CSV, text, HTML, ODS or ZIP file";
+      case "picture-file":
+        return "This is a photo or a picture. The app cannot read those. Use the PDF or Excel file from your bank";
+      case "scanned-pdf":
+        return "This PDF is a scan, so it has no text to read. Download the statement from your bank app or website instead";
+      case "no-direction":
+        return "This file does not say which amounts came in and which went out. If it is a credit card statement, turn on the switch above and try again";
+      case "no-section":
+        return "There is no other account in this file";
+      case "missing-column":
+      case "no-header":
+      case "no-rows":
+      case "unsupported-sheet":
+        return "We could not find the columns. Check that the sheet has a header row";
       case "file-too-large":
         return "This file is too large";
       case "unreadable-statement":
-        return "We could not read this statement. Try the PDF from your bank app, or a CSV";
+        return "We could not read this statement. Try another format from your bank, such as Excel or CSV";
     }
     if (e.status === 401) return "Your sign in has ended. Go to Security, sign out, then sign in again";
     if (e.status === 429) return "Too many tries. Wait a minute and try again";
-    if (e.status === 422) return "That file could not be used as this kind of statement";
+    if (e.status === 422) return "That file could not be used here. Try Any file in Sources, and the app will find out what it is";
   }
   return "Something went wrong. Check your connection and try again";
 }
@@ -46,19 +66,26 @@ function uploadError(e: unknown): string {
 /** "1 holding", "2 holdings". */
 const some = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
+const KINDS: Kind[] = ["any", "statement", "cas", "payments", "excel"];
+
 const none = { show: () => undefined };
 
 /** One form for each kind of file, so nothing chosen for one is carried over to another. */
 export default function Upload() {
   const params = useLocalSearchParams<{ kind?: string }>();
-  const kind: Kind = params.kind === "cas" || params.kind === "excel" ? params.kind : "statement";
-  return <UploadForm key={kind} kind={kind} />;
+  const kind: Kind = KINDS.find((k) => k === params.kind) ?? "statement";
+  return <UploadForm key={kind} asked={kind} />;
 }
 
-function UploadForm({ kind }: { kind: Kind }) {
+function UploadForm({ asked }: { asked: Kind }) {
   const device = useDevice();
   const { data: accounts } = useView((db) => accountList(db));
   const [file, setFile] = useState<{ bytes: Uint8Array; name: string } | null>(null);
+  const [found, setFound] = useState<FileKind | null>(null);
+  const kind: Kind = asked === "any" && found ? FOUND[found] : asked;
+  // Which account of a file with several: 0 is the one with the most lines.
+  const [section, setSection] = useState(0);
+  const [more, setMore] = useState(0);
   const [locked, setLocked] = useState(false);
   const [password, setPassword] = useState("");
   // "auto" reads the account from the statement; "new" adds one by hand; otherwise an account id.
@@ -75,6 +102,31 @@ function UploadForm({ kind }: { kind: Kind }) {
   const hasMapping = !!device.db && savedMapping(device.db) !== null;
   const request = () => ({ file: file!.bytes, filename: file!.name, passwordProtected: locked, ...(locked && password ? { password } : {}) });
 
+  const choose = (f: { bytes: Uint8Array; name: string } | null) => {
+    setFile(f);
+    setFound(null);
+    setProposal(null);
+    setSection(0);
+    setMore(0);
+    setWarn(null);
+    setConfirmMismatch(false);
+    setError(null);
+  };
+  const again = () => {
+    setResult(null);
+    choose(null);
+    setAccountId("auto");
+    setCard(false);
+  };
+  /** The next account of the same file. Its header names the first one, so you say which account it is. */
+  const nextAccount = () => {
+    setResult(null);
+    setSection(section + 1);
+    setAccountId("");
+    setCard(false);
+    setWarn("Choose which account the next part of the file is for, or add it");
+  };
+
   const finish = async (lines: string[]) => {
     // Label, check and find patterns in what just arrived.
     await runPipeline(device.env!, none, device.now());
@@ -90,7 +142,13 @@ function UploadForm({ kind }: { kind: Kind }) {
       if (locked && !password) return void setError("Type the file password, or untick the box");
       try {
         const env = device.env;
-        if (kind === "statement") {
+        let as: Kind = kind;
+        if (as === "any") {
+          const is = await env.api.detect(request());
+          setFound(is);
+          as = FOUND[is];
+        }
+        if (as === "statement") {
           if (accountId === "") return void setError("Choose the account this statement is for");
           let chosen: string | null = accountId === "auto" ? null : accountId;
           if (accountId === "new") {
@@ -100,15 +158,16 @@ function UploadForm({ kind }: { kind: Kind }) {
             chosen = await device.engine.upsert("accounts", { kind: card ? "card" : "bank", institution: bank, last4: newLast4, is_own: 1, source: "manual" });
           }
           setWarn(null);
-          const r = await importStatement(env, chosen, { ...request(), card }, { confirmMismatch });
+          const r = await importStatement(env, chosen, { ...request(), card, section }, { confirmMismatch });
           setConfirmMismatch(false);
+          setMore(Math.max(0, r.otherAccounts - section));
           await finish([
             ...(r.accountAdded ? ["Added a new account from the statement. Check it in Accounts: you can keep, change or delete it"] : []),
-            ...(r.otherAccounts > 0 ? [`This file also held ${r.otherAccounts === 1 ? "another account" : `${r.otherAccounts} other accounts`} (${r.otherLines} lines, such as a loan). ${r.otherAccounts === 1 ? "It was" : "They were"} not imported, because only the account with the most lines is read at a time`] : []),
+            ...(r.otherAccounts > section ? [`This file holds ${some(r.otherAccounts - section, "more account")}. Use the button below to read the next one`] : []),
             `${some(r.lines, "line")} read, covering ${formatDay(r.periodFrom, true)} to ${formatDay(r.periodTo, true)}`,
             `${r.created} new, ${r.merged} matched a bank message, ${r.known} already here`,
           ]);
-        } else if (kind === "cas") {
+        } else if (as === "cas") {
           const r = await importCas(env, request());
           const bad = r.checks.filter((c) => !c.ok);
           await finish([
@@ -125,14 +184,30 @@ function UploadForm({ kind }: { kind: Kind }) {
             ...(r.holdingsOlder > 0 ? [`${some(r.holdingsOlder, "holding")} left alone, because what you have is newer`] : []),
             ...(r.holdingsNotListed > 0 ? [`${some(r.holdingsNotListed, "holding")} from earlier statements not in this one. Kept until you remove them`] : []),
           ]);
-        } else if (savedMapping(device.db) || proposal) {
-          if (proposal) await saveMapping(env, proposal);
-          const r = await importExcel(env, request());
-          await finish([`${r.created} new, ${r.updated} changed, ${r.unchanged} unchanged`, `${some(r.skipped, "row")} skipped`]);
+        } else if (as === "payments") {
+          const r = await importPaymentList(env, request());
+          await finish([
+            `${some(r.lines, "payment")} read, covering ${formatDay(r.periodFrom, true)} to ${formatDay(r.periodTo, true)}`,
+            `${r.created} new, ${r.matched} matched a payment you already had, ${r.known} from this list before`,
+          ]);
         } else {
+          if (proposal) await saveMapping(env, proposal);
+          const r = await importExcel(env, request()).catch((e: unknown) => {
+            if (e instanceof NoMapping) return null; // none yet, or the one saved is for another sheet
+            throw e;
+          });
+          if (r) {
+            await finish([
+              `${r.created} new, ${r.updated} changed, ${r.unchanged} unchanged`,
+              ...(r.loans > 0 ? [`${some(r.loans, "loan")} counted as money you owe`] : []),
+              `${some(r.skipped, "row")} skipped`,
+              ...(r.unreadSheets.length > 0 ? [`These sheets have other columns and were not read: ${r.unreadSheets.join(", ")}`] : []),
+            ]);
+            return;
+          }
           const p = await proposeExcel(env, request());
-          if (!p.proposed) return void setError("We could not find the columns. Check that the sheet has a header row");
           setProposal(p.proposed);
+          if (!p.proposed) setError("We could not find the columns. Check that the sheet has a header row");
         }
       } catch (e) {
         if (e instanceof NeedAccount) {
@@ -152,10 +227,10 @@ function UploadForm({ kind }: { kind: Kind }) {
     });
 
   return (
-    <SubScreen title={TITLE[kind]}>
+    <SubScreen title={TITLE[asked]}>
       {result ? (
         <>
-          <InfoBanner tone="success" text="Done. Your records are updated" />
+          <InfoBanner tone="success" text={asked === "any" && found ? `Read as ${FOUND_WORDS[found]}. Your records are updated` : "Done. Your records are updated"} />
           <Card>
             {result.map((l) => (
               <View key={l} className="flex-row items-start gap-2 py-1">
@@ -166,16 +241,17 @@ function UploadForm({ kind }: { kind: Kind }) {
               </View>
             ))}
           </Card>
-          <PrimaryButton label="Upload another file" onPress={() => { setResult(null); setFile(null); setProposal(null); }} />
+          {more > 0 ? <SecondaryButton label="Read the next account in this file" onPress={nextAccount} /> : null}
+          <PrimaryButton label="Upload another file" onPress={again} />
         </>
       ) : (
         <>
           <View className="gap-3 overflow-hidden rounded-xl bg-primary-container p-5">
             <Text variant="title-lg" className="text-on-primary-container">
-              {TITLE[kind]}
+              {TITLE[asked]}
             </Text>
             <Text variant="body-md" className="text-on-primary-container">
-              {HELP[kind]}
+              {HELP[asked]}
             </Text>
             <HeroChip text="Read once, never kept on the server" />
           </View>
@@ -217,30 +293,29 @@ function UploadForm({ kind }: { kind: Kind }) {
               <IconTile icon="upload_file" tone="teal" size={56} />
               <Text variant="title-md">{file ? file.name : "No file chosen"}</Text>
             <View className="mt-2 self-center">
-              <SecondaryButton label={file ? "Choose another file" : "Choose a file"} onPress={() => void pickNamedFile(kind === "excel" ? ".xlsx,.xlsm" : ".pdf,.csv,.xlsx").then((f) => f && (setFile(f), setProposal(null)))} />
+              <SecondaryButton label={file ? "Choose another file" : "Choose a file"} onPress={() => void pickNamedFile(ACCEPT).then((f) => f && choose(f))} />
             </View>
             </View>
           </Card>
-          {kind !== "excel" || proposal === null ? (
-            <>
-              {kind !== "excel" ? <ToggleRow icon="lock" title="The file has a password" value={locked} onChange={setLocked} /> : null}
-              {locked ? <TextField label="File password" value={password} onChangeText={setPassword} secure icon="key" autoComplete="off" /> : null}
-            </>
-          ) : (
+          <ToggleRow icon="lock" title="The file has a password" value={locked} onChange={setLocked} />
+          {locked ? <TextField label="File password" value={password} onChangeText={setPassword} secure icon="key" autoComplete="off" /> : null}
+          {proposal ? (
             <Card>
               <Text variant="title-md">How the columns match</Text>
-              <Text variant="body-sm" className="text-on-surface-variant">
-                Sheet: {proposal.sheet}
-              </Text>
+              {proposal.sheet ? (
+                <Text variant="body-sm" className="text-on-surface-variant">
+                  Sheet: {proposal.sheet}
+                </Text>
+              ) : null}
               {Object.entries(proposal.columns).map(([field, column]) => (
                 <Text key={field} variant="body-md">
                   {FIELD_WORDS[field] ?? field}: {column}
                 </Text>
               ))}
             </Card>
-          )}
+          ) : null}
           <FormError message={error} />
-          <PrimaryButton label={kind === "excel" && proposal ? "Use these columns and import" : kind === "excel" && !hasMapping ? "Find the columns" : "Read the file"} loading={busy} disabled={!file} onPress={() => void go()} />
+          <PrimaryButton label={proposal ? "Use these columns and import" : kind === "excel" && !hasMapping ? "Find the columns" : "Read the file"} loading={busy} disabled={!file} onPress={() => void go()} />
         </>
       )}
     </SubScreen>

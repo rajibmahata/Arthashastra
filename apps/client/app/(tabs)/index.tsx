@@ -90,11 +90,20 @@ export default function Home() {
                 <Icon name="chevron_right" size={16} tone="on-primary-container" />
               </Pressable>
             ) : null}
+            {h.refundedPaise > 0 ? (
+              <Pressable accessibilityRole="button" onPress={() => show({ of: "refunds" })} className="min-h-[44px] flex-row items-center gap-2">
+                <Text variant="body-sm" className="flex-1 text-on-primary-container">
+                  Refunds, added to what is left
+                </Text>
+                <Money text={formatINR(h.refundedPaise)} variant="body-md" className="text-on-primary-container" />
+                <Icon name="chevron_right" size={16} tone="on-primary-container" />
+              </Pressable>
+            ) : null}
           </HeroCard>
           <QuickActions
             actions={[
               { label: "Add cash", icon: "add", tone: "primary", onPress: () => router.push("/cash") },
-              { label: "Upload", icon: "upload_file", tone: "primary", onPress: () => router.push({ pathname: "/upload", params: { kind: "statement" } }) },
+              { label: "Upload", icon: "upload_file", tone: "primary", onPress: () => router.push({ pathname: "/upload", params: { kind: "any" } }) },
               { label: "Review", icon: "check_circle", tone: "alert", badge: h.needsReview, onPress: () => router.push({ pathname: "/activity", params: { filter: "review" } }) },
               { label: "Ask", icon: "auto_awesome", tone: "warning", onPress: () => router.navigate("/ask") },
             ]}

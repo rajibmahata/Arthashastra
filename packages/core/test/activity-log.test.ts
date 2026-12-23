@@ -133,7 +133,7 @@ describe("what a payment is", () => {
     const id = await pay(0, 500000);
     await setKind(env, id, "income");
     const { from, to } = monthRange(MONTH);
-    expect(flowTotals(env.db, from, to)).toEqual({ incomePaise: 500000, spentPaise: 0, movedPaise: 0 });
+    expect(flowTotals(env.db, from, to)).toEqual({ incomePaise: 500000, spentPaise: 0, movedPaise: 0, refundedPaise: 0 });
     expect([home().incomePaise, home().spentPaise]).toEqual([500000, 0]);
     expect(activityList(env.db, { filter: "income", month: MONTH })).toHaveLength(1);
     expect(transactionDetail(env.db, id)!.direction).toBe("debit");

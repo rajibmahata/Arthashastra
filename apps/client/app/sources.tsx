@@ -118,9 +118,11 @@ export default function Sources() {
         {SHORTCUT_ENABLED ? (
           <SourceRow title="iPhone Shortcut" icon="smartphone" sub="Forward bank messages from an iPhone. Kept encrypted until your devices collect them" actionLabel="Set up" onAction={go("/shortcut")} />
         ) : null}
-        <SourceRow title="Bank statement" icon="account_balance" sub="PDF, CSV or Excel. The password is asked, never saved" actionLabel="Upload" onAction={go("/upload?kind=statement")} />
+        <SourceRow title="Any file" icon="upload_file" sub="Not sure what it is? Choose the file, and the app finds out" actionLabel="Upload" onAction={go("/upload?kind=any")} />
+        <SourceRow title="Bank or card statement" icon="account_balance" sub="PDF, Excel, CSV, text, HTML, ODS or ZIP. The password is asked, never saved" actionLabel="Upload" onAction={go("/upload?kind=statement")} />
         <SourceRow title="CAS (mutual funds and demat)" icon="donut_large" tone="success" sub="Upload your consolidated statement" actionLabel="Upload" onAction={go("/upload?kind=cas")} />
-        <SourceRow title="Excel tracker" icon="table_view" tone="brown" sub="FD, PPF, EPF and loan schedules" actionLabel="Import" onAction={go("/upload?kind=excel")} />
+        <SourceRow title="Your own payment list" icon="receipt_long" tone="teal" sub="An expense sheet with a date, what it was and an amount" actionLabel="Import" onAction={go("/upload?kind=payments")} />
+        <SourceRow title="Excel tracker" icon="table_view" tone="brown" sub="FD, PPF, EPF, insurance and loans" actionLabel="Import" onAction={go("/upload?kind=excel")} />
       </Card>
       <GroupLabel text="Account and security" />
       <Card>

@@ -33,6 +33,12 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 - AC3.1 Password-protected PDF parses fully; the password and file are not in server DB, disk or logs. [test_statement_password_not_persisted]
 - AC3.2 Wrong password returns a clear error. [test_statement_wrong_password]
 - AC3.3 CSV and XLSX give the same result as the PDF for the same period. [test_statement_formats_equivalent]
+- AC3.4 XLS, ODS, TSV, text, HTML, XML and ZIP give the same lines too. [test_upload_formats.py]
+- AC3.5 A photo, a scan and an unknown file are refused with the reason, and nothing is imported. [test_upload_formats.py]
+- AC3.6 The app finds out what a file is. [test_the_kind_of_file_and_a_payment_list, e2e uploadFlow]
+- AC3.7 An own payment list becomes payments with their categories; the list again adds nothing. [payment-gaps.test.ts, e2e uploadFlow]
+- AC3.8 Every account of one file can be read. [test_each_account_of_one_file_can_be_read]
+- AC3.9 The new upload endpoints need sign in and keep and log nothing. [test_new_upload_endpoints_need_sign_in_and_keep_nothing]
 
 ## F4 Manual entry
 - AC4.1 A manual cash expense saves locally with label_source=user, syncs, and appears on the dashboard. [test_manual_entry]
@@ -45,6 +51,16 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 ## F6 Dedup
 - AC6.1 UPI SMS + bank SMS + statement line for one payment = one transaction with three sources. [test_dedup_three_sources]
 - AC6.2 Two real same-amount payments 10 minutes apart with different refs stay two. [test_dedup_no_false_merge]
+
+## Money totals (AC-G, CR-063) [payment-gaps.test.ts]
+- AC-G1 A statement line labelled by a rule or by you joins the message that comes later, and keeps your label.
+- AC-G2 A statement as PDF and then as Excel gives the same payments once; a real second payment is still added.
+- AC-G3 A bill payment on a card is a move and a shop credit is a refund; neither is income.
+- AC-G4 Left is income minus spend plus refunds on every screen, and the list behind it adds up to it.
+- AC-G5 Own moves pair by reference within 5 days, and over a weekend within 4; salary and your own labels never pair.
+- AC-G6 A balance-only message sets the balance; an older one does not replace a newer one.
+- AC-G7 A tracker loan lowers net worth; two rows with one name both count.
+- AC-G8 A SIP less stamp duty is confirmed, another amount is not.
 
 ## F7 Classification
 - AC7.1 Accuracy >= 95% overall, >= 99% own_move and emi. [make accuracy]

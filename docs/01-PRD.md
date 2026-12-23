@@ -18,14 +18,14 @@ One place that shows where every rupee goes (spending, EMI, investment, transfer
 | --- | --- | --- |
 | F1 | Account setup: register own bank accounts, cards, wallets, UPI IDs (last 4 digits / hashed) | 1 |
 | F2 | SMS capture via Android companion: bulk history import, then new messages; bank senders only | 1 |
-| F3 | Bank statement upload (PDF incl. password protected, CSV, XLSX) | 1 |
+| F3 | Bank and card statement upload: PDF (incl. password protected, and without table lines), XLSX, XLSM, XLS, ODS, CSV, TSV, text, HTML, XML and a ZIP with one of them; own payment lists; the app finds out what a file is | 1 |
 | F4 | Manual transaction form | 1 |
 | F5 | Parsing and bank short-code decoding into structured transactions | 1 |
 | F6 | Deduplication across SMS, statements and manual entries | 1 |
 | F7 | Three-level classification (flow type, category, subcategory) with rules, ML, optional LLM, review queue | 1 |
 | F8 | Validation: balance continuity, statement reconciliation, cross-checks, sanity alerts | 1 |
 | F9 | Recurring detection: EMIs, SIPs, subscriptions, rent, bills, mandates; next due dates | 1 |
-| F10 | Investment tracking from CAS (CAMS, KFintech, NSDL, CDSL) and Excel tracker; net worth; SIP confirmation | 1 |
+| F10 | Investment tracking from CAS (CAMS, KFintech, NSDL, CDSL) and a tracker of assets and loans in any sheet format; net worth; SIP confirmation | 1 |
 | F11 | Alerts (Android local notifications; PWA on open): dues, card bills, renewals, maturities, low balance, unusual spend, monthly report | 1 |
 | F12 | Dashboard: monthly money flow, left to spend, savings rate, due in 7 days | 1 |
 | F13 | Monthly insight report | 2 |
@@ -36,6 +36,32 @@ One place that shows where every rupee goes (spending, EMI, investment, transfer
 | F15 | iPhone Apple Shortcut forwarding endpoint | 2 |
 | F16 | Export (CSV/XLSX) and permanent delete | 1 |
 | F17 | Multi-user accounts and onboarding | 3 |
+
+## Money, reading and upload requirements (CR-063)
+
+Found by checking the whole application on 2026-12-23. Each was a gap and is now a requirement with a test (docs/09, AC-G).
+
+| ID | Area | Requirement |
+| --- | --- | --- |
+| G1 | Payment | One payment is counted once, whichever comes first: the message, the statement or the own list. A label made by a rule never stops two records of one payment from joining; your own label moves over |
+| G2 | Payment | The same statement in another format (PDF, then Excel) adds nothing |
+| G3 | Payment | Money arriving on a credit card is a bill payment or a refund, never income |
+| G4 | Payment | Left to spend is income minus spend plus refunds, the same on Home, the payments page, the report, needs and wants, and Ask |
+| G5 | Payment | Own account moves pair by the same reference number first (5 days), then by amount within 2 days, or 4 when a weekend lies between |
+| G6 | Payment | A loan in the tracker is money owed, and is taken away from net worth |
+| G7 | Payment | Two tracker rows with one name, two equal fund purchases on one day, and one share in two demat accounts are all counted |
+| G8 | Payment | A SIP is confirmed when the purchase is lower only by stamp duty |
+| G9 | Payment | The balance check follows time, not the text of the time |
+| G10 | Reading | A bank message that only states the balance updates the balance of the account |
+| G11 | Reading | Statements are read with other header words, date and amount styles, Dr and Cr marks, several sheets, and PDFs without table lines. A file is read exactly or refused with a reason |
+| G12 | Upload | Every file format in F3 is accepted on the phone and in the browser, with a password where the format has one |
+| G13 | Upload | The app finds out what a file is: statement, CAS, own payment list or tracker |
+| G14 | Upload | An own payment list becomes payments, with its categories. Payments already known are linked, not added |
+| G15 | Upload | Every account in one statement file can be read, one after the other |
+| G16 | Upload | A tracker with changed columns asks for the columns again, and sheets that were not read are named |
+| G17 | Upload | A full account number in a tracker name is cut to its last 4 digits before it is stored |
+
+Known and not built: photos and scanned PDFs (no exact reading), XLSB, Word and OFX files, dates written as 20261201 or month first (they can be misread), messages in a foreign currency, removing sold holdings or old tracker rows.
 
 ## Out of scope
 

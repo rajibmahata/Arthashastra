@@ -23,7 +23,7 @@ Agents now run in two places. Server agents are stateless functions inside API r
 
 | Agent | Endpoint | Does |
 | --- | --- | --- |
-| parse | /process/sms, /process/statement | Bank templates, short codes, statement tables |
+| parse | /process/sms, /process/statement, /process/payments, /process/detect | Bank templates, short codes, statement tables |
 | investments | /process/cas, /process/excel | casparser / cas2json, Excel mapping |
 | classify | /process/* and /process/classify | Rule engine layers 1-5 using the rules snapshot sent by the device; layer 7 LLM only if enabled |
 | train | /ml/train | Fits TF-IDF + LogisticRegression, returns weights JSON |

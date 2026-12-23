@@ -298,6 +298,14 @@ function withoutVerb(text: string): ReadResult {
   return { status: "failed", reason: "no_direction" };
 }
 
+/** The account and balance of a message that only states a balance, or null. A card states a limit, never a balance. */
+export function readBalance(body: string): { last4: string; paise: number } | null {
+  const account = ACCOUNT.exec(body);
+  const { value } = balance(body);
+  if (!account || value === null || accountKind(body, account) === "card") return null;
+  return { last4: (account[2] ?? account[3]!).slice(-4), paise: value };
+}
+
 /** receivedAt: anything Date can read (the phone passes an ISO string). */
 export function parseSms(body: string, receivedAt: string): ReadResult {
   const receivedMs = Date.parse(receivedAt);

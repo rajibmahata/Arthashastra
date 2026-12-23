@@ -66,6 +66,12 @@ class Fake implements ProcessApi {
   async excel(): Promise<never> {
     throw new Error("not used");
   }
+  async payments(): Promise<never> {
+    throw new Error("unused");
+  }
+  async detect(): Promise<never> {
+    throw new Error("unused");
+  }
   async statement(req: StatementRequest): Promise<StatementResult> {
     this.requests.push(req);
     const days = this.lines.map((l) => l.occurred_at.slice(0, 10)).sort();
@@ -182,13 +188,16 @@ describe("statement and SMS of one payment", () => {
     expect(txns()).toHaveLength(3);
   });
 
-  it("never drops a line the user already labelled", async () => {
+  it("a line the user already labelled joins its message and keeps the label", async () => {
     api.lines = [line({ ref_no: null })];
     await importStatement(env, account, FILE);
     await env.engine.upsert("transactions", { id: txns()[0]!["id"] as string, status: "confirmed", category_id: "cat-food", label_source: "user" });
     api.smsAnswers.set("s", sms({ ref_no: null }));
     await captureSms(env, [msg("s")]);
-    expect(txns()).toHaveLength(2);
+    // Two rows here counted one payment twice (CR-063).
+    expect(txns()).toHaveLength(1);
+    expect(txns()[0]).toMatchObject({ status: "confirmed", category_id: "cat-food", label_source: "user", occurred_at: iso(0) });
+    expect(srcs(txns()[0]!["id"])).toEqual(["sms", "statement"]);
   });
 });
 

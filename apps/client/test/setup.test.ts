@@ -7,7 +7,7 @@ const facts: SetupFacts = { phone: true, hasPayments: false, hasAccounts: false,
 describe("get started", () => {
   it("starts a phone with bank messages and a browser with a statement", () => {
     expect(setupSteps(facts).map((s) => s.path)).toEqual(["/sources", "/accounts", "/notifications", "/security"]);
-    expect(setupSteps({ ...facts, phone: false })[0]!.path).toBe("/upload?kind=statement");
+    expect(setupSteps({ ...facts, phone: false })[0]!.path).toBe("/upload?kind=any");
   });
   it("leaves out what this device cannot do, and ticks what is there", () => {
     const steps = setupSteps({ ...facts, alertsPossible: false, fingerprintPossible: false, hasPayments: true });

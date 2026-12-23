@@ -43,9 +43,10 @@ function compose(intent: string, rs: ToolResult[]): string {
       return `Your income ${WHEN(range)} was ${show(f["total"]!)}, from ${show(f["count"]!)} ${f["count"]!.value === 1 ? "credit" : "credits"}.${lines}`;
     case "left": {
       const left = f["left"]!;
+      const back = f["refunds"]!.value > 0 ? ` and got ${show(f["refunds"]!)} back in refunds` : "";
       return left.value >= 0
-        ? `Income ${WHEN(range)} is ${show(f["income"]!)} and you spent ${show(f["spent"]!)}, so ${show(left)} is left.`
-        : `Income ${WHEN(range)} is ${show(f["income"]!)} and you spent ${show(f["spent"]!)}, which is ${show({ kind: "paise", value: Math.abs(left.value) })} more than you earned.`;
+        ? `Income ${WHEN(range)} is ${show(f["income"]!)} and you spent ${show(f["spent"]!)}${back}, so ${show(left)} is left.`
+        : `Income ${WHEN(range)} is ${show(f["income"]!)} and you spent ${show(f["spent"]!)}${back}, which is ${show({ kind: "paise", value: Math.abs(left.value) })} more than you earned.`;
     }
     case "categories":
       if (!r.rows.length) return `I found no spending ${WHEN(range)}.`;

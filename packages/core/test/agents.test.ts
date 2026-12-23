@@ -38,6 +38,12 @@ const api: ProcessApi = {
   sms: async () => {
     throw new Error("unused");
   },
+  payments: async () => {
+    throw new Error("unused");
+  },
+  detect: async () => {
+    throw new Error("unused");
+  },
   statement: async () => {
     throw new Error("unused");
   },

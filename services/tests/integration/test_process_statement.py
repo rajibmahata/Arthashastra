@@ -167,3 +167,83 @@ async def test_statement_endpoint_stateless(
     text = seen.out + seen.err + caplog.text
     for needle in (PASSWORD, "bad pw 9", "SWIGGY", "SECRETSHOP", "SALARY", "633512345678"):
         assert needle not in text
+
+
+LIST = "Date,Item,Category,Amount\n01/12/2026,SECRETDINNER,Food,450\n02/12/2026,Rent,Rent,18000\n"
+TWO = (
+    "Account One\nDate,Narration,Debit,Credit,Balance\n"
+    "01/12/2026,SHOP A,10.00,,990.00\n02/12/2026,SHOP B,10.00,,980.00\n\n"
+    "Date,Narration,Debit,Credit,Balance\n05/12/2026,SECRETLOAN,5.00,,95.00\n"
+)
+
+
+async def _send(
+    client: httpx.AsyncClient, headers: dict[str, str], path: str, data: bytes, **form: str
+) -> httpx.Response:
+    return await client.post(
+        f"{API}/process/{path}",
+        files={"file": ("a.csv", data)},
+        data={"password_protected": "false", **form},
+        headers=headers,
+    )
+
+
+async def test_the_kind_of_file_and_a_payment_list(
+    client: httpx.AsyncClient, user: AppUser, clock: Clock
+) -> None:
+    """AC3.6 and AC3.7: the file says what it is, and an own list becomes payments."""
+    h = await _headers(client, user, clock)
+    assert (await _send(client, h, "detect", LIST.encode())).json() == {"kind": "payments"}
+    assert (await _send(client, h, "detect", as_csv())).json() == {"kind": "statement"}
+    r = await _send(client, h, "payments", LIST.encode())
+    assert r.status_code == 200
+    out = r.json()
+    assert [(x["amount_paise"], x["direction"]) for x in out["lines"]] == [
+        (45000, "debit"),
+        (1800000, "debit"),
+    ]
+    assert all(x["category_key"] for x in out["lines"])
+    assert (out["period_from"], out["period_to"]) == ("2026-12-01", "2026-12-02")
+
+
+async def test_each_account_of_one_file_can_be_read(
+    client: httpx.AsyncClient, user: AppUser, clock: Clock
+) -> None:
+    """AC3.8."""
+    h = await _headers(client, user, clock)
+    first = (await _send(client, h, "statement", TWO.encode())).json()
+    assert (len(first["lines"]), first["other_sections"]) == (2, 1)
+    second = (await _send(client, h, "statement", TWO.encode(), section="1")).json()
+    assert [x["narration"] for x in second["lines"]] == ["SECRETLOAN"]
+    third = await _send(client, h, "statement", TWO.encode(), section="2")
+    assert third.status_code == 422 and "no-section" in third.json()["type"]
+
+
+async def test_new_upload_endpoints_need_sign_in_and_keep_nothing(
+    client: httpx.AsyncClient,
+    user: AppUser,
+    clock: Clock,
+    settings: Settings,
+    caplog: pytest.LogCaptureFixture,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """AC-P1 for /process/detect, /process/payments and a second section."""
+    for path in ("detect", "payments"):
+        assert (await _send(client, {}, path, LIST.encode())).status_code == 401
+    h = await _headers(client, user, clock)
+    caplog.set_level(logging.DEBUG)
+    temp = Path(tempfile.gettempdir())
+    before_files = {p.name for p in temp.iterdir()}
+    before_rows = _counts(settings.conninfo)
+    capsys.readouterr()
+    for path in ("detect", "payments"):
+        assert (await _send(client, h, path, LIST.encode())).status_code == 200
+        wrong = await _send(client, h, path, LIST.encode(), password="bad pw 9")
+        assert wrong.status_code == 422
+    assert (await _send(client, h, "statement", TWO.encode(), section="1")).status_code == 200
+    assert _counts(settings.conninfo) == before_rows
+    assert {p.name for p in temp.iterdir()} - before_files == set()
+    seen = capsys.readouterr()
+    text = seen.out + seen.err + caplog.text
+    for needle in ("SECRETDINNER", "SECRETLOAN", "18000", "bad pw 9"):
+        assert needle not in text

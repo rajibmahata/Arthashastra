@@ -87,6 +87,24 @@ class StatementOut(BaseModel):
     # account, and the others are only counted so the owner is told what was left out.
     other_sections: int = Field(default=0, ge=0)
     other_lines: int = Field(default=0, ge=0)
+    # The file was read as a card statement: an amount without a mark is a purchase.
+    card: bool = False
+
+
+class PaymentOut(StatementLineOut):
+    """A line of the owner's own list, with the category its word stands for."""
+
+    category_key: str | None = None
+
+
+class PaymentsOut(BaseModel):
+    lines: list[PaymentOut]
+    period_from: date
+    period_to: date
+
+
+class DetectOut(BaseModel):
+    kind: Literal["statement", "cas", "payments", "assets"]
 
 
 class UserRuleIn(_In):
@@ -243,6 +261,7 @@ class AssetOut(BaseModel):
     value_paise: int
     maturity_on: str | None
     premium_due_on: str | None
+    emi_paise: int | None = None
 
 
 class ExcelOut(BaseModel):
@@ -252,3 +271,4 @@ class ExcelOut(BaseModel):
     proposed: ExcelMapping | None = None
     assets: list[AssetOut] | None = None
     skipped: int = 0
+    unread_sheets: list[str] = []

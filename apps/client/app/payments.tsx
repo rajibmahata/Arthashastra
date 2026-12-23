@@ -8,8 +8,8 @@ import { useDevice, useView } from "../lib/device";
 import { formatDay, formatINR, formatMonth } from "../lib/format";
 import { activityHref, backTarget, paymentsHref, readTotal, type TotalParams } from "../lib/nav";
 
-const NAMES = { left: "Left to spend", spent: "Spent", expenses: "Expenses", invested: "Invested", income: "Income", moved: "Moved between accounts", wants: "Wants" } as const;
-const ACTIVITY = { left: "all", spent: "all", expenses: "spending", invested: "investments", income: "income", moved: "own", wants: "spending" } as const;
+const NAMES = { left: "Left to spend", spent: "Spent", expenses: "Expenses", invested: "Invested", income: "Income", moved: "Moved between accounts", refunds: "Refunds", wants: "Wants" } as const;
+const ACTIVITY = { left: "all", spent: "all", expenses: "spending", invested: "investments", income: "income", moved: "own", refunds: "all", wants: "spending" } as const;
 
 /** The payments behind one total (CR-060): tap an amount anywhere and see exactly what adds up to it. */
 export default function Payments() {

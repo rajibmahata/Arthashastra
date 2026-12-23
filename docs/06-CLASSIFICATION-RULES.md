@@ -81,12 +81,15 @@ Confidence: layers 1 to 3 = 1.0; layer 4 = 0.95; layer 5 = 0.9; layer 6 = model 
 | --- | --- | --- |
 | Salary | credit; mode in (neft, imps, rtgs); payer = configured employer OR same payer monthly within +/-5 days and +/-20% amount | income / Salary |
 | EMI | debit; mode in (nach, ecs, si) OR text contains EMI/LOAN; payee kind in (bank, nbfc) | emi / loan by lender, link loans row |
-| SIP | debit; mode in (nach, ach, upi mandate); payee matches BSE STAR MF, NSE MFSS, AMC names, CAMS, KFINTECH, broker | investment / Mutual funds, status confirmed when CAS purchase same amount within 7 days |
+| SIP | debit; mode in (nach, ach, upi mandate); payee matches BSE STAR MF, NSE MFSS, AMC names, CAMS, KFINTECH, broker | investment / Mutual funds, status confirmed when CAS purchase same amount (less stamp duty) within 7 days |
 | Broker funding | debit to broker (directory kind=broker) | investment / Stocks and ETFs |
 | PPF / NPS / RD / FD | contains PPF, NPS, PRAN, RD, FD, TERM DEPOSIT | investment / matching category |
 | PLI | debit, not a card or ATM payment, payee not a person; contains PLI, RPLI or POSTAL LIFE (INSURANCE). Runs before the insurance premium rule (`sys.investment.pli`) | investment / PLI (Postal Life Insurance) |
 | Credit card bill | debit; payee is own card (payment_ids) OR text contains CC/CARD PAYMENT AND amount equals last card statement due | own_move / Credit card bill |
-| Self transfer | debit on own account A and credit on own account B, same amount, within 2 days | own_move / Self transfer (both legs). Built: `pairOwnMoves` (packages/core/src/agents/own-moves.ts), rule id `own_move.pair`, confidence 0.95. A debit with more than one possible credit (or the reverse) is not paired. A label set by hand is never changed. A leg already labelled card bill or wallet top-up keeps that label and the other leg takes it. "Not my own account" writes `-` in `paired_with` on both legs and they are never paired again |
+| Card credit | credit on a credit card account: refund words or a shop name | refund / Refund, rule id `refund.card_credit`; a bill payment is own_move / Credit card bill, rule id `own_move.card_payment`. Cashback keeps its own rule. Built: `labelCardCredits` (CR-063) |
+| Same reference | debit and credit on two own accounts, same amount and reference number, within 5 days | own_move / Self transfer, rule id `own_move.reference`, confidence 0.99 |
+| Category in an own list | the category word in an uploaded payment list | that category, rule id `import.category`, confidence 0.9, only when the payment has no label |
+| Self transfer | debit on own account A and credit on own account B, same amount, within 2 days (4 when a weekend lies between) | own_move / Self transfer (both legs). Built: `pairOwnMoves` (packages/core/src/agents/own-moves.ts), rule id `own_move.pair`, confidence 0.95. A debit with more than one possible credit (or the reverse) is not paired. A label set by hand is never changed. A leg already labelled card bill or wallet top-up keeps that label and the other leg takes it. "Not my own account" writes `-` in `paired_with` on both legs and they are never paired again |
 | Transfer to person | debit; mode in (upi, imps, neft); counterparty kind = person; no directory match | transfer_person / Other person; if monthly repeat -> ask Rent or Family |
 | Subscription | MANDATE/AUTOPAY OR recurring merchant same amount monthly/yearly | spending / Subscriptions, recurring |
 | Insurance | payee kind insurer OR contains PREMIUM | spending / Insurance |

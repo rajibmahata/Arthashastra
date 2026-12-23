@@ -1,4 +1,5 @@
-"""Bank statement tables (PDF, CSV, XLSX) to lines. Columns are found by their header words.
+"""Bank statement tables (PDF, Excel, web page, text) to lines. Columns are found by their
+header words, and a PDF or text without a table by where its words stand (``layout``).
 
 A statement is read exactly or not at all: a line with money that cannot be read, or balances
 that do not follow from the amounts, refuse the whole file. Money is never a float.
@@ -6,7 +7,6 @@ that do not follow from the amounts, refuse the whole file. Money is never a flo
 
 from __future__ import annotations
 
-import csv
 import io
 import re
 import time
@@ -16,17 +16,26 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
+from functools import lru_cache
+from statistics import median
 from typing import Any
 
-import openpyxl
 import pdfplumber
 import pikepdf
 
 from arthashastra.parsers.files import Document, FileError
+from arthashastra.parsers.statements.columns import columns_of
+from arthashastra.parsers.statements.layout import Layout, Page, Word, layout_rows, text_page
+from arthashastra.parsers.tables import (
+    DELIMITERS,
+    MAX_ROWS,
+    TableError,
+    delimited,
+    plain_text,
+    tables,
+)
 
-MAX_ROWS = 20_000
 MAX_PAGES = 500
-MAX_COLUMNS = 64
 MAX_NARRATION = 500
 MAX_PDF_SECONDS = 60
 # Decoded size of the streams of a PDF. A page of a statement is far below the first.
@@ -34,7 +43,8 @@ MAX_STREAM_BYTES = 4_000_000
 MAX_DECODED_BYTES = 60_000_000
 _DATE_FORMATS = (
     "%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%d/%m/%y", "%d-%m-%y", "%d-%b-%Y", "%d-%b-%y",
-    "%d %b %Y", "%d %b %y", "%Y-%m-%d",
+    "%d %b %Y", "%d %b %y", "%Y-%m-%d", "%d %B %Y", "%d-%B-%Y", "%b %d %Y", "%B %d %Y",
+    "%Y/%m/%d", "%d/%b/%Y", "%d/%b/%y", "%d%b%Y", "%d%b%y",
 )  # fmt: skip
 _MONEY = re.compile(r"(-?)(\d+)(?:\.(\d{1,2}))?")
 # A total or balance row, named at the start of its first words.
@@ -43,8 +53,13 @@ _FOOTER = re.compile(
     r"(?:balance\s+)?[bc]/f\b",
     re.IGNORECASE,
 )
+HEADER_ROWS = 500  # a header stands somewhere above this row
 _DIRECTIONS = {"dr": "debit", "debit": "debit", "d": "debit",
-               "cr": "credit", "credit": "credit", "c": "credit"}  # fmt: skip
+               "cr": "credit", "credit": "credit", "c": "credit",
+               "withdrawal": "debit", "expense": "debit", "paid": "debit", "sent": "debit",
+               "debited": "debit", "purchase": "debit", "spent": "debit",
+               "deposit": "credit", "income": "credit", "received": "credit",
+               "credited": "credit", "refund": "credit"}  # fmt: skip
 _NARRATION_REF = re.compile(r"(?<!\d)(\d{12})(?!\d)")
 _REF = re.compile(r"[A-Z]{0,8}\d{6,}[A-Z0-9]*", re.IGNORECASE)
 
@@ -59,11 +74,12 @@ class StatementLine:
     direction: str
     balance_paise: int | None
     ref_no: str | None
+    category: str | None = None  # the owner's own word for it, in a payment list
 
 
 class StatementError(Exception):
-    """``code``: no-table, no-lines, unreadable-line, no-direction, balance-mismatch or
-    too-many-lines. The message never quotes the file."""
+    """``code``: no-table, scanned-pdf, no-lines, unreadable-line, no-direction,
+    balance-mismatch, too-many-lines or no-section. The message never quotes the file."""
 
     def __init__(self, code: str) -> None:
         super().__init__(code)
@@ -94,8 +110,11 @@ def _money(value: object) -> tuple[int, str | None] | None:
     if text[-2:].lower() in ("cr", "dr"):
         mark = "credit" if text[-2:].lower() == "cr" else "debit"
         text = text[:-2].rstrip("(. ")
-    if text in ("", "-"):
+    if text in ("", "-", "--"):
         return None
+    # "(250.00)" and "250.00-" are minus, "250/-" is a way to write 250, "+250.00" is plus.
+    text = re.sub(r"^\((\d[\d.]*)\)$|^(\d[\d.]*)-$", r"-\1\2", text.removesuffix("/-"))
+    text = re.sub(r"^\+(?=\d)", "", re.sub(r"(\.\d\d)0+$", r"\1", text))
     match = _MONEY.fullmatch(text)
     if match is None:
         raise StatementError("unreadable-line")
@@ -108,110 +127,24 @@ def _date(value: object) -> date | None:
         return value.date()
     if isinstance(value, date):
         return value
-    text = _text(value)
-    if not any(c.isdigit() for c in text):
+    return _date_text(_text(value))
+
+
+@lru_cache(maxsize=4096)
+def _date_text(text: str) -> date | None:
+    if len(text) > 200 or not re.match(r"\W*(?:\d{1,4}|[A-Za-z]{3,9}\W+\d)", text):
         return None
-    words = text.split(" ")
-    for candidate in (" ".join(words[:3]), words[0]):
+    words = re.sub(r"(?<=\d)(?:st|nd|rd|th)\b", "", text.replace(",", " ")).split()
+    if not words:
+        return None
+    first = re.sub(r"(?<=\d)T(?=\d\d:).*$", "", words[0])  # 2026-12-01T10:00:00
+    for candidate in (" ".join(words[:3]), first):
         for pattern in _DATE_FORMATS:
             try:
                 return datetime.strptime(candidate, pattern).date()
             except ValueError:
                 continue
     return None
-
-
-def _field(name: str) -> str | None:
-    words = set(name.split())
-    if name.startswith("amount"):
-        return "amount"
-    both = words & {"dr", "debit"} and words & {"cr", "credit"}
-    if both or "type" in words or name == "drcr":
-        return "type"
-    if name in ("date", "txn date", "transaction date", "tran date", "posting date"):
-        return "date"
-    if name.startswith(("narration", "description", "particulars", "remarks")) or name in (
-        "details",
-        "transaction details",
-        "transaction description",
-    ):
-        return "narration"
-    # "Transaction Reference", "Transaction Particulars" and the like: the text of the
-    # payment, not a date or an amount.
-    if name.startswith("transaction ") and words & {
-        "reference",
-        "particulars",
-        "remarks",
-        "narration",
-    }:
-        return "narration"
-    if "ref" in name.split() or name.startswith(("chq", "cheque", "ref")):
-        return "ref"
-    if "balance" in name:
-        return "balance"
-    if "withdrawal" in name or name.startswith("debit"):
-        return "debit"
-    if "deposit" in name or name.startswith("credit"):
-        return "credit"
-    return None
-
-
-def _columns(row: Row) -> dict[str, int] | None:
-    """Column of each field if this row is the header."""
-    found: dict[str, int] = {}
-    value_date = None
-    for index, cell in enumerate(row):
-        name = re.sub(r"[^a-z]+", " ", _text(cell).lower()).strip()
-        if name.startswith("value d"):
-            value_date = index
-            continue
-        field = _field(name)
-        if field:
-            found.setdefault(field, index)
-    if value_date is not None:
-        found.setdefault("date", value_date)
-    complete = {"date", "narration"} <= found.keys() and (
-        {"debit", "credit"} <= found.keys() or "amount" in found
-    )
-    return found if complete else None
-
-
-def _delimited(data: bytes) -> list[list[object]]:
-    try:
-        text = data.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        text = data.decode("cp1252", errors="replace")
-    for delimiter in (",", ";", "\t", "|"):
-        try:
-            rows: list[list[object]] = []
-            for record in csv.reader(io.StringIO(text), delimiter=delimiter):
-                rows.append(list(record[:MAX_COLUMNS]))
-                _check_size(len(rows))
-        except csv.Error:
-            raise StatementError("no-table") from None
-        if any(_columns(row) for row in rows[:50]):
-            return rows
-    raise StatementError("no-table")
-
-
-def _sheets(data: bytes) -> list[list[object]]:
-    try:
-        book = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-        total = 0
-        for sheet in book.worksheets:
-            rows: list[list[object]] = []
-            sheet.reset_dimensions()  # the size a file claims is not believed
-            for row in sheet.iter_rows(values_only=True, max_col=MAX_COLUMNS):
-                rows.append(list(row))
-                total += 1
-                _check_size(total)
-            if any(_columns(row) for row in rows[:50]):
-                return rows
-    except StatementError:
-        raise
-    except Exception:  # openpyxl raises many types on a broken file
-        raise StatementError("no-table") from None
-    raise StatementError("no-table")
 
 
 def _check_size(rows: int) -> None:
@@ -302,8 +235,16 @@ def _split_merged(
     return out
 
 
-def _pages(data: bytes) -> list[list[object]]:
+def _pdf_page(words: list[dict[str, Any]]) -> Page:
+    height = median(w["bottom"] - w["top"] for w in words) if words else 1.0
+    placed = [Word(w["text"], w["x0"], w["x1"], w["top"]) for w in words]
+    return Page(placed, height * 0.7, height)
+
+
+def _pages(data: bytes) -> tuple[list[list[object]], list[Page]]:
+    """The rows of the drawn tables, and every page as words for a statement without tables."""
     rows: list[list[object]] = []
+    pages: list[Page] = []
     started = time.monotonic()
     try:
         _check_streams(data)
@@ -311,11 +252,11 @@ def _pages(data: bytes) -> list[list[object]]:
             if len(pdf.pages) > MAX_PAGES:
                 raise StatementError("too-many-lines")
             for page in pdf.pages:
-                words: list[dict[str, Any]] | None = None
+                words: list[dict[str, Any]] = page.extract_words()
+                pages.append(_pdf_page(words))
                 for table in page.find_tables():
                     for geometry, cells in zip(table.rows, table.extract(), strict=False):
                         if _merged(cells):
-                            words = words if words is not None else page.extract_words()
                             rows.extend(_split_merged(geometry.cells, words))
                         else:
                             rows.append(list(cells))
@@ -327,7 +268,9 @@ def _pages(data: bytes) -> list[list[object]]:
         raise
     except Exception:
         raise StatementError("no-table") from None
-    return rows
+    if not any(page.words for page in pages):
+        raise StatementError("scanned-pdf")  # pictures of pages: nothing can be read exactly
+    return rows, pages
 
 
 def _direction(kind: str, mark: str | None, card: bool) -> str:
@@ -353,7 +296,11 @@ def _reference(narration: str) -> str:
     return found[-1].lstrip("0") if found else ""
 
 
-def _line(row: Row, columns: dict[str, int], day: date, card: bool) -> StatementLine | None:
+def _line(
+    row: Row, columns: dict[str, int], day: date, card: bool, signed_file: bool
+) -> StatementLine | None:
+    """``signed_file``: the amount column of this file uses minus signs for one side."""
+
     def cell(field: str) -> object:
         index = columns.get(field)
         return row[index] if index is not None and index < len(row) else None
@@ -361,6 +308,8 @@ def _line(row: Row, columns: dict[str, int], day: date, card: bool) -> Statement
     if {"debit", "credit"} <= columns.keys():
         debit, credit = _money(cell("debit")), _money(cell("credit"))
         out, into = (debit[0] if debit else 0), (credit[0] if credit else 0)
+        if out < 0 and not into and _balance_of(cell("balance")) is not None:
+            out = -out  # "-250.00" under Debit; the running balance proves it
         if (out and into) or out < 0 or into < 0:
             raise StatementError("unreadable-line")
         if not (out or into):
@@ -371,18 +320,54 @@ def _line(row: Row, columns: dict[str, int], day: date, card: bool) -> Statement
         if money is None or money[0] == 0:
             return None
         amount, mark = money
-        direction = _direction(_text(cell("type")), mark, card)
-        if amount < 0:
-            raise StatementError("no-direction")
-    balance = _money(cell("balance"))
+        kind = _text(cell("type"))
+        if signed_file and mark is None and kind.lower().rstrip(".") not in _DIRECTIONS:
+            # A bank writes money out with a minus; a card writes a payment or refund with one.
+            direction = "credit" if (amount < 0) == card else "debit"
+            amount = abs(amount)
+        else:
+            direction = _direction(kind, mark, card)
+            if amount < 0 and direction == "credit":
+                raise StatementError("no-direction")
+            amount = abs(amount)  # "-250.00 Dr" says the same thing twice
     narration = _text(cell("narration"))[:MAX_NARRATION]
     ref = _text(cell("ref")).lstrip("0")
     if len(ref) > 35 or not _REF.fullmatch(ref):
         ref = _reference(narration)
-    signed = None
-    if balance is not None:
-        signed = -balance[0] if balance[1] == "debit" else balance[0]
-    return StatementLine(day, narration, amount, direction, signed, ref or None)
+    category = _text(cell("category"))[:60]
+    return StatementLine(
+        day,
+        narration or category,
+        amount,
+        direction,
+        _balance_of(cell("balance")),
+        ref or None,
+        category or None,
+    )
+
+
+def _balance_of(cell: object) -> int | None:
+    balance = _money(cell)
+    if balance is None:
+        return None
+    return -balance[0] if balance[1] == "debit" else balance[0]
+
+
+def _uses_signs(rows: Iterable[Row]) -> bool:
+    """Whether some amount in a single amount column has a minus sign and no Dr or Cr mark."""
+    columns: dict[str, int] | None = None
+    for row in rows:
+        columns = columns_of(row) or columns
+        if columns is None or "amount" not in columns or "debit" in columns:
+            continue
+        index = columns["amount"]
+        try:
+            money = _money(row[index]) if index < len(row) else None
+        except StatementError:
+            continue
+        if money and money[0] < 0 and money[1] is None:
+            return True
+    return False
 
 
 def _has_money(row: Row, columns: dict[str, int]) -> bool:
@@ -407,16 +392,17 @@ def _continues(before: StatementLine, line: StatementLine) -> bool:
     )
 
 
-def _sections(rows: Iterable[Row], card: bool) -> list[list[StatementLine]]:
+def _sections(rows: Sequence[Row], card: bool) -> list[list[StatementLine]]:
     """The lines of each account in the file. A header that comes again starts a new account
     only when the first line under it does not follow from the last line above it (a next page
     does)."""
+    signed_file = _uses_signs(rows)
     columns: dict[str, int] | None = None
     sections: list[list[StatementLine]] = [[]]
     fresh = False  # a header was just seen: the next line may start another account
     stray: StatementError | None = None  # money without a date: an error only if payments follow it
     for row in rows:
-        header = _columns(row)
+        header = columns_of(row)
         if header:
             columns = header
             fresh = bool(sections[-1])
@@ -426,7 +412,7 @@ def _sections(rows: Iterable[Row], card: bool) -> list[list[StatementLine]]:
         lines = sections[-1]
         day = _date(row[columns["date"]])
         if day is not None:
-            line = _line(row, columns, day, card)
+            line = _line(row, columns, day, card, signed_file)
             if line is not None:
                 if stray is not None:
                     raise stray
@@ -514,7 +500,7 @@ def _unlabelled_headers(rows: list[Row]) -> list[Row]:
 
 def _all_sections(rows_in: Iterable[Row], card: bool) -> list[list[StatementLine]]:
     rows = list(rows_in)
-    if any(_columns(r) for r in rows):
+    if any(columns_of(r) for r in rows):
         return _sections(rows, card)
     for header in _unlabelled_headers(rows):
         try:
@@ -582,19 +568,144 @@ class Statement:
     other_lines: int = 0
 
 
-def read_statement(document: Document, *, card: bool = False) -> Statement:
+def _layout_sections(layout: Layout | None, card: bool) -> list[list[StatementLine]]:
+    """The accounts of a page read by position. Money on a line without a date is let go only
+    outside the payments, or when the running balance proves that nothing is missing."""
+    if layout is None:
+        raise StatementError("no-table")
+    sections = _sections(layout.rows, card)
+    dated = [i for i, row in enumerate(layout.rows) if any(_date(c) is not None for c in row)]
+    between = dated and any(dated[0] < at <= dated[-1] for at in layout.stray)
+    if between and not all(_proven(section) for section in sections):
+        raise StatementError("unreadable-line")
+    return sections
+
+
+def _proven(lines: list[StatementLine]) -> bool:
+    if len(lines) < 2 or any(x.balance_paise is None for x in lines):
+        return False
+    try:
+        _check_balances(lines)
+    except StatementError:
+        return False
+    return True
+
+
+def _pdf_sections(data: bytes, card: bool) -> list[list[StatementLine]]:
+    rows, pages = _pages(data)
+    try:
+        found = _all_sections(rows, card)
+        if found:
+            return found
+        reason = StatementError("no-lines")
+    except StatementError as exc:
+        reason = exc
+    try:
+        placed = _layout_sections(layout_rows(pages, lambda t: _date(t) is not None), card)
+    except StatementError as exc:
+        # The reason of the reader that got further is the useful one.
+        raise (exc if reason.code == "no-table" else reason) from None
+    if not placed or (reason.code != "no-table" and not all(_proven(x) for x in placed)):
+        raise reason  # a table was there but unclear: only a proven reading may replace it
+    return placed
+
+
+def _text_sections(data: bytes, card: bool) -> list[list[StatementLine]]:
+    text = plain_text(data)
+    for delimiter in DELIMITERS:
+        rows = delimited(text, delimiter)
+        if any(columns_of(row) for row in rows[:HEADER_ROWS]):
+            return _all_sections(rows, card)
+    _check_size(text.count("\n"))
+    layout = layout_rows([text_page(text, MAX_ROWS)], lambda t: _date(t) is not None)
+    return _layout_sections(layout, card)
+
+
+def _oldest_first(lines: list[StatementLine]) -> list[StatementLine]:
+    order = same_day_order(lines)
+    return [x for _, _, x in sorted(zip([y.date for y in lines], order, lines, strict=True),
+                                    key=lambda t: (t[0], t[1]))]  # fmt: skip
+
+
+def _joined(sheets: list[list[list[StatementLine]]]) -> list[list[StatementLine]]:
+    """One account spread over sheets (a sheet per month) is one account again when each
+    sheet goes on from the balance of the one before it."""
+    parts = sorted((_oldest_first(x) for sheet in sheets for x in sheet), key=lambda x: x[0].date)
+    out: list[list[StatementLine]] = []
+    for part in parts:
+        opening = part[0]
+        before = next(
+            (
+                x
+                for x in out
+                if x[-1].balance_paise is not None
+                and opening.balance_paise is not None
+                and _follows(opening.balance_paise, x[-1].balance_paise, opening)
+            ),
+            None,
+        )
+        # Without balances nothing says that two sheets differ: they are one list.
+        if before is None and opening.balance_paise is None:
+            before = next((x for x in out if x[-1].balance_paise is None), None)
+        if before is None:
+            out.append(list(part))
+        else:
+            before.extend(part)
+    return out
+
+
+def _table_sections(document: Document, card: bool) -> list[list[StatementLine]]:
+    sheets: list[list[list[StatementLine]]] = []
+    seen = False
+    for table in tables(document):
+        if not any(columns_of(row) for row in table.rows[:HEADER_ROWS]):
+            continue
+        seen = True
+        found = _sections(table.rows, card)
+        if found:
+            sheets.append(found)
+    if not seen:
+        raise StatementError("no-table")
+    return sheets[0] if len(sheets) == 1 else _joined(sheets)
+
+
+def _read_sections(document: Document, card: bool) -> list[list[StatementLine]]:
+    try:
+        if document.kind == "pdf":
+            return _pdf_sections(document.data, card)
+        if document.kind == "csv":
+            return _text_sections(document.data, card)
+        return _table_sections(document, card)
+    except TableError as exc:
+        raise StatementError(exc.code) from None
+
+
+def read_statement(document: Document, *, card: bool = False, section: int = 0) -> Statement:
     """``card``: an amount without a Dr or Cr mark is a purchase. A file with several accounts
-    gives the one with the most lines; the rest are counted so the owner is told, never dropped."""
-    read = {"csv": _delimited, "xlsx": _sheets, "pdf": _pages}[document.kind]
-    sections = _all_sections(read(document.data), card)
+    gives the one with the most lines, or the next ones by ``section``; the rest are counted so
+    the owner is told, never dropped."""
+    sections = sorted(_read_sections(document, card), key=len, reverse=True)
     if not sections:
         raise StatementError("no-lines")
-    main = max(sections, key=len)
     if sum(len(x) for x in sections) > MAX_ROWS:
         raise StatementError("too-many-lines")
+    if section >= len(sections):
+        raise StatementError("no-section")
+    main = sections[section]
     _check_balances(main)
     others = [x for x in sections if x is not main]
     return Statement(main, len(others), sum(len(x) for x in others))
+
+
+def read_payment_list(document: Document) -> list[StatementLine]:
+    """The owner's own list of payments (date, what, amount, maybe a category) from every sheet.
+    An amount that does not say its side is money spent."""
+    lines = [x for section in _read_sections(document, True) for x in section]
+    if not lines:
+        raise StatementError("no-lines")
+    if len(lines) > MAX_ROWS:
+        raise StatementError("too-many-lines")
+    return lines
 
 
 def parse_statement(document: Document, *, card: bool = False) -> list[StatementLine]:

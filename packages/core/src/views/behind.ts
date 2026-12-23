@@ -2,10 +2,10 @@
 // add up to it, because both use the clauses in views/flow.ts.
 import { WANT_KEYS } from "../agents/savings";
 import type { SqlDb } from "../db/types";
-import { EXPENSE, IN_RANGE, INVESTED, MONEY_IN, MONEY_OUT, MOVED } from "./flow";
+import { EXPENSE, IN_RANGE, INVESTED, MONEY_IN, MONEY_OUT, MOVED, REFUNDED } from "./flow";
 import { activityRows, groupOf, monthRange, type ActivityItem, type FlowGroup } from "./index";
 
-export const TOTALS = ["left", "spent", "expenses", "invested", "income", "moved", "wants"] as const;
+export const TOTALS = ["left", "spent", "expenses", "invested", "income", "moved", "refunds", "wants"] as const;
 export type TotalOf = (typeof TOTALS)[number];
 
 /** A payment with no category, or no payee, as a value for `category` and `payee`. */
@@ -35,12 +35,13 @@ export interface TotalBehind {
 }
 
 const CLAUSE: Record<TotalOf, string> = {
-  left: `((${MONEY_IN}) OR (${MONEY_OUT}))`,
+  left: `((${MONEY_IN}) OR (${MONEY_OUT}) OR (${REFUNDED}))`,
   spent: MONEY_OUT,
   expenses: EXPENSE,
   invested: INVESTED,
   income: MONEY_IN,
   moved: MOVED,
+  refunds: REFUNDED,
   wants: MONEY_OUT,
 };
 
@@ -69,9 +70,10 @@ export function totalBehind(db: SqlDb, q: TotalQuery): TotalBehind {
   const narrow = q.day !== undefined || q.category !== undefined || q.group !== undefined || q.payee !== undefined;
   const expenses = of("expenses");
   const invested = of("investments");
+  const refunds = of("refund");
   const parts: TotalBehind["parts"] =
     q.of === "left"
-      ? [{ label: "Income", paise: of("income") }, { label: "Expenses", paise: expenses, minus: true }, { label: "Invested", paise: invested, minus: true }]
+      ? [{ label: "Income", paise: of("income") }, { label: "Expenses", paise: expenses, minus: true }, { label: "Invested", paise: invested, minus: true }, ...(refunds > 0 ? [{ label: "Refunds", paise: refunds }] : [])]
       : q.of === "spent" && !narrow
         ? [{ label: "Expenses", paise: expenses }, { label: "Invested", paise: invested }]
         : [];
@@ -85,5 +87,5 @@ export function totalBehind(db: SqlDb, q: TotalQuery): TotalBehind {
           { label: "Refunds", paise: outside("t.status != 'excluded' AND t.flow_type = 'refund'") },
           { label: "Marked duplicates", paise: outside("t.duplicate_of IS NOT NULL AND t.direction = 'debit' AND COALESCE(t.flow_type, '') NOT IN ('own_move', 'refund')") },
         ].filter((x) => x.paise > 0);
-  return { totalPaise: q.of === "left" ? of("income") - expenses - invested : add(items), items, parts, leftOut };
+  return { totalPaise: q.of === "left" ? of("income") - expenses - invested + refunds : add(items), items, parts, leftOut };
 }

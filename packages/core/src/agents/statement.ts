@@ -8,7 +8,7 @@
 import { sha256Hex } from "../crypto/index";
 import type { SqlDb } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
-import { markCovered, mergeStatement, recordParsed } from "./ledger";
+import { istDay, markCovered, mergeStatement, recordParsed } from "./ledger";
 import type { ProcessApi, StatementAccountHint, StatementLineIn, StatementRequest } from "./process-api";
 
 export interface StatementEnv {
@@ -48,8 +48,62 @@ export async function lineHash(accountId: string, line: StatementLineIn, occurre
   return sha256Hex(`statement\n${identity}\n${occurrence}`);
 }
 
-const isKnown = (db: SqlDb, hash: string): boolean =>
-  db.all("SELECT 1 FROM transaction_sources WHERE deleted = 0 AND source_hash = ?", [hash]).length > 0;
+/**
+ * Lines of this account that an earlier upload brought, by what does not change between a PDF and an Excel file of the
+ * same statement: the day, the amount, the side, and the balance after it (or the reference). The text does change.
+ * A line without a balance and a reference has no such key.
+ */
+class Earlier {
+  private readonly byKey = new Map<string, string[]>();
+  private readonly used = new Set<string>();
+
+  constructor(db: SqlDb, accountId: string) {
+    const rows = db.all<{ id: string; at: string; amount: number; direction: string; balance: number | null; ref: string | null }>(
+      `SELECT t.id, t.occurred_at AS at, t.amount_paise AS amount, t.direction, t.balance_after_paise AS balance, t.ref_no AS ref FROM transactions t
+        WHERE t.deleted = 0 AND t.account_id = ?
+          AND EXISTS (SELECT 1 FROM transaction_sources s WHERE s.deleted = 0 AND s.transaction_id = t.id AND s.source = 'statement')
+        ORDER BY t.occurred_at, t.id`,
+      [accountId],
+    );
+    for (const r of rows) {
+      // A payment joined with its message carries the time of the message, which can be a day off.
+      const t = Date.parse(r.at);
+      for (const by of [0, -1, 1]) {
+        const day = istDay(new Date(t + by * 86_400_000).toISOString());
+        if (r.balance !== null) this.put(Earlier.key(day, r, `balance ${r.balance}`), r.id);
+        if (r.ref !== null) this.put(Earlier.key(day, r, `ref ${r.ref}`), r.id);
+        if (r.ref !== null && r.balance === null) this.put(Earlier.key(day, r, `ref only ${r.ref}`), r.id);
+      }
+    }
+  }
+
+  private static key(day: string, l: { amount: number; direction: string }, proof: string): string {
+    return [day, l.amount, l.direction, proof].join("|");
+  }
+
+  private put(key: string, id: string): void {
+    this.byKey.set(key, [...(this.byKey.get(key) ?? []), id]);
+  }
+
+  /** The payment this line already is. Each is given out once, so two equal lines stay two. */
+  take(line: StatementLineIn): string | null {
+    const ref = (line.ref_no ?? "").replace(/^0+/, "") || null;
+    const first = (proof: string): string | null =>
+      this.byKey.get(Earlier.key(istDay(line.occurred_at), { amount: line.amount_paise, direction: line.direction }, proof))?.find((x) => !this.used.has(x)) ?? null;
+    let id: string | null = null;
+    if (line.balance_after_paise !== null) id = first(`balance ${line.balance_after_paise}`) ?? (ref === null ? null : first(`ref only ${ref}`));
+    else if (ref !== null) id = first(`ref ${ref}`);
+    if (id !== null) this.use(id);
+    return id;
+  }
+
+  use(id: string): void {
+    this.used.add(id);
+  }
+}
+
+const transactionOf = (db: SqlDb, hash: string): string | null =>
+  db.all<{ id: string }>("SELECT transaction_id AS id FROM transaction_sources WHERE deleted = 0 AND source_hash = ? LIMIT 1", [hash])[0]?.id ?? null;
 
 /** The statement header did not say which account it is for. Nothing was recorded; the owner picks one. */
 export class NeedAccount extends Error {
@@ -176,12 +230,25 @@ export async function importStatement(
     periodTo: result.period_to,
   };
   const seen = new Map<string, number>();
+  const earlier = new Earlier(env.db, accountId);
+  const fresh: { line: StatementLineIn; hash: string }[] = [];
   for (const line of result.lines) {
     const identity = await lineHash(accountId, line, 0);
     const occurrence = (seen.get(identity) ?? 0) + 1;
     seen.set(identity, occurrence);
     const hash = await lineHash(accountId, line, occurrence);
-    if (isKnown(env.db, hash)) {
+    const known = transactionOf(env.db, hash);
+    if (known === null) fresh.push({ line, hash });
+    else {
+      earlier.use(known);
+      report.known += 1;
+    }
+  }
+  for (const { line, hash } of fresh) {
+    const same = earlier.take(line);
+    if (same !== null) {
+      // The same statement in another format: remembered, never counted again.
+      await env.engine.upsert("transaction_sources", { transaction_id: same, source: "statement", source_hash: hash });
       report.known += 1;
       continue;
     }

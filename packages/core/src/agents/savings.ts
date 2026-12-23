@@ -10,7 +10,7 @@ import type { SqlDb } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 import { categorySpend, lines, NOT_LABELLED } from "../views/spend";
 import { monthRange, shiftMonth } from "../views/index";
-import { IN_RANGE, MONEY_IN } from "../views/flow";
+import { flowTotals } from "../views/flow";
 
 export interface SavingsEnv {
   db: SqlDb;
@@ -174,6 +174,8 @@ export interface NeedsAndWants {
   /** Cash, charges, other and anything not labelled yet. */
   otherPaise: number;
   investingPaise: number;
+  /** Purchases that came back. */
+  refundedPaise: number;
   leftPaise: number;
   /** True when more went out than came in. */
   overspent: boolean;
@@ -206,13 +208,8 @@ export function needsAndWants(db: SqlDb, month: string): NeedsAndWants {
     else if (l.flow === "transfer_person") people += l.paise;
     else other += l.paise;
   }
-  const income = db
-    .all<{ n: number }>(
-      `SELECT t.amount_paise AS n FROM transactions t WHERE ${MONEY_IN} AND ${IN_RANGE}`,
-      [from, to],
-    )
-    .reduce((a, r) => a + r.n, 0);
-  const left = income - needs - wants - people - other - investing;
+  const { incomePaise: income, refundedPaise } = flowTotals(db, from, to);
+  const left = income - needs - wants - people - other - investing + refundedPaise;
   const raw = setting(db, TARGET);
   const target = raw && Number.isInteger(Number(raw.value)) && Number(raw.value) > 0 ? Number(raw.value) : null;
   return {
@@ -223,6 +220,7 @@ export function needsAndWants(db: SqlDb, month: string): NeedsAndWants {
     peoplePaise: people,
     otherPaise: other,
     investingPaise: investing,
+    refundedPaise,
     leftPaise: left,
     overspent: left < 0,
     needsPct: pct(needs, income),

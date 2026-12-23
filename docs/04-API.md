@@ -54,14 +54,18 @@ Money fields are integer paise. Errors are problem+json. OpenAPI is the contract
 | Method | Path | Body | Returns |
 | --- | --- | --- | --- |
 | POST | /process/sms | `{messages:[{sender, body, received_at}], rules_snapshot, own_ids_hashes}` max 500 | Parsed + classified transactions or parse_failed reasons |
-| POST | /process/statement | multipart file + password? + bank hint + rules_snapshot | Rows (parsed + classified), plus `account_hint` {bank, last4, kind} read from the statement header (CR-028). Only the bank name and the last 4 digits ever leave the parser A file holding several accounts (savings and a loan) returns the one with the most lines, plus `other_sections` and `other_lines` counting what was left out. A table whose column names are not text is read from the data, and the debit and credit columns are only trusted when the running balance proves them. |
+| POST | /process/statement | multipart file + password? + bank hint + rules_snapshot | Rows (parsed + classified), plus `account_hint` {bank, last4, kind} read from the statement header (CR-028). Only the bank name and the last 4 digits ever leave the parser A file holding several accounts (savings and a loan) returns the one with the most lines, plus `other_sections` and `other_lines` counting what was left out. A table whose column names are not text is read from the data, and the debit and credit columns are only trusted when the running balance proves them. Form `card` reads amounts without Dr or Cr as purchases (the answer says in `card` how it was read). Form `section` (0 first) reads another account of the same file. |
 | POST | /process/cas | multipart file + password | Instruments, holdings, investment transactions, `checks` (each total the statement prints against what was read, integer paise) |
-| POST | /process/excel | multipart file + mapping? | Column proposal or mapped rows |
+| POST | /process/excel | multipart file (any sheet format) + password? + mapping? | Column proposal, or mapped rows with `kind` (also `loan`, with `emi_paise`) and `unread_sheets` |
+| POST | /process/payments | multipart file + password? | The lines of an own payment list, each with `category_key` when the word for it is known (CR-063) |
+| POST | /process/detect | multipart file + password? | `{kind}`: statement, cas, payments or assets |
 | POST | /process/classify | `{transactions:[minimal fields], rules_snapshot}` | Labels with rule_id and confidence |
 | POST | /ml/train | `{examples:[{text, mode, amount_bucket, label}]}` | `{weights, vocab, eval_accuracy}` |
 | POST | /llm/proxy | `{purpose, masked_prompt, schema?}` | Model output; 403 if LLM disabled or cap reached |
 | GET | /reference/{categories,merchants,rules,codes} | | Versioned public reference data |
 | GET | /health | | Liveness, DB |
+
+Refused files (422, or 413 for the size) name the reason in the problem type: `password-required`, `wrong-password`, `unsupported-file`, `picture-file`, `scanned-pdf`, `no-direction`, `no-section`, `missing-column`, `unreadable-statement`, `file-too-large`. Nothing is imported from a refused file.
 
 ## Inbox and iPhone Shortcut (M13)
 | Method | Path | Auth | Notes |

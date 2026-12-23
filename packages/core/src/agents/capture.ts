@@ -9,7 +9,9 @@
 import { sha256Hex } from "../crypto/index";
 import type { SqlDb } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
-import { recordParsed, refreshParsed } from "./ledger";
+import { accountFor, recordParsed, refreshParsed } from "./ledger";
+import { noteBalance } from "./balances";
+import { readBalance } from "../sms/parse";
 import { SMS_BATCH, type ProcessApi, type SmsResult } from "./process-api";
 import { bankHeader, headerCode, isOtp, isScam } from "./sms-filter";
 
@@ -87,6 +89,18 @@ interface Item {
   header: string;
 }
 
+/** "Available balance is Rs X" moves no money, but it says what the account holds at that moment. */
+async function keepBalance(env: CaptureEnv, item: Item): Promise<void> {
+  const told = readBalance(item.message.body);
+  if (!told) return;
+  const account = await accountFor(
+    env,
+    { amount_paise: 0, direction: "credit", mode: "other", account_last4: told.last4, account_kind: "bank", counterparty_raw: null, ref_no: null, balance_after_paise: told.paise, occurred_at: item.at, codes: [] },
+    item.header,
+  );
+  if (account !== null) await noteBalance(env, account, told.paise, item.at);
+}
+
 async function apply(env: CaptureEnv, items: Item[], results: SmsResult[], report: CaptureReport, retry: boolean): Promise<void> {
   const byIndex = new Map(results.map((r) => [r.index, r]));
   for (const [i, item] of items.entries()) {
@@ -107,6 +121,7 @@ async function apply(env: CaptureEnv, items: Item[], results: SmsResult[], repor
       );
       report.failed += 1;
     } else {
+      if (r.reason === "balance_only") await keepBalance(env, item);
       logIgnored(env.db, item.hash, r.reason ?? r.status, item.at);
       report.ignored += 1;
     }
