@@ -1,0 +1,101 @@
+# Android: checks the store build when something native changes, and builds the signed bundle on request.
+# Steps for the owner: docs/play-store/README.md (Build on GitHub).
+name: android
+on:
+  pull_request:
+    paths:
+      - apps/client/app.json
+      - apps/client/package.json
+      - apps/client/modules/**
+      - apps/client/plugins/**
+      - apps/client/scripts/check-android-manifest.mjs
+      - .github/workflows/android.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EXPO_PUBLIC_API_URL: https://arthashastra.learnzzy.com
+  CI: "1"
+
+jobs:
+  # A release build for one processor type, signed with the throwaway debug key and never kept: does it build, and does the
+  # merged manifest hold only what we declare to Google Play? No secret is used here.
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - run: npm ci
+      - run: cd apps/client && npx expo prebuild --platform android --no-install
+      - run: cd apps/client/android && ./gradlew :app:processReleaseMainManifest
+      - run: cd apps/client && node scripts/check-android-manifest.mjs android/app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml
+      - run: cd apps/client/android && ./gradlew bundleRelease -PreactNativeArchitectures=arm64-v8a
+
+  # Started by hand from the Actions tab. The signing key comes from the "play-store" environment, which only the owner can
+  # approve. The bundle is kept for 7 days; uploading it to Google Play stays a step the owner does.
+  bundle:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: play-store
+    env:
+      EXPO_PUBLIC_ADMIN_PUBLIC_KEY: ${{ vars.ADMIN_PUBLIC_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Everything needed is there
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          [[ "$EXPO_PUBLIC_ADMIN_PUBLIC_KEY" =~ ^[0-9a-f]{64}$ ]] || { echo "Set the variable ADMIN_PUBLIC_KEY"; exit 1; }
+          [ -n "$KEYSTORE" ] && [ -n "$PASSWORD" ] || { echo "Set the secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD"; exit 1; }
+      # The code of our packages runs before the key is on the disk.
+      - run: npm ci
+      - run: cd apps/client && ARTHA_KEYSTORE=later npx expo prebuild --platform android --no-install
+      - run: cd apps/client/android && ./gradlew :app:processReleaseMainManifest
+        env:
+          ARTHA_KEYSTORE: later
+          ARTHA_KEYSTORE_PASSWORD: later
+      - run: cd apps/client && node scripts/check-android-manifest.mjs android/app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml
+      - name: Build and sign
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ARTHA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ARTHA_KEYSTORE: ${{ runner.temp }}/release.jks
+        run: |
+          trap 'rm -f "$ARTHA_KEYSTORE"' EXIT
+          echo "$KEYSTORE" | base64 -d > "$ARTHA_KEYSTORE"
+          cd apps/client/android
+          ./gradlew bundleRelease
+          CERT="$(keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab)"
+          echo "$CERT" | grep SHA256:
+          if echo "$CERT" | grep -q "Android Debug"; then echo "Signed with the debug key"; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arthashastra-play-bundle
+          path: apps/client/android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 7
+          if-no-files-found: error

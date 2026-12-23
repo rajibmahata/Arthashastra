@@ -8,6 +8,8 @@ export interface SyncLink {
   userId: string;
   deviceId: string;
   api: SyncApi;
+  /** Ids this device had before it was removed: changes may still wait under them. */
+  former: string[];
 }
 
 /** Like userIdOf, for a token that may be empty (an offline unlock). */
@@ -35,7 +37,24 @@ export const forgetDeviceId = (email: string): void => {
   known.delete(keyFor(email));
   void kv.remove(keyFor(email));
   void kv.remove(`arthashastra.sync.ids.${email}`);
+  void kv.remove(formerKey(email));
 };
+
+const formerKey = (email: string): string => `arthashastra.former.${email}`;
+const formerIds = async (email: string): Promise<string[]> => ((await kv.get(formerKey(email))) ?? "").split(",").filter(Boolean);
+
+/**
+ * After a full sign in (password and code): a device that was removed from the account gets a new place in it, or it could
+ * never send a change again. Only then: a removed device must not come back by itself.
+ */
+export async function replaceRemovedDevice(email: string, listed: () => Promise<{ id: string }[]>, inTime: () => boolean): Promise<void> {
+  const mine = await kv.get(keyFor(email));
+  if (!mine || (await listed()).some((d) => d.id === mine) || !inTime()) return;
+  await kv.set(formerKey(email), [mine, ...(await formerIds(email))].slice(0, 5).join(","));
+  known.delete(keyFor(email));
+  await kv.remove(keyFor(email));
+  await kv.remove(`arthashastra.sync.ids.${email}`);
+}
 
 /** The id this browser registered with, if it has registered. */
 export const getDeviceId = (email: string): string | null => known.get(keyFor(email)) ?? null;
@@ -45,6 +64,7 @@ const known = new Map<string, string>(); // filled when sync connects, so screen
  * registered before needs no network here: what changes offline is then already sealed for the right device. */
 export async function connectSync(email: string, getToken: () => Promise<string>, signedInAs?: string): Promise<SyncLink> {
   const api = httpSyncApi(fetch as never, API_URL, getToken);
+  const former = await formerIds(email);
   const idsKey = `arthashastra.sync.ids.${email}`;
   let deviceId = await kv.get(keyFor(email));
   const ids = readIds(await kv.get(idsKey));
@@ -52,7 +72,7 @@ export async function connectSync(email: string, getToken: () => Promise<string>
   if (ids && signedInAs && ids.userId !== signedInAs) deviceId = null;
   if (deviceId && ids?.deviceId === deviceId) {
     known.set(keyFor(email), deviceId);
-    return { ...ids, api };
+    return { ...ids, api, former };
   }
   const token = await getToken();
   const userId = userIdOf(token);
@@ -68,7 +88,7 @@ export async function connectSync(email: string, getToken: () => Promise<string>
   }
   known.set(keyFor(email), deviceId);
   await kv.set(idsKey, JSON.stringify({ userId, deviceId })); // read by the background task and the next offline unlock
-  return { userId, deviceId, api };
+  return { userId, deviceId, api, former };
 }
 
 function readIds(text: string | null): { userId: string; deviceId: string } | null {

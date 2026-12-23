@@ -7,27 +7,31 @@ import InstrumentSans_600SemiBold from "@expo-google-fonts/instrument-sans/600Se
 import FragmentMono_400Regular from "@expo-google-fonts/fragment-mono/400Regular/FragmentMono_400Regular.ttf";
 import { useFonts } from "expo-font";
 import { Slot, useRootNavigationState, useRouter, useSegments } from "expo-router";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ThemeProvider } from "../design/theme";
 import { AuthProvider, useAuth } from "../lib/auth-context";
 import "../lib/background"; // registers the background task before anything renders
 import { AutoLock } from "../lib/auto-lock";
+import * as SplashScreen from "expo-splash-screen";
+import { LoadingScreen } from "../components/Loader";
 import { ScreenGuard } from "../components/ScreenGuard";
 import { DeviceProvider } from "../lib/device";
 import { ThemeChoiceProvider } from "../lib/theme-choice";
 
+void SplashScreen.preventAutoHideAsync().catch(() => undefined); // the brand stays up until the first screen can be drawn
+
 const GALLERY = process.env["EXPO_PUBLIC_GALLERY"] === "1"; // demo components, off in real builds
 
 /** Where a person belongs for their state, or null when the current screen is right. */
-function placeFor(status: string, mustChange: boolean, first: string | undefined, second: string | undefined): string | null {
+function placeFor(status: string, mustChange: boolean, first: string | undefined, second: string | undefined, wasIn: boolean): string | null {
   const inAuth = first === "(auth)";
   if (GALLERY && first === "gallery") return null;
   if (status === "signed-out") {
     if (inAuth && second !== "unlock") return null;
     // The web address itself opens the public front page; every other screen asks for sign in.
-    return Platform.OS === "web" && first === "(tabs)" && second === undefined ? "/welcome" : "/sign-in";
+    return !wasIn && Platform.OS === "web" && first === "(tabs)" && second === undefined ? "/welcome" : "/sign-in";
   }
   if (status === "locked") return inAuth && (second === "unlock" || second === "reset-password") ? null : "/unlock";
   if (mustChange) return first === "change-password" ? null : "/change-password";
@@ -44,11 +48,17 @@ function Gate() {
   const [first, second] = useSegments() as string[];
   const router = useRouter();
   const ready = !!useRootNavigationState()?.key;
-  const target = status === "loading" ? null : placeFor(status, !!session?.mustChangePassword, first, second);
+  // Someone who just signed out gets the sign in page, not the public front page.
+  const wasIn = useRef(false);
+  if (status === "signed-in" || status === "locked") wasIn.current = true;
+  const target = status === "loading" ? null : placeFor(status, !!session?.mustChangePassword, first, second, wasIn.current);
   useEffect(() => {
     if (ready && target) router.replace(target as never);
   }, [ready, target, router]);
-  if (status === "loading") return null;
+  useEffect(() => {
+    if (status !== "loading") void SplashScreen.hideAsync().catch(() => undefined);
+  }, [status]);
+  if (status === "loading") return <LoadingScreen />;
   return (
     <ScreenGuard place={[first, second].join("/")}>
       <Slot />

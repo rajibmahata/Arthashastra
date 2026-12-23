@@ -1,6 +1,8 @@
 import { Tabs, useRouter } from "expo-router";
+import { useState } from "react";
 import { useWindowDimensions } from "react-native";
-import { BottomTabBar, SideTabBar, WIDE, type TabDef } from "../../components";
+import { BottomTabBar, SideAction, SideTabBar, SignOutSheet, WIDE, type TabDef } from "../../components";
+import { useAuth } from "../../lib/auth-context";
 
 const TABS: readonly TabDef[] = [
   { id: "index", label: "Home", icon: "home" },
@@ -12,18 +14,38 @@ const TABS: readonly TabDef[] = [
 
 export default function TabsLayout() {
   const router = useRouter();
+  const auth = useAuth();
   const wide = useWindowDimensions().width >= WIDE;
-  const Bar = wide ? SideTabBar : BottomTabBar;
+  const [leaving, setLeaving] = useState(false);
+  const select = (id: string): void => router.navigate(id === "index" ? "/(tabs)" : `/${id}`);
   return (
-    <Tabs
-      screenOptions={{ headerShown: false, tabBarPosition: wide ? "left" : "bottom" }}
-      tabBar={({ state }) => (
-        <Bar tabs={TABS} active={state.routes[state.index]?.name ?? "index"} onSelect={(id) => router.navigate(id === "index" ? "/(tabs)" : `/${id}`)} />
-      )}
-    >
-      {TABS.map((t) => (
-        <Tabs.Screen key={t.id} name={t.id} />
-      ))}
-    </Tabs>
+    <>
+      <Tabs
+        screenOptions={{ headerShown: false, tabBarPosition: wide ? "left" : "bottom" }}
+        tabBar={({ state }) => {
+          const active = state.routes[state.index]?.name ?? "index";
+          if (!wide) return <BottomTabBar tabs={TABS} active={active} onSelect={select} />;
+          return (
+            <SideTabBar
+              tabs={TABS}
+              active={active}
+              onSelect={select}
+              footer={
+                <>
+                  <SideAction icon="tune" label="Settings" onPress={() => router.push("/sources")} />
+                  <SideAction icon="lock" label="Lock now" onPress={() => auth.lock()} />
+                  <SideAction icon="logout" label="Sign out" onPress={() => setLeaving(true)} />
+                </>
+              }
+            />
+          );
+        }}
+      >
+        {TABS.map((t) => (
+          <Tabs.Screen key={t.id} name={t.id} />
+        ))}
+      </Tabs>
+      <SignOutSheet visible={leaving} onClose={() => setLeaving(false)} />
+    </>
   );
 }

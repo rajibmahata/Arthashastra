@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
-import { Platform } from "react-native";
+import { useState } from "react";
+import { Linking, Platform } from "react-native";
 import { ALERT_KINDS, mutedKinds, setKindMuted } from "@arthashastra/core/src/agents/alerts";
-import { Card, InfoBanner, PrimaryButton, SubScreen, Text, ToggleRow } from "../components";
+import { Card, InfoBanner, PrimaryButton, SecondaryButton, SubScreen, Text, ToggleRow } from "../components";
 import { askNotificationPermission, notificationPermission, type Permission } from "../lib/notifier";
 import { backgroundEnabled, backgroundSupported, disableBackground, enableBackground } from "../lib/background";
 import { useAuth } from "../lib/auth-context";
 import { useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
+import { useOnReturn } from "../lib/use-on-return";
 
 /** S10: which alerts you want to be told about. Alerts are checked at 08:00 IST on Android and whenever the app opens on the web. */
 export default function Notifications() {
@@ -16,10 +17,10 @@ export default function Notifications() {
   const { error, run } = useAction();
   const auth = useAuth();
   const [bg, setBg] = useState(false);
-  useEffect(() => {
+  useOnReturn(() => {
     void backgroundEnabled().then(setBg);
     void notificationPermission().then(setPerm);
-  }, []);
+  });
   return (
     <SubScreen title="Notifications">
       <Text variant="body-md" className="text-on-surface-variant">
@@ -32,7 +33,7 @@ export default function Notifications() {
       ) : (
         <Card>
           <Text variant="body-md">{perm === "denied" ? (Platform.OS === "web" ? "Notifications are blocked for this site. Allow them in your browser settings." : "Notifications are blocked. Allow them in the phone settings for this app.") : "Allow notifications so alerts reach you."}</Text>
-          {perm !== "denied" ? <PrimaryButton label="Allow notifications" onPress={() => void askNotificationPermission().then(setPerm)} /> : null}
+          {perm !== "denied" ? <PrimaryButton label="Allow notifications" onPress={() => void askNotificationPermission().then(setPerm)} /> : Platform.OS === "web" ? null : <SecondaryButton label="Open phone settings" onPress={() => void Linking.openSettings()} />}
         </Card>
       )}
       {backgroundSupported ? (

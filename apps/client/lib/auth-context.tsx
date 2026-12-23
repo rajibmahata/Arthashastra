@@ -23,6 +23,8 @@ import { biometrics } from "./biometrics";
 import { disableBackground } from "./background";
 import { freshToken } from "./fresh-token";
 import { kv } from "./kv";
+import { accountApi } from "@arthashastra/core/src/account/index";
+import { replaceRemovedDevice } from "./sync-link";
 import { vaultStore } from "./vault-store";
 
 export type Status = "loading" | "signed-out" | "locked" | "signed-in";
@@ -62,6 +64,11 @@ interface Auth {
 
 const Ctx = createContext<Auth | null>(null);
 
+/** Set when a sign out could not reach the server. */
+const LOGOUT_WAITING = "arthashastra.logout.waiting";
+/** How long signing in waits to hear whether this device was removed. */
+const DEVICE_CHECK_MS = 5_000;
+
 export function AuthProvider({ children, api: injected }: { children: ReactNode; api?: AuthApi }) {
   const api = useMemo(() => injected ?? httpAuthApi(fetch as never, API_URL), [injected]);
   const [status, setStatus] = useState<Status>("loading");
@@ -74,11 +81,16 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
   const requestEmail = useRef("");
 
   useEffect(() => {
-    void vaultStore.load().then((v) => {
+    void vaultStore.load().catch(() => null).then(async (v) => {
       setVault(v);
       setStatus(v ? "locked" : "signed-out");
-    });
-  }, []);
+      // Signed out without a connection: the server has not heard yet, so the session is ended now.
+      if (!v && (await kv.get(LOGOUT_WAITING))) {
+        await api.logout();
+        await kv.remove(LOGOUT_WAITING);
+      }
+    }).catch(() => undefined);
+  }, [api]);
 
   /** After a sign in: if this app was built with another admin recovery key than the one used last, seal to the new
    * one. Best effort: a failure is tried again at the next sign in, and never keeps the person out. */
@@ -93,6 +105,7 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
 
   const open = useCallback(async (s: Session) => {
     await vaultStore.save(s.vault);
+    await kv.remove(LOGOUT_WAITING).catch(() => undefined); // this sign in replaced the old session
     setVault(s.vault);
     setSession(s);
     setPending(null);
@@ -145,7 +158,13 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
       },
       async verifyCode(code) {
         if (!pending) throw new Error("Sign in again");
-        await open(await finishLogin(api, pending, code));
+        const s = await finishLogin(api, pending, code);
+        // Best effort: without an answer the app opens, and says "removed" if that is what stops the sync.
+        let waiting = true;
+        const check = replaceRemovedDevice(s.vault.email, () => accountApi(fetch as never, API_URL, async () => s.accessToken).devices(), () => waiting).catch(() => undefined);
+        await Promise.race([check, new Promise((done) => setTimeout(done, DEVICE_CHECK_MS))]);
+        waiting = false;
+        await open(s);
       },
       async unlock(password) {
         if (!vault) throw new Error("Sign in again");
@@ -166,13 +185,16 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
         try {
           await api.logout();
         } catch {
-          // offline: the local sign out still happens
+          // Offline: the local sign out still happens, and the server is told at the next start.
+          await kv.set(LOGOUT_WAITING, "1").catch(() => undefined);
         }
         if (vault) await biometrics.disable(vault.email);
         await disableBackground().catch(() => undefined);
         await vaultStore.clear();
         setSession(null);
         setVault(null);
+        setPending(null);
+        setVerified(null);
         setStatus("signed-out");
       },
       async recoveryRequest(email) {

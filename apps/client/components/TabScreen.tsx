@@ -1,16 +1,17 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState, type ReactNode } from "react";
-import { useWindowDimensions, View } from "react-native";
+import { Platform, RefreshControl, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { alertList } from "@arthashastra/core/src/views/index";
 import { useAuth } from "../lib/auth-context";
 import { useDevice, useView } from "../lib/device";
+import { useTheme } from "../design/theme";
+import { AccountMenu, initialsOf } from "./AccountMenu";
 import { AppHeader, WIDE } from "./Chrome";
 import { KeyboardScroll } from "./KeyboardScroll";
+import { Loader } from "./Loader";
 import { ErrorState, InfoBanner, Skeleton } from "./Surfaces";
 import { Text } from "./Text";
-
-const initialsOf = (email: string | undefined): string => (email ?? "you").split("@")[0]!.replace(/[^a-z0-9]/gi, "").slice(0, 2).toUpperCase() || "YO";
 
 /** Frame of every tab: header with the alerts bell and avatar, loading, error and not-synced states. */
 export function TabScreen({ title, trailing, children }: { title: string; trailing?: ReactNode; children: ReactNode }) {
@@ -29,15 +30,22 @@ export function TabScreen({ title, trailing, children }: { title: string; traili
       return () => setFocused(false);
     }, []),
   );
+  const [menu, setMenu] = useState(false);
+  const { color } = useTheme();
+  const [pulling, setPulling] = useState(false);
+  const pull = (): void => {
+    setPulling(true);
+    void device.syncNow().finally(() => setPulling(false));
+  };
   if (!focused) return null;
   return (
     <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
       <View className="items-center">
         <View className={column}>
-          <AppHeader hideTitle={wide} alertCount={alerts?.length ?? 0} avatarInitials={initialsOf(vault?.email)} onAlerts={() => router.push("/alerts")} onAvatar={() => router.push("/sources")} />
+          <AppHeader hideTitle={wide} alertCount={alerts?.length ?? 0} avatarInitials={initialsOf(vault?.email)} onAlerts={() => router.push("/alerts")} onAvatar={() => setMenu(true)} />
         </View>
       </View>
-      <KeyboardScroll tabIndex={0} contentContainerClassName="items-center px-4 pb-8 pt-2">
+      <KeyboardScroll tabIndex={0} contentContainerClassName="items-center px-4 pb-8 pt-2" {...(Platform.OS === "web" ? {} : { refreshControl: <RefreshControl refreshing={pulling} onRefresh={pull} colors={[color("primary")]} progressBackgroundColor={color("surface-container-lowest")} /> })}>
         <View className={`${column} gap-4`}>
           <View className="flex-row items-center justify-between">
             <Text variant="headline-lg" accessibilityRole="header">
@@ -46,10 +54,10 @@ export function TabScreen({ title, trailing, children }: { title: string; traili
             {trailing}
           </View>
           {device.sync === "offline" ? <InfoBanner tone="warning" text="Not synced. You see what this device has." actionLabel="Try again" onAction={() => void device.syncNow()} /> : null}
+          {device.sync === "removed" ? <InfoBanner tone="alert" text="This device was removed from your account, so changes made here are not sent. Sign out and sign in again to bring it back." actionLabel="Account" onAction={() => setMenu(true)} /> : null}
           {device.phase === "opening" ? (
             <View className="gap-3">
-              <Skeleton height={160} />
-              <Skeleton height={96} />
+              <Loader title="Opening your data" lines={["Unlocking it on this device", "Getting your latest changes", "Your connection is slow. Almost there"]} />
               <Skeleton height={96} />
             </View>
           ) : device.phase === "error" ? (
@@ -59,6 +67,7 @@ export function TabScreen({ title, trailing, children }: { title: string; traili
           )}
         </View>
       </KeyboardScroll>
+      <AccountMenu visible={menu} onClose={() => setMenu(false)} />
     </View>
   );
 }

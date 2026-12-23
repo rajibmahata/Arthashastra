@@ -43,7 +43,7 @@ export default function Setup2fa() {
       <View className="gap-4">
         <TextField label="Code from the app" icon="shield_lock" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" mono big onSubmit={go} />
         <FormError message={error} />
-        <PrimaryButton large label="Finish" loading={busy} disabled={code.trim().length < 6} onPress={go} />
+        <PrimaryButton large label="Finish" busyLabel="Setting up" loading={busy} disabled={code.trim().length < 6} onPress={go} />
       </View>
     </Screen>
   );

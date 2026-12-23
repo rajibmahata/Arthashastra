@@ -8,7 +8,7 @@ import { NONE, type TotalQuery } from "@arthashastra/core/src/views/behind";
 import { categorySpend, dailySpend } from "@arthashastra/core/src/views/spend";
 import { findUnusual, markFine } from "@arthashastra/core/src/agents/unusual";
 import { istDay } from "@arthashastra/core/src/agents/ledger";
-import { BiggestDays, CategoryBars, CategoryTiles, Card, ChipButton, DailyBars, DueRow, EmptyState, FormError, HeroCard, Icon, InsightCard, InsightRow, MonthSwitcher, NeedsWantsBar, PrimaryButton, QuickActions, SavingsCard, SecondaryButton, Sheet, TabScreen, TargetBar, Text, TextField, Money, WeekStrip, type Segment, type SegmentTone } from "../../components";
+import { BiggestDays, CategoryBars, CategoryTiles, Card, ChipButton, DailyBars, DueRow, EmptyState, FormError, HeroCard, Icon, InsightCard, InsightRow, MonthSwitcher, NeedsWantsBar, PrimaryButton, QuickActions, SavingsCard, SecondaryButton, SetupCard, Sheet, TabScreen, TargetBar, Text, TextField, Money, WeekStrip, type Segment, type SegmentTone } from "../../components";
 import { useAction } from "../../lib/account";
 import { useDevice, useView } from "../../lib/device";
 import { formatDay, formatINR, formatMonth } from "../../lib/format";
@@ -71,9 +71,12 @@ export default function Home() {
   return (
     <TabScreen title="Home">
       {h?.empty ? (
+        <>
         <EmptyState icon="account_balance_wallet" title="No money moves yet" text="Add a bank statement or let the Android app read your bank messages. Everything stays on your devices.">
           <PrimaryButton label="Add a source" onPress={() => router.push("/sources")} />
         </EmptyState>
+        <SetupCard />
+        </>
       ) : h ? (
         <>
           <MonthSwitcher month={month} onPrev={() => setMonth(shiftMonth(month, -1))} onNext={() => setMonth(shiftMonth(month, 1))} canNext={month < current} />
@@ -96,6 +99,7 @@ export default function Home() {
               { label: "Ask", icon: "auto_awesome", tone: "warning", onPress: () => router.navigate("/ask") },
             ]}
           />
+          <SetupCard />
           {spotted > 0 ? (
             <>
               <View className="flex-row items-center justify-between">

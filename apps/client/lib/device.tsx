@@ -12,6 +12,7 @@ import { seedDemo } from "@arthashastra/core/src/views/demo";
 import { useAuth } from "./auth-context";
 import { API_URL, DEMO, DEMO_NOW } from "./config";
 import { connectSync, userIdIn, type SyncLink } from "./sync-link";
+import { SyncHttpError } from "@arthashastra/core/src/sync/http";
 import { foreground } from "./background";
 import { openDeviceDb } from "./open-db";
 import { httpInboxApi } from "@arthashastra/core/src/inbox/index";
@@ -34,7 +35,7 @@ interface Parts {
   session: Session;
 }
 
-interface Device {
+export interface Device {
   phase: Phase;
   db: SqlDb | null;
   engine: SyncEngine | null;
@@ -42,8 +43,8 @@ interface Device {
   env: LabelEnv | null;
   /** Bumps after every local write or sync, so screens read again. */
   version: number;
-  /** "synced", "offline" (the server could not be reached), "local" (demo, nothing to sync with). */
-  sync: "syncing" | "synced" | "offline" | "local";
+  /** "synced", "offline" (the server could not be reached), "removed" (this device was taken off the account), "local" (demo). */
+  sync: "syncing" | "synced" | "offline" | "removed" | "local";
   now(): number;
   /** Call after every local write: screens read again and the change is sent to your other devices. */
   refresh(): void;
@@ -84,8 +85,9 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
         if (pulled > 0) setVersion((v) => v + 1);
       }
       return true;
-    } catch {
-      if (mine()) setSync("offline");
+    } catch (e) {
+      // Changes are taken only from a device on the account: "not found" means this one was removed.
+      if (mine()) setSync(e instanceof SyncHttpError && e.status === 404 ? "removed" : "offline");
       return false;
     }
   }, []);
@@ -126,6 +128,7 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
           userId: link?.userId ?? LOCAL_ID,
           deviceId: link?.deviceId ?? LOCAL_ID,
           api: link?.api ?? { push: reject, pull: reject, putSnapshot: reject, getSnapshot: reject },
+          ...(link ? { former: link.former } : {}),
           now,
         });
         const env: LabelEnv = { db, engine, api: phoneReadsSms(httpProcessApi(fetch as never, API_URL, token)), hash: await searchHasher(session.dk), now };

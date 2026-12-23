@@ -17,6 +17,28 @@ bash apps/client/scripts/build-android-play.sh
 Output: `apps/client/android/app/build/outputs/bundle/release/app-release.aab`. The app targets Android 16 (API 36), the Play minimum from 31 August 2026.
 Raise `android.versionCode` in `apps/client/app.json` before every upload.
 
+The merged manifest is checked with `node scripts/check-android-manifest.mjs <merged AndroidManifest.xml>`; GitHub does this on every pull request that changes something native.
+
+## Build on GitHub (optional)
+The `android` workflow can build and sign the same bundle, so no Windows machine is needed. The repository is public, so set it up in this order:
+1. Settings, Environments: create `play-store`. Under Required reviewers add yourself, and allow only the `main` branch. Without this, do not add the key.
+2. In that environment add the secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0 arthashastra-release.jks`) and `ANDROID_KEYSTORE_PASSWORD`, and the variable `ADMIN_PUBLIC_KEY`.
+3. Actions, android, Run workflow. Approve it, then download the bundle. It is kept for 7 days. Anyone signed in to GitHub can download it; it holds no secret.
+
+Keeping the key only on your own machine is safer. Use this only if building there is a problem.
+
+## Permissions
+| Permission | Why |
+| --- | --- |
+| READ_SMS, RECEIVE_SMS | Bank messages, after the in-app disclosure. RECEIVE_SMS is asked only when background checks are turned on |
+| POST_NOTIFICATIONS | Alerts. Asked on the Notifications page, not at the start |
+| USE_BIOMETRIC, USE_FINGERPRINT | Unlock with a fingerprint |
+| INTERNET, ACCESS_NETWORK_STATE | Encrypted sync |
+| RECEIVE_BOOT_COMPLETED, WAKE_LOCK, FOREGROUND_SERVICE | The background check (WorkManager) |
+| VIBRATE | Notifications |
+
+Everything else is removed in `app.json` (`blockedPermissions`): 22 that libraries add for app icon badges, push messages and install tracking, which the app does not use.
+
 ## Steps in Play Console
 1. Create the developer account (USD 25, once) and finish identity verification. A personal account is assumed. Google asks for an organization account for financial products (banking, loans, trading, funds, crypto). This app only tracks and budgets; if the Console or review says otherwise, an organization account is needed.
 2. Deploy the server and web app first, so that `https://arthashastra.learnzzy.com/privacy.html` and `/delete-account.html` are live.

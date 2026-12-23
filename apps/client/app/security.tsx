@@ -1,12 +1,11 @@
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
 import type { Me, SessionInfo } from "@arthashastra/core/src/account/index";
-import { Card, ErrorState, FormError, PrimaryButton, SecondaryButton, Skeleton, SubScreen, Text } from "../components";
+import { Card, ErrorState, FormError, PrimaryButton, SecondaryButton, SignOutSheet, Skeleton, SubScreen, Text } from "../components";
 import { describe, useAccountApi, useAction } from "../lib/account";
 import { FilterChips } from "../components";
 import { useAuth } from "../lib/auth-context";
-import { useDevice } from "../lib/device";
 import { biometrics } from "../lib/biometrics";
 import { ToggleRow } from "../components";
 import { useThemeChoice } from "../lib/theme-choice";
@@ -31,18 +30,7 @@ export default function Security() {
   const [sessions, setSessions] = useState<SessionInfo[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const { error, run } = useAction();
-  const device = useDevice();
-  const [unsent, setUnsent] = useState(0);
   const [leaving, setLeaving] = useState(false);
-  /** Send what is waiting first: signing out ends the session, and a browser keeps nothing. */
-  const signOut = async (): Promise<void> => {
-    setLeaving(true);
-    if ((device.engine?.pendingCount() ?? 0) > 0) await Promise.race([device.syncNow(), new Promise((done) => setTimeout(done, 10_000))]);
-    setLeaving(false);
-    const waiting = device.sync === "local" ? 0 : (device.engine?.pendingCount() ?? 0);
-    if (waiting === 0) await auth.signOut();
-    else setUnsent(waiting);
-  };
 
   const load = useCallback(() => {
     setFailed(null);
@@ -130,20 +118,9 @@ export default function Security() {
       <View className="gap-3">
         <SecondaryButton label="Change password" onPress={() => router.push("/change-password")} />
         <SecondaryButton label="Lock now" onPress={() => auth.lock()} />
-        {unsent > 0 ? (
-          <Card>
-            <Text variant="body-md">
-              {unsent} {unsent === 1 ? "change was" : "changes were"} not sent to the server yet. {Platform.OS === "web" ? "If you sign out now they are lost." : "They stay on this phone and are sent after you sign in again."}
-            </Text>
-            <View className="mt-3 gap-3">
-              <PrimaryButton label="Try to send again" loading={leaving} onPress={() => void signOut()} />
-              <SecondaryButton label="Sign out anyway" onPress={() => void auth.signOut()} />
-            </View>
-          </Card>
-        ) : (
-          <PrimaryButton label="Sign out" loading={leaving} onPress={() => void signOut()} />
-        )}
+        <PrimaryButton label="Sign out" icon="logout" onPress={() => setLeaving(true)} />
       </View>
+      <SignOutSheet visible={leaving} onClose={() => setLeaving(false)} />
     </SubScreen>
   );
 }
