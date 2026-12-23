@@ -12,4 +12,5 @@ Rejected: turning the second step off for a role or for everyone, and a TOTP sec
 
 ## Audits
 - `plist` is overridden to 5.x, which fixes GHSA-rwwr-mcmf-whxp. It is only used by Expo build tools.
+- `css-select`, `css-what` and `domutils` are overridden to the fixed releases (advisories published 2026-12-23, such as GHSA-42h4-gpjh-8xhf). They come with `react-native-svg` for its CSS part, which the app does not use. **Remove the override when `react-native-svg` asks for these versions itself.**
 - pip-audit ignores GHSA-rr9w-vmjp-9cg9 (Pillow `ImageMath` crash). No fixed release exists on 2026-12-22 and neither the server nor its PDF libraries call `ImageMath`. **Remove the ignore when Pillow ships a fix.**
