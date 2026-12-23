@@ -16,3 +16,4 @@ export * from "./WealthParts";
 export * from "./KeyboardScroll";
 export * from "./HomeParts";
 export * from "./ScreenParts";
+export * from "./PaymentParts";

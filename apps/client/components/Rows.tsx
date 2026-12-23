@@ -5,6 +5,9 @@ import { categoryLook } from "../lib/categoryIcon";
 import { Icon, type IconName } from "./Icon";
 import { IconTile, StatusChip, type TileTone } from "./ScreenParts";
 import { Money, Text } from "./Text";
+import type { ListName } from "@arthashastra/core/src/views/flow";
+import type { TypeStyleName } from "../design/tokens";
+import { amountOf, KINDS } from "../lib/kind";
 import type { Tone } from "./Surfaces";
 
 const TONE_TEXT: Record<"good" | "warn" | "bad" | "neutral", string> = {
@@ -24,6 +27,30 @@ export interface TxnView {
   accountLast4?: string;
   icon?: IconName;
   needsReview?: boolean;
+  /** What it is, which decides the sign. Without it the bank direction does. */
+  list?: ListName;
+  /** Under a day header, the time is said instead. */
+  time?: string;
+  /** Crossed out: kept in the log, counted nowhere. */
+  duplicate?: boolean;
+}
+
+/** An amount with the sign of what it is. The icon is named, so a screen reader hears the kind too. */
+export function SignedAmount({ list, paise, struck = false, variant = "title-md" }: { list: ListName; paise: number; struck?: boolean; variant?: TypeStyleName }) {
+  const k = KINDS[list];
+  return (
+    <View className="flex-row items-center gap-1">
+      {k.icon ? <Icon name={k.icon} size={variant === "title-md" ? 16 : 26} tone={k.tone} label={k.name} /> : null}
+      <Text variant={variant} tabular className={k.className} style={struck ? { textDecorationLine: "line-through" } : undefined}>
+        {amountOf(list, paise)}
+      </Text>
+    </View>
+  );
+}
+
+/** The square of a check box. The row around it is what can be pressed. */
+export function TickBox({ on }: { on: boolean }) {
+  return <View style={{ borderRadius: 6 }} className={`h-6 w-6 items-center justify-center border-2 border-primary ${on ? "bg-primary" : ""}`}>{on ? <Icon name="check" size={18} tone="on-primary" /> : null}</View>;
 }
 
 /** A button only when it does something. Its name is its visible text, so it always matches what is on screen. */
@@ -36,29 +63,35 @@ export function Tappable({ onPress, className, children }: { onPress: (() => voi
   );
 }
 
-export function TxnRow({ txn, onPress, quickChips, onChip, hideDay = false }: { txn: TxnView; /** Under a day header the day is already said. */ hideDay?: boolean; onPress?: () => void; quickChips?: string[]; onChip?: (chip: string) => void }) {
+export function TxnRow({ txn, onPress, quickChips, onChip, hideDay = false, tick }: { txn: TxnView; /** A check box at the start of the row. */ tick?: { on: boolean; label: string; onToggle: () => void }; /** Under a day header the day is already said. */ hideDay?: boolean; onPress?: () => void; quickChips?: string[]; onChip?: (chip: string) => void }) {
   const credit = txn.direction === "credit";
-  const amount = formatINR(credit ? txn.amountPaise : -txn.amountPaise, { signed: true });
   const look = categoryLook(txn.categoryLabel, credit);
   return (
     <View>
-      <Tappable onPress={onPress} className="min-h-[56px] flex-row items-center gap-3 py-2">
+      <View className="flex-row items-center">
+      {tick ? (
+        <Pressable accessibilityRole="checkbox" accessibilityLabel={tick.label} aria-checked={tick.on} onPress={tick.onToggle} className="-ml-2 h-11 w-11 items-center justify-center">
+          <TickBox on={tick.on} />
+        </Pressable>
+      ) : null}
+      <Tappable onPress={onPress} className="min-h-[56px] flex-1 flex-row items-center gap-3 py-2">
         <IconTile icon={look.icon} tone={look.tone} />
         <View className="flex-1">
           <Text variant="title-md" numberOfLines={1}>
             {txn.payee}
           </Text>
           <Text variant="body-sm" className="text-on-surface-variant" numberOfLines={1}>
-            {txn.categoryLabel}
-            {hideDay ? "" : ` · ${formatDay(txn.day)}`}
+            {txn.duplicate ? "Duplicate, not counted" : txn.categoryLabel}
+            {hideDay ? (txn.time ? ` · ${txn.time}` : "") : ` · ${formatDay(txn.day)}`}
             {txn.accountLast4 ? ` · ${maskLast4(txn.accountLast4)}` : ""}
           </Text>
         </View>
         <View className="items-end">
-          <Money text={amount} className={credit ? "text-success" : "text-on-surface"} />
+          <SignedAmount list={txn.list ?? (credit ? "income" : "expenses")} paise={txn.amountPaise} struck={txn.duplicate} />
           {txn.needsReview ? <StatusChip text="Review" tone="warn" /> : null}
         </View>
       </Tappable>
+      </View>
       {quickChips && quickChips.length > 0 ? (
         <View className="flex-row flex-wrap gap-2 pb-2 pl-[52px]">
           {quickChips.map((c) => (

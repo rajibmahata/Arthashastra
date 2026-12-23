@@ -1,10 +1,11 @@
 // Monthly insight report (F13, docs/05 agent 9). Built from the same numbers as the Home screen (AC13.1),
 // plus a comparison with the month before. Words come from templates; no model is needed.
 import type { SqlDb } from "../db/types";
+import { categorySpend } from "../views/spend";
 import { homeView, shiftMonth, type DueItem, type HomeView } from "../views/index";
 import { istDay } from "../agents/ledger";
 import { inr, monthName, shortDay } from "../chat/facts";
-import { largestPayments, monthRangeOf, topCategories, topMerchants, type TxnRef } from "../chat/tools";
+import { largestPayments, monthRangeOf, topMerchants, type TxnRef } from "../chat/tools";
 
 export const MODULE = "insights" as const;
 
@@ -13,6 +14,8 @@ export interface ReportLine {
   paise: number;
   /** Share of the month's spending, whole percent. */
   sharePct: number;
+  /** The category key or payee id, to open the payments behind the line. Null when there is none. */
+  key: string | null;
 }
 
 export interface MonthlyReport {
@@ -40,11 +43,11 @@ export function monthlyReport(db: SqlDb, month: string, now: number): MonthlyRep
   const prevMonth = shiftMonth(month, -1);
   const prev = homeView(db, prevMonth, now);
   const range = monthRangeOf(month, monthName(month));
-  const cats = topCategories(db, range, 5);
+  const cats = categorySpend(db, month).slice(0, 5);
   const merchants = topMerchants(db, range, 5);
   const largest = largestPayments(db, range, 3).transactions;
   const spent = home.spentPaise;
-  const toLines = (r: { rows: { label: string; fact: { value: number } }[] }): ReportLine[] => r.rows.map((x) => ({ label: x.label, paise: x.fact.value, sharePct: pct(x.fact.value, spent) }));
+  const line = (label: string, paise: number, key: string | null): ReportLine => ({ label, paise, sharePct: pct(paise, spent), key });
 
   const change = spent - prev.spentPaise;
   const changePct = prev.spentPaise > 0 ? Math.round((change * 100) / prev.spentPaise) : null;
@@ -61,8 +64,8 @@ export function monthlyReport(db: SqlDb, month: string, now: number): MonthlyRep
     if (prev.spentPaise > 0 && change !== 0) {
       lines.push(`That is ${inr(Math.abs(change))} (${Math.abs(changePct ?? 0)}%) ${change > 0 ? "more" : "less"} than ${monthName(prevMonth)}.`);
     }
-    const c = cats.rows[0];
-    if (c) lines.push(`${c.label} was your biggest category at ${inr(c.fact.value)}, ${pct(c.fact.value, spent)}% of your spending.`);
+    const c = cats[0];
+    if (c) lines.push(`${c.name} was your biggest category at ${inr(c.paise)}, ${pct(c.paise, spent)}% of your spending.`);
     const m = merchants.rows[0];
     if (m) lines.push(`You paid ${m.label} the most: ${inr(m.fact.value)}.`);
     const big = largest[0];
@@ -78,8 +81,8 @@ export function monthlyReport(db: SqlDb, month: string, now: number): MonthlyRep
     spentChangePaise: change,
     spentChangePct: changePct,
     savingsRatePct: savings,
-    topCategories: toLines(cats),
-    topMerchants: toLines(merchants),
+    topCategories: cats.map((c) => line(c.name, c.paise, c.key)),
+    topMerchants: merchants.rows.map((m) => line(m.label, m.fact.value, m.key ?? null)),
     largest,
     dues: home.dues,
     lines,

@@ -10,6 +10,7 @@ import { formatINR, percent } from "../lib/format";
 import type { MonthPace, WeekDay } from "../lib/home";
 import { Icon, type IconName } from "./Icon";
 import { MoneyFlowBar, type Segment } from "./Surfaces";
+import { Tappable } from "./Rows";
 import { Money, Text } from "./Text";
 
 // The hero is the same deep teal in both themes, so its rings use the colours made for dark surfaces.
@@ -61,14 +62,18 @@ function PaceRing({ pace }: { pace: MonthPace }) {
   );
 }
 
-export function HeroStat({ label, paise }: { label: string; paise: number }) {
+/** A small number on the hero. With onPress it opens the payments behind it, and shows an arrow that says so. */
+export function HeroStat({ label, paise, onPress }: { label: string; paise: number; onPress?: () => void }) {
   return (
-    <View className="flex-1 rounded-md bg-on-primary-container/10 px-3 py-2">
-      <Text variant="label-sm" className="text-on-primary-container">
-        {label}
-      </Text>
+    <Tappable onPress={onPress} className="min-h-[52px] flex-1 rounded-md bg-on-primary-container/10 px-3 py-2">
+      <View className="flex-row items-center justify-between">
+        <Text variant="label-sm" className="text-on-primary-container">
+          {label}
+        </Text>
+        {onPress ? <Icon name="chevron_right" size={16} tone="on-primary-container" /> : null}
+      </View>
       <Money text={formatINR(paise, { compact: true })} variant="title-md" className="text-on-primary-container" />
-    </View>
+    </Tappable>
   );
 }
 
@@ -80,6 +85,8 @@ export function HeroCard({
   investedPaise,
   pace,
   segments,
+  onTotal,
+  onSegment,
   children,
 }: {
   leftPaise: number;
@@ -88,6 +95,8 @@ export function HeroCard({
   investedPaise: number;
   pace: MonthPace;
   segments: Segment[];
+  onTotal: (of: "left" | "spent" | "income" | "invested") => void;
+  onSegment: (segment: Segment) => void;
   children?: ReactNode;
 }) {
   const over = leftPaise < 0;
@@ -95,7 +104,7 @@ export function HeroCard({
   return (
     <View className="gap-4 overflow-hidden rounded-xl bg-primary-container p-5">
       <View className="flex-row items-start justify-between gap-3">
-        <View className="flex-1">
+        <Tappable onPress={() => onTotal(incomePaise > 0 ? "left" : "spent")} className="flex-1">
           <Text variant="label-md" className="text-on-primary-container">
             {incomePaise === 0 ? (past ? "Spent in the month" : "Spent this month") : over ? "Spent more than income by" : past ? "Left at the end of the month" : "Left to spend this month"}
           </Text>
@@ -105,7 +114,7 @@ export function HeroCard({
               About {formatINR(pace.perDayPaise)} a day for {pace.daysLeft} {pace.daysLeft === 1 ? "day" : "days"}
             </Text>
           ) : null}
-        </View>
+        </Tappable>
         {pace.budgetUsedPct !== null ? <PaceRing pace={pace} /> : null}
       </View>
       {pace.budgetUsedPct !== null ? (
@@ -125,13 +134,13 @@ export function HeroCard({
         </View>
       ) : null}
       <View className="flex-row gap-2">
-        <HeroStat label="Income" paise={incomePaise} />
-        <HeroStat label="Spent" paise={spentPaise} />
-        <HeroStat label="Invested" paise={investedPaise} />
+        <HeroStat label="Income" paise={incomePaise} onPress={() => onTotal("income")} />
+        <HeroStat label="Spent" paise={spentPaise} onPress={() => onTotal("spent")} />
+        <HeroStat label="Invested" paise={investedPaise} onPress={() => onTotal("invested")} />
       </View>
       {segments.length > 0 ? (
         <View className="rounded-md bg-surface-container-lowest p-3">
-          <MoneyFlowBar segments={segments} />
+          <MoneyFlowBar segments={segments} onPick={onSegment} />
         </View>
       ) : null}
       {children}

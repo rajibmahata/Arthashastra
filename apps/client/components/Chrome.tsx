@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Animated, Modal, Pressable, View, KeyboardAvoidingView, ScrollView, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useThemeVars } from "../design/theme";
 import { MOTION } from "../design/tokens";
 import { formatMonth } from "../lib/format";
 import { IconButton } from "./Buttons";
@@ -108,6 +109,7 @@ const EXIT_MS = parseInt(MOTION["surface-exit"].duration, 10);
 export function Sheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
+  const colors = useThemeVars();
   const y = useRef(new Animated.Value(40)).current;
   const o = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -119,7 +121,7 @@ export function Sheet({ visible, title, onClose, children }: { visible: boolean;
   return (
     <Modal visible={visible} transparent statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior="padding" className="flex-1">
-        <View className="flex-1 items-center justify-end bg-black/40">
+        <View style={colors} className="flex-1 items-center justify-end bg-black/40">
           <Pressable accessibilityLabel="Close" accessibilityRole="button" onPress={onClose} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
           <Animated.View style={{ width: "100%", maxWidth: 640, opacity: o, transform: [{ translateY: y }] }}>
             <View className="rounded-t-xl bg-surface-container-lowest p-4" style={{ elevation: 16, paddingBottom: 16 + insets.bottom, maxHeight: Math.round(height * 0.9) }}>

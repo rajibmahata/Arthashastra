@@ -15,10 +15,13 @@ import type { Row, SqlDb } from "../db/types";
 const LIVE = "t.deleted = 0 AND t.status != 'excluded'";
 const NOT_COUNTED = "COALESCE(t.flow_type, '') NOT IN ('own_move', 'refund')";
 
-/** A credit from outside your own money: income. */
-export const MONEY_IN = `${LIVE} AND t.direction = 'credit' AND ${NOT_COUNTED}`;
+/** You said a debit is really income (CR-060): the message was read the wrong way round. Only your own label can say so,
+ * a rule or the model never turns money out into money in. The bank direction stays as it was read. */
+const YOU_SAID_INCOME = "(t.flow_type = 'income' AND t.label_source = 'user')";
+/** A credit from outside your own money, or a debit you marked as income: income. */
+export const MONEY_IN = `${LIVE} AND (t.direction = 'credit' OR COALESCE(${YOU_SAID_INCOME}, 0)) AND ${NOT_COUNTED}`;
 /** A debit to outside your own money: spend. */
-export const MONEY_OUT = `${LIVE} AND t.direction = 'debit' AND ${NOT_COUNTED}`;
+export const MONEY_OUT = `${LIVE} AND t.direction = 'debit' AND NOT COALESCE(${YOU_SAID_INCOME}, 0) AND ${NOT_COUNTED}`;
 /** Spend split for the lists (CR-050): investments count inside spend but have their own list. */
 /** Money out that is not an investment: the Expenses list. Unlabelled debits are here until you label them. */
 export const EXPENSE = `${MONEY_OUT} AND COALESCE(t.flow_type, '') != 'investment'`;
@@ -29,11 +32,12 @@ export const MOVED = `${LIVE} AND t.direction = 'debit' AND t.flow_type = 'own_m
 /** Two parameters: from (inclusive) and to (exclusive). datetime() because times are stored with +05:30 or Z. */
 export const IN_RANGE = "datetime(t.occurred_at) >= datetime(?) AND datetime(t.occurred_at) < datetime(?)";
 
-/** Which Activity list a payment shows in, from its direction and flow. The same clauses as above. */
-export function listOf(direction: string, flow: string | null): "expenses" | "investments" | "income" | "own" | "refund" {
+/** Which Activity list a payment shows in. The same clauses as above. */
+export type ListName = "expenses" | "investments" | "income" | "own" | "refund";
+export function listOf(direction: string, flow: string | null, labelSource: string | null = null): ListName {
   if (flow === "own_move") return "own";
   if (flow === "refund") return "refund";
-  if (direction === "credit") return "income";
+  if (direction === "credit" || (flow === "income" && labelSource === "user")) return "income";
   return flow === "investment" ? "investments" : "expenses";
 }
 

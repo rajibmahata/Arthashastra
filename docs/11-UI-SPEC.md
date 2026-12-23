@@ -69,7 +69,8 @@ Adopt `design/stitch/kosh_design_system.md` exactly.
 | SearchField | Activity | placeholder, value |
 | FilterChips | Activity | options, selected |
 | InfoBanner | Activity, Wealth | tone (warning, success, alert), text, trailing |
-| TxnRow | Activity | txn, onPress, quickChips?, needsReview |
+| TxnRow | Activity | txn (list decides the sign, duplicate crosses it out), onPress, tick?, quickChips?, needsReview |
+| PaymentList, PaymentSheet, SuspectCard | Activity, Payments behind a total | rows, today, from; id; suspects |
 | RadarAlertCard | Recurring | alerts [] |
 | CommitmentRow | Recurring | group, count, amountPaise, icon |
 | SegmentedToggle | Recurring | options, value |

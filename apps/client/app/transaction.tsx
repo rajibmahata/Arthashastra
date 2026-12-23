@@ -12,6 +12,7 @@ import { useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
 import { formatDay, formatINR } from "../lib/format";
 import { categoryLook } from "../lib/categoryIcon";
+import { amountOf, KINDS } from "../lib/kind";
 import { backTarget } from "../lib/nav";
 
 const SOURCE_NAME: Record<string, string> = { sms: "bank message", statement: "statement", manual: "added by you", excel: "Excel tracker" };
@@ -59,7 +60,7 @@ export default function Transaction() {
       // Other investment with a name you typed becomes your own investment category, ready to pick next time
       const key = (typedName ? await ensureInvestmentCategory(device.env!, typedName) : null) ?? chosen;
       const r = await correctLabel(device.env!, t.id, key, { remember });
-      const list = LIST_WORDS[listOf(t.direction, key.split(".")[0]!)];
+      const list = LIST_WORDS[listOf(t.direction, key.split(".")[0]!, "user")];
       setPick(false);
       setChosen(null);
       setOwnName("");
@@ -84,8 +85,8 @@ export default function Transaction() {
 
   return (
     <SubScreen title={t.payee} back={back}>
-      <Hero label={t.categoryName ?? "Not labelled yet"} value={formatINR(t.direction === "credit" ? t.amountPaise : -t.amountPaise, { signed: true })} sub={`${formatDay(t.day, true)} at ${t.time}`} side={<IconTile icon={look.icon} tone={look.tone} size={56} />}>
-        {t.account ? <HeroChip text={`${t.mode} · ${t.account}`} /> : <HeroChip text={t.mode} />}
+      <Hero label={t.categoryName ?? "Not labelled yet"} value={amountOf(t.list, t.amountPaise)} sub={`${formatDay(t.day, true)} at ${t.time}`} side={<IconTile icon={look.icon} tone={look.tone} size={56} />}>
+        {t.account ? <HeroChip text={`${KINDS[t.list].name} · ${t.mode} · ${t.account}`} /> : <HeroChip text={`${KINDS[t.list].name} · ${t.mode}`} />}
       </Hero>
       {t.needsReview ? <InfoBanner tone="warning" text="The app is not sure about this one. Choose a category below" /> : null}
       {note ? <InfoBanner tone="success" text={note} /> : null}

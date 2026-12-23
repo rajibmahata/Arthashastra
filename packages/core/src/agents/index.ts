@@ -20,6 +20,7 @@ export * from "./savings";
 export * from "./unusual";
 export * from "./cash";
 export * from "./duplicates";
+export * from "./kind";
 export { institutionName } from "./sms-headers";
 export * from "./pipeline";
 export * from "./portfolio";

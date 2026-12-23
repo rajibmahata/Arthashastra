@@ -10,7 +10,7 @@ import { cashInHand } from "../agents/cash";
 import { duplicatesOf } from "../agents/duplicates";
 import { accountBalance, type BalanceBasis } from "../agents/balances";
 import { netWorth, type NetWorth } from "../agents/portfolio";
-import { EXPENSE, INVESTED, MONEY_IN } from "./flow";
+import { EXPENSE, INVESTED, listOf, MONEY_IN, type ListName } from "./flow";
 
 export const MODULE = "views" as const;
 
@@ -117,9 +117,9 @@ export function upcomingDues(db: SqlDb, today: string, withinDays = 30): DueItem
 export function homeView(db: SqlDb, month: string, now: number): HomeView {
   const { from, to } = monthRange(month);
   const rows = db.all<Row>(
-    `SELECT direction, flow_type, category_id, sum(amount_paise) AS n FROM transactions
+    `SELECT direction, flow_type, category_id, label_source, sum(amount_paise) AS n FROM transactions
       WHERE deleted = 0 AND status != 'excluded' AND datetime(occurred_at) >= datetime(?) AND datetime(occurred_at) < datetime(?)
-      GROUP BY direction, flow_type, category_id`,
+      GROUP BY direction, flow_type, category_id, label_source`,
     [from, to],
   );
   const groups: Record<FlowGroup, number> = { fixed: 0, investments: 0, daily: 0, lifestyle: 0, transfers: 0, other: 0 };
@@ -129,12 +129,10 @@ export function homeView(db: SqlDb, month: string, now: number): HomeView {
     const flow = typeof r["flow_type"] === "string" ? r["flow_type"] : null;
     const n = num(r["n"]);
     if (flow === "own_move" && r["direction"] === "debit") movedPaise += n; // count each move once, on the sending side
-    if (r["direction"] === "credit") {
-      // Any money in from outside is income, labelled or not (views/flow.ts MONEY_IN). Refunds and own moves are not.
-      if (flow !== "own_move" && flow !== "refund") incomePaise += n;
-      continue;
-    }
-    if (flow === "own_move" || flow === "refund") continue;
+    // Any money in from outside is income, labelled or not (views/flow.ts MONEY_IN). Refunds and own moves are not.
+    const list = listOf(str(r["direction"]), flow, str(r["label_source"]) || null);
+    if (list === "income") incomePaise += n;
+    if (list !== "expenses" && list !== "investments") continue;
     groups[groupOf(flow, typeof r["category_id"] === "string" ? r["category_id"] : null)] += n;
   }
   const spentPaise = Object.values(groups).reduce((a, b) => a + b, 0);
@@ -170,6 +168,11 @@ export interface ActivityItem {
   accountLast4: string | null;
   flow: string | null;
   needsReview: boolean;
+  /** What this payment is, which decides its sign: only an expense has a minus. */
+  list: ListName;
+  time: string;
+  /** Marked as a copy of another payment: shown, but not counted anywhere. */
+  duplicate: boolean;
 }
 
 const FILTER_SQL: Record<ActivityFilter, string> = {
@@ -184,7 +187,9 @@ const FILTER_SQL: Record<ActivityFilter, string> = {
 
 /** Newest first. The search matches the payee, the notes and the amount in rupees. */
 export function activityList(db: SqlDb, opts: { filter?: ActivityFilter; query?: string; month?: string; limit?: number } = {}): ActivityItem[] {
-  const where = [`t.deleted = 0`, `t.status != 'excluded'`, FILTER_SQL[opts.filter ?? "all"]];
+  // "All" keeps marked duplicates in their place (crossed out), so a mark can be seen and taken back.
+  const live = (opts.filter ?? "all") === "all" ? "(t.status != 'excluded' OR t.duplicate_of IS NOT NULL)" : "t.status != 'excluded'";
+  const where = [`t.deleted = 0`, live, FILTER_SQL[opts.filter ?? "all"]];
   const params: (string | number)[] = [];
   if (opts.month) {
     const { from, to } = monthRange(opts.month);
@@ -199,15 +204,20 @@ export function activityList(db: SqlDb, opts: { filter?: ActivityFilter; query?:
     where.push("(c.name LIKE ? ESCAPE '\\' OR c.alias LIKE ? ESCAPE '\\' OR t.notes LIKE ? ESCAPE '\\' OR t.amount_paise = ?)");
     params.push(like, like, like, amount);
   }
+  return activityRows(db, where.join(" AND "), params, opts.limit ?? 200);
+}
+
+/** Payments matching a clause over `t` (and `c` for the payee), newest first. */
+export function activityRows(db: SqlDb, where: string, params: readonly SqlValue[], limit = -1): ActivityItem[] {
   const rows = db.all<Row>(
-    `SELECT t.id, t.occurred_at, t.amount_paise, t.direction, t.flow_type, t.status, t.category_id, t.mode,
+    `SELECT t.id, t.occurred_at, t.amount_paise, t.direction, t.flow_type, t.label_source, t.duplicate_of, t.status, t.category_id, t.mode,
             c.name AS cname, c.alias AS calias, a.last4 AS last4, cat.name AS catname
        FROM transactions t
        LEFT JOIN counterparties c ON c.id = t.counterparty_id
        LEFT JOIN accounts a ON a.id = t.account_id
        LEFT JOIN categories cat ON cat.id = t.category_id
-      WHERE ${where.join(" AND ")} ORDER BY datetime(t.occurred_at) DESC, t.id DESC LIMIT ?`,
-    [...params, opts.limit ?? 200],
+      WHERE ${where} ORDER BY datetime(t.occurred_at) DESC, t.id DESC LIMIT ?`,
+    [...params, limit],
   );
   return rows.map((r) => ({
     id: str(r["id"]),
@@ -219,6 +229,9 @@ export function activityList(db: SqlDb, opts: { filter?: ActivityFilter; query?:
     accountLast4: typeof r["last4"] === "string" ? r["last4"] : null,
     flow: typeof r["flow_type"] === "string" ? r["flow_type"] : null,
     needsReview: r["status"] === "needs_review",
+    list: listOf(str(r["direction"]), str(r["flow_type"]) || null, str(r["label_source"]) || null),
+    time: istTime(str(r["occurred_at"])),
+    duplicate: typeof r["duplicate_of"] === "string",
   }));
 }
 
@@ -612,6 +625,7 @@ export interface TransactionDetail {
   balancePaise: number | null;
   /** The other leg of a move between your own accounts, or null. */
   pairedWith: { id: string; account: string | null; day: string } | null;
+  list: ListName;
   /** Set when this is marked as a copy of another record: it is not counted. */
   duplicateOf: { id: string; payee: string; day: string } | null;
   /** Copies of this record that are hidden from the totals. */
@@ -662,6 +676,7 @@ export function transactionDetail(db: SqlDb, id: string): TransactionDetail | nu
     notes: str(t["notes"]),
     balancePaise: typeof t["balance_after_paise"] === "number" ? t["balance_after_paise"] : null,
     pairedWith: pairedLeg(db, t["paired_with"]),
+    list: listOf(str(t["direction"]), str(t["flow_type"]) || null, str(t["label_source"]) || null),
     duplicateOf: duplicateLeg(db, t["duplicate_of"]),
     duplicates: duplicatesOf(db, id),
   };

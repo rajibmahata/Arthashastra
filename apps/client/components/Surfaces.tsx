@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
+import type { FlowGroup } from "@arthashastra/core/src/views/index";
 import { formatINR } from "../lib/format";
 import { Icon, type IconName } from "./Icon";
 import { Money, Text } from "./Text";
@@ -76,10 +77,12 @@ export interface Segment {
   paise: number;
   pct: number;
   tone: SegmentTone;
+  /** The part of spend it stands for. Left over has none. */
+  group?: FlowGroup;
 }
 
 /** Where the money went: flex segments whose widths come from the data; legend sums to 100. */
-export function MoneyFlowBar({ segments }: { segments: Segment[] }) {
+export function MoneyFlowBar({ segments, onPick }: { segments: Segment[]; /** Opens the payments behind a part. */ onPick?: (segment: Segment) => void }) {
   const shown = segments.filter((s) => s.pct > 0);
   return (
     <View>
@@ -88,15 +91,26 @@ export function MoneyFlowBar({ segments }: { segments: Segment[] }) {
           <View key={s.flow} style={{ flex: s.pct }} className={SEGMENT_BG[s.tone]} />
         ))}
       </View>
-      <View className="mt-3 flex-row flex-wrap gap-x-4 gap-y-2">
-        {shown.map((s) => (
-          <View key={s.flow} className="flex-row items-center gap-2">
-            <View className={`h-2 w-2 rounded-full ${SEGMENT_BG[s.tone]}`} />
-            <Text variant="body-sm" className="text-on-surface-variant">
-              {s.flow} {s.pct}%
-            </Text>
-          </View>
-        ))}
+      <View className={`flex-row flex-wrap gap-x-4 ${onPick ? "mt-1" : "mt-3 gap-y-2"}`}>
+        {shown.map((s) => {
+          const inside = (
+            <>
+              <View className={`h-2 w-2 rounded-full ${SEGMENT_BG[s.tone]}`} />
+              <Text variant="body-sm" className="text-on-surface-variant">
+                {s.flow} {s.pct}%
+              </Text>
+            </>
+          );
+          return onPick ? (
+            <Pressable key={s.flow} accessibilityRole="button" onPress={() => onPick(s)} className="min-h-[44px] flex-row items-center gap-2">
+              {inside}
+            </Pressable>
+          ) : (
+            <View key={s.flow} className="flex-row items-center gap-2">
+              {inside}
+            </View>
+          );
+        })}
       </View>
     </View>
   );
