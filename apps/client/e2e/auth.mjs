@@ -157,7 +157,7 @@ async function uploadFlow() {
   await page.getByRole("button", { name: "Install", exact: true }).click();
   await heading("Install the Android app");
   await text("What the app asks for");
-  await text("never stored or sent");
+  await text("Neither is ever stored or sent");
   await check("android-install");
   await back();
   await sourcesPage("Accounts and UPI IDs", "Accounts and UPI IDs");

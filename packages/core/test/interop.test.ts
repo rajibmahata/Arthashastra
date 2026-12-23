@@ -67,7 +67,7 @@ describe.skipIf(!url)("device auth against the real server", () => {
   });
 
   it("a second device signs in with the password and gets the same Data Key (AC-K2)", async () => {
-    const pending = await beginLogin(api, email, "Kolkata@2026-x");
+    const pending = await beginLogin(api, email, "Kolkata@2026-x", FAST);
     const s = await finishLogin(api, pending, totp(secret, nextStep()));
     expect(s.dk).toEqual(dk);
     expect(await unlockWithPassword(s.vault, "Kolkata@2026-x")).toEqual(dk);
@@ -75,7 +75,7 @@ describe.skipIf(!url)("device auth against the real server", () => {
 
   it("wrong password and unknown email fail alike; prelogin salts are stable (AC-K6)", async () => {
     for (const [e, p] of [[email, "wrong password 1"], ["ghost-nobody@example.com", "Kolkata@2026-x"]] as const) {
-      const err = await beginLogin(api, e, p).catch((x: unknown) => x);
+      const err = await beginLogin(api, e, p, FAST).catch((x: unknown) => x);
       expect(err).toBeInstanceOf(AuthHttpError);
       expect((err as AuthHttpError).status).toBe(401);
     }
@@ -85,11 +85,11 @@ describe.skipIf(!url)("device auth against the real server", () => {
   });
 
   it("changing the password keeps the data readable and retires the old password (AC-K3)", async () => {
-    const s = await finishLogin(api, await beginLogin(api, email, "Kolkata@2026-x"), totp(secret, nextStep()));
+    const s = await finishLogin(api, await beginLogin(api, email, "Kolkata@2026-x", FAST), totp(secret, nextStep()));
     const next = await changePassword(api, s, "Kolkata@2026-x", "Howrah@2027-zz", FAST);
     expect(next.dk).toEqual(dk);
-    expect(await beginLogin(api, email, "Kolkata@2026-x").catch((x: unknown) => x)).toBeInstanceOf(AuthHttpError);
-    const again = await finishLogin(api, await beginLogin(api, email, "Howrah@2027-zz"), totp(secret, nextStep()));
+    expect(await beginLogin(api, email, "Kolkata@2026-x", FAST).catch((x: unknown) => x)).toBeInstanceOf(AuthHttpError);
+    const again = await finishLogin(api, await beginLogin(api, email, "Howrah@2027-zz", FAST), totp(secret, nextStep()));
     expect(again.dk).toEqual(dk);
   });
 
@@ -98,9 +98,9 @@ describe.skipIf(!url)("device auth against the real server", () => {
     const verified = await api.recoveryVerify(email, readFileSync(mailFile, "utf8").trim());
     expect(verified.mode).toBe("code");
     await recoverWithCode(api, verified, words.join(" "), "Newpass@2028-k", FAST);
-    const s = await finishLogin(api, await beginLogin(api, email, "Newpass@2028-k"), totp(secret, nextStep()));
+    const s = await finishLogin(api, await beginLogin(api, email, "Newpass@2028-k", FAST), totp(secret, nextStep()));
     expect(s.dk).toEqual(dk);
-    expect(await beginLogin(api, email, "Howrah@2027-zz").catch((x: unknown) => x)).toBeInstanceOf(AuthHttpError);
+    expect(await beginLogin(api, email, "Howrah@2027-zz", FAST).catch((x: unknown) => x)).toBeInstanceOf(AuthHttpError);
   });
 
   it("signup in admin mode stores a blob the admin key can open", async () => {

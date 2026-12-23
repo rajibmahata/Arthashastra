@@ -79,6 +79,8 @@ export interface AuthApi {
   login(email: string, authKey: string): Promise<PendingOut>;
   secondFactor(pendingToken: string, code: string): Promise<TokenOut>;
   changePassword(token: string, body: PasswordChangeIn): Promise<void>;
+  /** Replaces a wrapped key (PUT /keys/{kind}). */
+  storeKey(token: string, kind: string, blob: string): Promise<void>;
   logout(): Promise<void>;
   /** Uses the refresh cookie. */
   refresh(): Promise<TokenOut>;
@@ -129,6 +131,7 @@ export function httpAuthApi(fetchFn: FetchLike, baseUrl: string): AuthApi {
     login: (email, authKey) => call("POST", "/auth/login", { email, auth_key: authKey }),
     secondFactor: (pendingToken, code) => call("POST", "/auth/totp/verify", { pending_token: pendingToken, code }),
     changePassword: (token, body) => call("POST", "/keys/password", body, token),
+    storeKey: (token, kind, blob) => call("PUT", `/keys/${kind}`, { blob }, token),
     logout: () => call("POST", "/auth/logout"),
     refresh: () => call("POST", "/auth/refresh"),
     recoveryRequest: (email) => call("POST", "/recovery/request", { email }),

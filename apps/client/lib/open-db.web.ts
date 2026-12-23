@@ -6,3 +6,6 @@ import wasmUrl from "sql.js/dist/sql-wasm-browser.wasm";
 export async function openDeviceDb(): Promise<SqlDb> {
   return openSqlJs(() => wasmUrl as string);
 }
+
+/** Nothing to remove: the web database was never on disk. */
+export async function wipeDeviceDb(): Promise<void> {}

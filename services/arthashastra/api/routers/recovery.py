@@ -6,7 +6,7 @@ import base64
 import uuid
 from typing import Annotated, Literal, cast
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request, Response
 
 from arthashastra.api.deps import Context
 from arthashastra.api.schemas.auth import (
@@ -16,6 +16,7 @@ from arthashastra.api.schemas.auth import (
     RecoveryVerifiedOut,
     RecoveryVerifyIn,
 )
+from arthashastra.notify import email as mailer
 from arthashastra.security import auth_service, recovery
 from arthashastra.security.ratelimit import AUTH_LIMIT, RECOVERY_LIMIT, limiter
 
@@ -25,10 +26,15 @@ FAILED = "That code did not work. Ask for a new one."
 
 @router.post("/request", status_code=204)
 @limiter.limit(RECOVERY_LIMIT)
-async def request_code(request: Request, body: RecoveryRequestIn, c: Context) -> Response:
-    """Always 204, whether or not the email has an account. A code goes out only if it does."""
-    await recovery.request_code(c, body.email)
+async def request_code(
+    request: Request, body: RecoveryRequestIn, c: Context, after: BackgroundTasks
+) -> Response:
+    """Always 204, whether or not the email has an account. A code goes out only if it does, and
+    only after the answer, so the time taken does not tell either."""
+    mail = await recovery.request_code(c, body.email)
     await c.db.commit()
+    if mail is not None:
+        after.add_task(mailer.send_email, c.settings, mail.to, mail.subject, mail.body)
     return Response(status_code=204)
 
 

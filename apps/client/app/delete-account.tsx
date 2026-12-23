@@ -3,6 +3,7 @@ import { confirmPassword } from "@arthashastra/core/src/auth/service";
 import { Card, FormError, PrimaryButton, SecondaryButton, SubScreen, Text, TextField } from "../components";
 import { useAccountApi, useAction } from "../lib/account";
 import { useAuth } from "../lib/auth-context";
+import { wipeDeviceDb } from "../lib/open-db";
 import { forgetDeviceId } from "../lib/sync-link";
 
 /** S14 / AC16.2: the password is checked on this device first, then the server removes the account, keys, devices and sync records; this device is wiped. */
@@ -30,8 +31,10 @@ export default function DeleteAccount() {
             if (!auth.vault) throw new Error("Sign in again");
             const authKey = await confirmPassword(auth.vault, password);
             await api.deleteMe(authKey);
-            forgetDeviceId(auth.vault.email);
+            const email = auth.vault.email;
+            forgetDeviceId(email);
             await auth.signOut();
+            await wipeDeviceDb(email).catch(() => undefined); // its key is already gone, so a leftover file cannot be read
           })
         }
       />

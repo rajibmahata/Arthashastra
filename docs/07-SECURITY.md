@@ -26,8 +26,13 @@ Goal: the server cannot read any financial data, even if fully stolen. Key desig
 | Recovery choice | "Only I can recover" mode with 24-word code, no admin blob | libsodium |
 | Server statelessness | /process/* never writes DB/disk, no body logging; temp files forbidden (in-memory BytesIO) | tests + middleware |
 | LLM | Masked on device, re-checked on server, token cap, off by default | packages/core/chat, arthashastra.security.masking |
-| Transport | TLS 1.2+, HSTS, certificate pinning in Android app | Caddy |
-| Rate limiting | Per IP, email and device | slowapi |
+| Transport | TLS 1.2+, HSTS, HTTPS only in the Android app; certificate pinning is optional (`ARTHA_PIN_SHA256` at build time) | Caddy |
+| Rate limiting | Per IP and device; wrong passwords lock the account, also inside a session (password change, account delete) | slowapi |
+| Limits per account | Sync storage (`SYNC_QUOTA_MB`, 256), 50 devices, 20 wrapped keys | api |
+| Left alone | Locks after 5 minutes in the background (Android) or 15 idle minutes (web) | apps/client/lib/auto-lock.tsx |
+| On the screen | Android: screenshots and the app switcher preview are blocked; alerts hide their text on a locked phone | plugins/screen-privacy.cjs, notifier.ts |
+| Password hashing cost | The app refuses a server that asks for less than its own setting | packages/core/src/auth |
+| Admin role | Signup makes only the first admin; others with `cli make-admin` on the server | arthashastra.cli |
 | Network | Only 80/443 public; Postgres internal; SSH keys only; fail2ban; unattended upgrades | ufw, fail2ban |
 | Backups | Server dump (already ciphertext) encrypted again with age; device export file encrypted with DK | age |
 | Audit | Logins, key changes, recovery steps, admin actions; device-local audit for label changes | audit_log, local_audit |
@@ -38,7 +43,7 @@ Goal: the server cannot read any financial data, even if fully stolen. Key desig
 2. Recovery requires: email code verified by the user + admin approval in the panel + offline tool run. Each step audited.
 3. The user receives an email when recovery is approved and when it is completed.
 4. Users choosing "Only I can recover" have no admin blob; the signup screen explains both choices.
-5. Admin key rotation: new public key ships in an app update; devices re-seal DK to the new key on next unlock.
+5. Admin key rotation: the new public key ships in the web build and the next app build; a device re-seals DK to it at the next full sign in (password and code), not at an unlock. Keep the old private key until everyone has signed in again. Steps: docs/runbooks/recovery-drill.md.
 
 ## Privacy and DPDP readiness (phase 3)
 

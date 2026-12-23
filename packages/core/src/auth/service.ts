@@ -67,6 +67,19 @@ export class WrongPassword extends Error {
   }
 }
 
+/** The server asked for a weaker password hash than this app uses. A stolen or changed server could do that to
+ * make the auth_key it receives cheap to guess the password from, so nothing derived from the password is sent. */
+export class WeakKdf extends Error {
+  constructor() {
+    super("This server asked for weaker password protection than the app allows. Nothing was sent. Tell the admin");
+  }
+}
+
+/** Every account has been made with DEFAULT_KDF or stronger (this app and the recovery tool). */
+export function assertStrongKdf(params: KdfParams, floor: KdfParams = DEFAULT_KDF): void {
+  if (!(params.opslimit >= floor.opslimit && params.memlimit >= floor.memlimit)) throw new WeakKdf();
+}
+
 export const normaliseEmail = (email: string): string => email.trim().toLowerCase();
 
 /** Keys derived from the password; kept only until the sign in finishes. */
@@ -150,9 +163,10 @@ export interface PendingLogin {
 }
 
 /** Step 1: prove the password with auth_key. The server answers "second factor needed" or a generic failure. */
-export async function beginLogin(api: AuthApi, emailIn: string, password: string): Promise<PendingLogin> {
+export async function beginLogin(api: AuthApi, emailIn: string, password: string, floor: KdfParams = DEFAULT_KDF): Promise<PendingLogin> {
   const email = normaliseEmail(emailIn);
   const pre = await api.prelogin(email);
+  assertStrongKdf(pre.kdf_params, floor);
   const keys = await derivePasswordKeys(password, await fromBase64(pre.kdf_salt), pre.kdf_params);
   return beginWith(api, { email, ...keys });
 }
@@ -219,6 +233,15 @@ export async function changePassword(api: AuthApi, session: Session, current: st
   return { ...session, mustChangePassword: false, vault: { ...session.vault, kdfSalt, kdfParams: kdf, dkByPassword } };
 }
 
+/** Lock the Data Key to the admin key this app was built with, replacing the copy sealed to an earlier one
+ * (docs/07, admin key rotation). The server takes it only from a sign in of the last few minutes. */
+export async function resealToAdmin(api: AuthApi, session: Session, adminPublicKeyHex: string): Promise<boolean> {
+  if (session.recoveryMode !== "admin" || session.mustChangePassword || !adminPublicKeyHex) return false;
+  const blob = await toBase64(await sealToAdmin(session.dk, await fromHex(adminPublicKeyHex)));
+  await api.storeKey(session.accessToken, "admin", blob);
+  return true;
+}
+
 /** The auth key for a password, after checking locally that it really opens the Data Key.
  * Deleting the account sends it, so a wrong password stops here and nothing is sent. */
 export async function confirmPassword(vault: Vault, password: string): Promise<string> {
@@ -255,7 +278,7 @@ export async function recoverWithCode(api: AuthApi, verified: RecoveryVerifiedOu
 /** A sentence for each failure, with no apostrophes, that never says which part was wrong. */
 export function explain(err: unknown): string {
   if (err instanceof WrongPassword) return err.message;
-  if (err instanceof BadRecoveryCode) return err.message;
+  if (err instanceof BadRecoveryCode || err instanceof WeakKdf) return err.message;
   if (err instanceof AuthHttpError) {
     if (err.status === 401) return "The email, password or code is not right";
     if (err.status === 429) return "Too many tries. Wait a minute and try again";

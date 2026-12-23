@@ -74,7 +74,7 @@ cp infra/vps/vps.env.example infra/vps/vps.env
 # edit only if 8088 or the 10.89.47.0/24 subnet is taken
 ```
 
-Fill in `ADMIN_EMAILS` (your email, so you get the admin role when you sign up) and, for email, the `SMTP_*` lines.
+Fill in `ADMIN_EMAILS` (your email, so you get the admin role when you sign up; only the first admin is made this way) and, for email, the `SMTP_*` lines.
 **Put any value that has a space or a symbol such as `$ & ( ) ;` in single quotes**, for example
 `SMTP_PASSWORD='p@ss$word'`. Without quotes the shell and docker compose read it wrongly, and `deploy.sh` refuses to start.
 Keep `ALLOW_SIGNUP=true` until the account you want exists, or signup shows an error once the first account is taken.
@@ -165,6 +165,7 @@ cd /opt/arthashastra && git pull && sh infra/vps/deploy.sh
 
 ## Notes
 
+- Another admin later: `docker compose --env-file infra/vps/vps.env -f infra/docker-compose.yml -f infra/docker-compose.vps.yml exec api python -m arthashastra.cli make-admin`, then type the email.
 - Passkeys are bound to `arthashastra.learnzzy.com` (RP_ID). Moving to another domain
   means enrolling passkeys again.
 - Postgres is never published. Only `127.0.0.1:8088` is opened, and only on loopback.

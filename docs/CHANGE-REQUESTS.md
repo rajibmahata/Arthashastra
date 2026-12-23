@@ -61,6 +61,7 @@ https://github.com/rajibmahata/Arthashastra/pull/N. Secrets and personal data ne
 | CR-055 | 2026-12-22 | Add the parts of the approved welcome page design that were not built | In review | #63 | Your data nav link; sample phone details and two floating labels; lock chips between phone, server and laptop; a different icon per badge; gradient download button; version, publish date and size read from the published APK; how to check the fingerprint; Why is it not on Google Play moved to the first question; Built by Rajib Mahata at RajibLabs. Not built, waiting on the owner: contact email, privacy, terms and encryption pages, status page and server location |
 | CR-056 | 2026-12-22 | Configure the app for Play Store deployment | In review | #64 | App bundle build script, version 1.0.0 (versionCode 2), unused permissions removed, message permission disclosure, privacy and account deletion pages, listing and declarations in docs/play-store |
 | CR-057 | 2026-12-22 | Fix all issues and add every change needed to deploy on Play Store | In review | #65 | Reviewer login for one named account, plist advisory fixed, Pillow advisory with no fix ignored with a reason, steps in docs/play-store. Strict accuracy gate still needs real labelled data |
+| CR-059 | 2026-12-22 | Validate the security of the whole app and fix what is found | In review | #66 | Decision 014: thirteen findings fixed in the server, the app and the deployment files. Owner: deploy, replace the admin recovery key and sign in again, build a new Android app |
 
 ## Standing items the owner has to do
 
