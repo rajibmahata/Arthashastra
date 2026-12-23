@@ -43,7 +43,9 @@ const context = await browser.newContext({ viewport: { width: 390, height: 844 }
 const page = await context.newPage();
 const sent = [];
 const external = new Set();
+let bearer = ""; // the last access token the app used, for calls another device would make
 page.on("request", (r) => {
+  bearer = r.headers()["authorization"] ?? bearer;
   if (!r.url().startsWith(base)) external.add(r.url());
   if (r.url().includes("/api/") && r.postData()) sent.push(r.postData());
 });
@@ -72,8 +74,20 @@ const press = (name) => page.getByRole("button", { name, exact: true }).click();
 const link = (name) => page.getByRole("link", { name }).click();
 const home = () => heading("Home");
 const sources = async () => {
-  await page.getByRole("button", { name: /sources and security/ }).click();
+  await menu();
+  await page.getByRole("dialog").getByRole("button", { name: /^Sources and security/ }).click();
   await heading("Sources and security");
+};
+/** The avatar: who is signed in, the pages that are not tabs, lock and sign out. */
+const menu = async () => {
+  await page.getByRole("button", { name: /^Account .*, menu$/ }).click();
+  await heading("Your account");
+};
+/** Signing out asks first, from wherever it is pressed. */
+const signOut = async () => {
+  await press("Sign out");
+  await heading("Sign out of this device?");
+  await press("Yes, sign out");
 };
 const demo = process.env.E2E_DEMO === "1";
 const tab = async (name, title) => {
@@ -344,6 +358,29 @@ try {
   });
 
 
+  await step("a new account is shown what to set up, and the menu holds the rest", async () => {
+    if (!demo) {
+      await text("Get started");
+      await text("Add a bank statement");
+      await text("0 of ");
+    }
+    await menu();
+    for (const must of ["Monthly report", "Notifications", "Password and sessions", "How this app works", "Lock now"]) await text(must);
+    await page.waitForTimeout(400); // the popup has finished sliding in
+    await check("menu");
+    await press("Sign out");
+    await text("cleared from this browser");
+    await check("sign-out-question");
+    await press("Stay signed in");
+    await heading("Your account");
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).last().click();
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.getByRole("button", { name: "Lock now", exact: true }).waitFor();
+    await check("laptop-menu");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await home();
+  });
+
   await step("account pages: sources, devices, security, export and backup", async () => {
     await accountPages();
   });
@@ -491,9 +528,16 @@ try {
 
   await step("what was typed is still there after the page is loaded again", async () => {
     if (demo) return;
+    await page.route("**/api/v1/sync/pull**", async (r) => {
+      await new Promise((done) => setTimeout(done, 1500));
+      await r.continue().catch(() => undefined); // the page may have moved on
+    });
     await page.goto(base);
     await fill("Password", PW);
     await press("Unlock");
+    await text("Opening your data"); // the wait says what is happening
+    await check("opening");
+    await page.unroute("**/api/v1/sync/pull**");
     await home();
     await tab("Activity", "Activity");
     await text("Groceries"); // the label chosen by hand
@@ -507,9 +551,46 @@ try {
     await home();
   });
 
+  await step("a removed device says so, and a full sign in brings it and its changes back", async () => {
+    const mine = await page.evaluate((mail) => localStorage.getItem(`arthashastra.device.${mail}`), email);
+    const token = bearer;
+    const gone = await page.evaluate(async ([id, t]) => (await fetch(`/api/v1/devices/${id}`, { method: "DELETE", headers: { Authorization: t } })).status, [mine, token]);
+    if (gone !== 204) throw new Error(`could not remove the device: ${gone}`);
+    await sources();
+    await sourcesPage("Notifications", "Notifications");
+    await page.getByRole("switch", { name: "Payments due soon" }).click(); // a change that cannot be sent
+    await back();
+    await back();
+    await text("This device was removed from your account");
+    await check("removed-device");
+    await menu();
+    await press("Sign out");
+    await press("Yes, sign out");
+    await text("not sent yet");
+    await press("Sign out anyway");
+    await heading("Welcome back");
+    await fill("Email", email);
+    await fill("Password", PW);
+    await press("Sign in");
+    await heading("Enter your code");
+    await fill("Code", code(a.secret));
+    await press("Verify");
+    await home();
+    await sources();
+    await sourcesPage("Notifications", "Notifications");
+    await page.getByRole("switch", { name: "Payments due soon" }).click();
+    await back();
+    await text("Up to date");
+    const now2 = await page.evaluate((mail) => localStorage.getItem(`arthashastra.device.${mail}`), email);
+    if (!now2 || now2 === mine) throw new Error("the device did not get a new place");
+    await back();
+    await home();
+    if (await page.getByText("This device was removed").count()) throw new Error("still called removed");
+  });
+
   await step("sign out then sign in with password and code (AC-K2)", async () => {
     await security();
-    await press("Sign out");
+    await signOut();
     await heading("Welcome back");
     await fill("Email", email);
     await fill("Password", "wrong password 1");
@@ -535,7 +616,7 @@ try {
     await press("Save password");
     await home();
     await security();
-    await press("Sign out");
+    await signOut();
     await heading("Welcome back");
     await fill("Email", email);
     await fill("Password", PW);
@@ -548,7 +629,7 @@ try {
     await press("Verify");
     await home();
     await security();
-    await press("Sign out");
+    await signOut();
     await heading("Welcome back");
   });
 
@@ -579,14 +660,14 @@ try {
     await press("Verify");
     await home();
     await security();
-    await press("Sign out");
+    await signOut();
     await heading("Welcome back");
   });
 
   await step("signup in admin mode, then forgot password shows the waiting screen (AC-K4 start)", async () => {
     await signUpAndSetup(emailB, "admin");
     await security();
-    await press("Sign out");
+    await signOut();
     await heading("Welcome back");
     await link("Forgot password");
     await fill("Registered email", emailB);
@@ -623,7 +704,7 @@ try {
     await back();
     await home();
     await security();
-    await press("Sign out");
+    await signOut();
     await heading("Welcome back");
   });
 

@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import type { DeviceInfo } from "@arthashastra/core/src/account/index";
-import { Card, EmptyState, ErrorState, FormError, SecondaryButton, Skeleton, SubScreen, Text } from "../components";
+import { Card, EmptyState, ErrorState, FormError, PrimaryButton, SecondaryButton, Skeleton, SubScreen, Text } from "../components";
 import { describe, useAccountApi, useAction } from "../lib/account";
 import { useDevice } from "../lib/device";
 import { formatDay } from "../lib/format";
 import { getDeviceId } from "../lib/sync-link";
 import { useAuth } from "../lib/auth-context";
 
-const SYNC = { syncing: "Syncing now", synced: "Up to date with your other devices", offline: "Not synced. This device has the latest it could get", local: "Demo data on this device only" } as const;
+const SYNC = {
+  syncing: "Syncing now",
+  synced: "Up to date with your other devices",
+  offline: "Not synced. This device has the latest it could get",
+  removed: "This device was removed from your account. Sign out and sign in again to sync here",
+  local: "Demo data on this device only",
+} as const;
 
 /** K4: where your data syncs, last sync, changes waiting, and revoke. The server lists names only: it holds nothing else about a device. */
 export default function Devices() {
@@ -17,7 +23,8 @@ export default function Devices() {
   const { vault } = useAuth();
   const [list, setList] = useState<DeviceInfo[] | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const { error, run } = useAction();
+  const [removing, setRemoving] = useState<string | null>(null);
+  const { busy, error, run } = useAction();
   const mine = vault ? getDeviceId(vault.email) : null;
 
   const load = useCallback(() => {
@@ -38,7 +45,7 @@ export default function Devices() {
           {pending === 0 ? "No changes waiting to be sent" : `${pending} changes waiting to be sent`}
         </Text>
         <View className="mt-3 self-start">
-          <SecondaryButton label="Sync now" onPress={() => void device.syncNow().then(load)} />
+          <SecondaryButton label="Sync now" busyLabel="Syncing" loading={device.sync === "syncing"} onPress={() => void device.syncNow().then(load)} />
         </View>
       </Card>
       <Text variant="title-lg" accessibilityRole="header">
@@ -65,13 +72,20 @@ export default function Devices() {
                   {d.last_seen_at ? ` · last sync ${formatDay(d.last_seen_at, true)}` : ""}
                 </Text>
               </View>
-              {d.id === mine ? null : <SecondaryButton label={`Remove ${d.name}`} onPress={() => void run(async () => { await api.revokeDevice(d.id); load(); })} />}
+              {d.id === mine ? null : removing === d.id ? (
+                <View className="gap-2">
+                  <PrimaryButton label="Yes, remove" busyLabel="Removing" loading={busy} onPress={() => void run(async () => { await api.revokeDevice(d.id); setRemoving(null); load(); })} />
+                  <SecondaryButton label="Keep it" onPress={() => setRemoving(null)} />
+                </View>
+              ) : (
+                <SecondaryButton label={`Remove ${d.name}`} onPress={() => setRemoving(d.id)} />
+              )}
             </View>
           ))}
         </Card>
       )}
       <Text variant="body-sm" className="text-on-surface-variant">
-        A removed device can no longer sync. Data already on it stays there until it is wiped.
+        A removed device can no longer send changes until someone signs in on it again with your password and code. Data already on it stays there, locked. If you lost it, also end its sign in under Security.
       </Text>
     </SubScreen>
   );

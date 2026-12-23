@@ -1,6 +1,9 @@
 import { useCallback, useState } from "react";
 import { explain } from "@arthashastra/core/src/auth/index";
 
+/** Opening a password is heavy work that holds the screen still, so the busy state is drawn first. */
+const letItPaint = (): Promise<void> => new Promise((done) => setTimeout(done, 40));
+
 /** Run an async action with a busy flag and a plain-words error. Returns true when it worked. */
 export function useSubmit() {
   const [busy, setBusy] = useState(false);
@@ -9,6 +12,7 @@ export function useSubmit() {
     setBusy(true);
     setError(null);
     try {
+      await letItPaint();
       await action();
       return true;
     } catch (e) {

@@ -13,7 +13,7 @@ Adopt `design/stitch/kosh_design_system.md` exactly.
 | Type | Manrope (headlines, totals), Instrument Sans (UI, body), Fragment Mono (refs, last-4, timestamps); all money `tabular-nums` |
 | Shape | Cards 20 px radius, inputs/tiles 12 px, buttons/chips/badges full pill |
 | Spacing | 4 px base; page margin 16, card gap 16, inner gap 12 |
-| Motion | State change 100 ms ease-out; sheets 220 ms enter, 150 ms exit; no loops or bounce |
+| Motion | State change 100 ms ease-out; sheets 220 ms enter, 150 ms exit; no bounce. The only loop is the loading ring (`Loader`, `Spinner`), and it stands still when the device asks for less motion (owner request, CR-061) |
 | Voice | Sentence case, verb-first actions, privacy reassurance lines, Indian number grouping (₹1,20,000, ₹24.1L), no apostrophes |
 
 ## 2. Implementation approach (Expo, library-only)
@@ -69,6 +69,9 @@ Adopt `design/stitch/kosh_design_system.md` exactly.
 | SearchField | Activity | placeholder, value |
 | FilterChips | Activity | options, selected |
 | InfoBanner | Activity, Wealth | tone (warning, success, alert), text, trailing |
+| AccountMenu, SignOutSheet | Every tab, Security, Unlock | visible, onClose |
+| Loader, Spinner | App start, opening data, signing out, busy buttons | title, lines (later lines replace the first when it takes long) |
+| SetupCard | Home | none; hides itself when all steps are done |
 | TxnRow | Activity | txn (list decides the sign, duplicate crosses it out), onPress, tick?, quickChips?, needsReview |
 | PaymentList, PaymentSheet, SuspectCard | Activity, Payments behind a total | rows, today, from; id; suspects |
 | RadarAlertCard | Recurring | alerts [] |

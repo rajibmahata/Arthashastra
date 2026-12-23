@@ -1,5 +1,6 @@
-import { ActivityIndicator, Pressable } from "react-native";
+import { Pressable } from "react-native";
 import { Icon, type IconName } from "./Icon";
+import { Spinner } from "./Loader";
 import { Text } from "./Text";
 
 interface ButtonProps {
@@ -7,45 +8,49 @@ interface ButtonProps {
   onPress?: () => void;
   icon?: IconName;
   loading?: boolean;
+  /** Said instead of the label while it works, such as "Signing in". */
+  busyLabel?: string;
   disabled?: boolean;
   /** Taller, for the main button of a sign in or sign up page. */
   large?: boolean;
 }
 
 /** Minimum touch target 44 x 44; pill shape; presses respond in 100 ms. */
-export function PrimaryButton({ label, onPress, icon, loading, disabled, large }: ButtonProps) {
+export function PrimaryButton({ label, onPress, icon, loading, busyLabel, disabled, large }: ButtonProps) {
   const off = disabled || loading;
+  const said = loading && busyLabel ? busyLabel : label;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={said}
       accessibilityState={{ disabled: !!off, busy: !!loading }}
       disabled={off}
       onPress={onPress}
-      className={`${large ? "min-h-[54px]" : "min-h-[48px]"} flex-row items-center justify-center gap-2 rounded-full bg-primary px-6 active:opacity-90 ${off ? "opacity-50" : ""}`}
+      className={`${large ? "min-h-[54px]" : "min-h-[48px]"} flex-row items-center justify-center gap-2 rounded-full bg-primary px-6 active:opacity-90 ${off && !loading ? "opacity-50" : ""}`}
     >
-      {loading ? <ActivityIndicator color="#FFFFFF" /> : icon ? <Icon name={icon} size={20} tone="on-primary" /> : null}
+      {loading ? <Spinner tone="on-primary" /> : icon ? <Icon name={icon} size={20} tone="on-primary" /> : null}
       <Text variant="label-lg" className="text-on-primary">
-        {label}
+        {said}
       </Text>
     </Pressable>
   );
 }
 
-export function SecondaryButton({ label, onPress, icon, loading, disabled, large }: ButtonProps) {
+export function SecondaryButton({ label, onPress, icon, loading, busyLabel, disabled, large }: ButtonProps) {
   const off = disabled || loading;
+  const said = loading && busyLabel ? busyLabel : label;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={said}
       accessibilityState={{ disabled: !!off, busy: !!loading }}
       disabled={off}
       onPress={onPress}
-      className={`${large ? "min-h-[54px]" : "min-h-[48px]"} flex-row items-center justify-center gap-2 rounded-full bg-surface-container-high px-6 active:opacity-90 ${off ? "opacity-50" : ""}`}
+      className={`${large ? "min-h-[54px]" : "min-h-[48px]"} flex-row items-center justify-center gap-2 rounded-full bg-surface-container-high px-6 active:opacity-90 ${off && !loading ? "opacity-50" : ""}`}
     >
-      {icon ? <Icon name={icon} size={20} tone="primary" /> : null}
+      {loading ? <Spinner tone="primary" /> : icon ? <Icon name={icon} size={20} tone="primary" /> : null}
       <Text variant="label-lg" className="text-primary">
-        {label}
+        {said}
       </Text>
     </Pressable>
   );

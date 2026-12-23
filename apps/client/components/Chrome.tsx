@@ -20,7 +20,7 @@ export function AppHeader({ hideTitle = false, title = "Arthashastra", alertCoun
       )}
       <View className="flex-row items-center gap-1">
         <IconButton icon="notifications" label="Alerts" badge={alertCount} onPress={onAlerts} />
-        <Pressable accessibilityRole="button" accessibilityLabel={`Account ${avatarInitials}, sources and security`} onPress={onAvatar} className="h-11 w-11 items-center justify-center rounded-full bg-primary-container">
+        <Pressable accessibilityRole="button" accessibilityLabel={`Account ${avatarInitials}, menu`} onPress={onAvatar} className="h-11 w-11 items-center justify-center rounded-full bg-primary-container">
           <Text variant="label-lg" className="text-on-primary-container">
             {avatarInitials}
           </Text>
@@ -74,7 +74,7 @@ export function BottomTabBar({ tabs, active, onSelect }: { tabs: readonly TabDef
 export const WIDE = 1000;
 
 /** The tabs of a laptop window: always in view, close to the page, with their names beside the icons. */
-export function SideTabBar({ tabs, active, onSelect }: { tabs: readonly TabDef[]; active: string; onSelect: (id: string) => void }) {
+export function SideTabBar({ tabs, active, onSelect, footer }: { tabs: readonly TabDef[]; active: string; onSelect: (id: string) => void; footer?: ReactNode }) {
   return (
     <View className="w-[232px] gap-6 bg-surface-container-lowest px-4 py-6">
       <View className="flex-row items-center gap-3 px-3">
@@ -98,7 +98,20 @@ export function SideTabBar({ tabs, active, onSelect }: { tabs: readonly TabDef[]
           );
         })}
       </View>
+      {footer ? <View className="mt-auto gap-1">{footer}</View> : null}
     </View>
+  );
+}
+
+/** A row under the tabs of a laptop window, for what is not a tab. */
+export function SideAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} className="min-h-[44px] flex-row items-center gap-3 rounded-full px-4 hover:bg-surface-container-high">
+      <Icon name={icon} size={20} />
+      <Text variant="label-lg" className="text-on-surface-variant">
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 

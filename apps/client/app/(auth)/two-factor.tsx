@@ -24,7 +24,7 @@ export default function TwoFactor() {
           <TextField label="Code" icon="shield_lock" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" mono big onSubmit={go} />
         )}
         <FormError message={error} />
-        <PrimaryButton large label="Verify" loading={busy} disabled={code.trim().length < 6} onPress={go} />
+        <PrimaryButton large label="Verify" busyLabel="Checking your code" loading={busy} disabled={code.trim().length < 6} onPress={go} />
         <SecondaryButton
           label={recovery ? "Use my authenticator app" : "Use a recovery code"}
           onPress={() => {

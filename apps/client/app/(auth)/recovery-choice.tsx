@@ -89,7 +89,7 @@ export default function RecoveryChoice() {
             <TextField key={p} label={`Word ${p}`} value={typed[i] ?? ""} onChangeText={(v) => setTyped((t) => t.map((x, j) => (j === i ? v : x)))} mono />
           ))}
           <FormError message={error} />
-          <PrimaryButton large label="Create my account" loading={busy} disabled={typed.some((t) => !t.trim())} onPress={finish} />
+          <PrimaryButton large label="Create my account" busyLabel="Creating your account" loading={busy} disabled={typed.some((t) => !t.trim())} onPress={finish} />
           <SecondaryButton label="Show the words again" onPress={() => setPhase("show")} />
         </View>
       </Screen>
@@ -108,7 +108,7 @@ export default function RecoveryChoice() {
         <Option title="Only I can recover" text="You get a 24 word code. Nobody else can restore your access, not even the admin." selected={mode === "code"} onPress={() => setMode("code")} />
       </View>
       <FormError message={error} />
-      <PrimaryButton large label="Continue" loading={busy} onPress={choose} />
+      <PrimaryButton large label="Continue" busyLabel="Creating your account" loading={busy} onPress={choose} />
       <PrivacyNote text="Lose your password and your recovery option, and your data is gone for good. That is what keeps it private." />
     </Screen>
   );

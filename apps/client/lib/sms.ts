@@ -4,6 +4,7 @@ import { BANK_HEADERS } from "@arthashastra/core/src/agents/sms-headers";
 import { rereadInbox, syncInbox, type Cursor, type InboxReader, type InboxReport, type RereadInboxReport } from "@arthashastra/core/src/agents/sms-sync";
 import ArthashastraSms from "../modules/arthashastra-sms";
 import { kv } from "./kv";
+import type { SmsAnswer } from "./sms-disclosure";
 
 export const smsSupported = true;
 
@@ -11,14 +12,15 @@ export async function hasSmsPermission(): Promise<boolean> {
   return PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.READ_SMS);
 }
 
-export async function requestSmsPermission(): Promise<boolean> {
+/** "blocked": Android no longer asks, so only the phone settings can allow it. */
+export async function requestSmsPermission(): Promise<SmsAnswer> {
   const r = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.READ_SMS, {
     title: "Read bank messages",
     message: "Arthashastra reads messages from bank senders to record your transactions. One time codes and personal messages are ignored and never stored.",
     buttonPositive: "Allow",
     buttonNegative: "Not now",
   });
-  return r === PermissionsAndroid.RESULTS.GRANTED;
+  return r === PermissionsAndroid.RESULTS.GRANTED ? "granted" : r === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN ? "blocked" : "denied";
 }
 
 /**

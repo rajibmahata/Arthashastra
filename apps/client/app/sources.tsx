@@ -1,16 +1,17 @@
+import Constants from "expo-constants";
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Linking, View } from "react-native";
-import { Card, GroupLabel, Hero, HeroChip, NavRow, PrimaryButton, SecondaryButton, SourceRow, SubScreen, Text } from "../components";
+import { Card, GroupLabel, Hero, HeroChip, InfoBanner, NavRow, PrimaryButton, SecondaryButton, SourceRow, SubScreen, Text } from "../components";
 import { useAuth } from "../lib/auth-context";
 import { API_URL, SHORTCUT_ENABLED } from "../lib/config";
 import { useDevice } from "../lib/device";
 import { PRIVACY_PATH } from "../lib/links";
-import { SMS_DISCLOSURE } from "../lib/sms-disclosure";
+import { SMS_DISCLOSURE, SMS_REFUSED, type SmsAnswer } from "../lib/sms-disclosure";
 import { hasSmsPermission, importSms, requestSmsPermission, rereadAllSms, smsSupported } from "../lib/sms";
+import { SYNC_WORDS } from "../lib/sync-words";
 import { openingTick } from "../lib/tick";
-
-const SYNC = { syncing: "Syncing now", synced: "Up to date", offline: "Not synced", local: "Demo data" } as const;
+import { useOnReturn } from "../lib/use-on-return";
 
 /** Sources and security (Stitch sources_security). Uploads arrive in the next step; everything about the account is here. */
 export default function Sources() {
@@ -21,9 +22,9 @@ export default function Sources() {
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
-  useEffect(() => {
-    void hasSmsPermission().then(setPerm);
-  }, []);
+  const [refused, setRefused] = useState<SmsAnswer | null>(null);
+  // Also after coming back from the phone settings, where the permission can be given or taken away.
+  useOnReturn(() => void hasSmsPermission().then(setPerm));
   const read = async () => {
     if (!device.env || !auth.vault) return;
     setNote("Reading messages");
@@ -63,15 +64,16 @@ export default function Sources() {
     reread,
     allow: async () => {
       setAsking(false);
-      const ok = await requestSmsPermission();
-      setPerm(ok);
-      if (ok) await read();
+      const answer = await requestSmsPermission();
+      setRefused(answer);
+      setPerm(answer === "granted");
+      if (answer === "granted") await read();
     },
   };
   const go = (path: string) => () => router.push(path as never);
   return (
     <SubScreen title="Sources and security" back="/">
-      <Hero label="Your data" value={SYNC[device.sync]} sub={auth.vault?.email}>
+      <Hero label="Your data" value={SYNC_WORDS[device.sync]} sub={auth.vault?.email}>
         <View className="flex-row flex-wrap gap-2">
           <HeroChip text="Encrypted on this device" />
           {auth.session?.role === "admin" ? <HeroChip text="Owner and admin" /> : null}
@@ -101,6 +103,12 @@ export default function Sources() {
             <SecondaryButton label={SMS_DISCLOSURE.decline} onPress={() => setAsking(false)} />
           </View>
         ) : null}
+        {refused && refused !== "granted" && !sms.perm && !asking ? (
+          <View className="gap-3 pb-3">
+            <InfoBanner tone="warning" text={SMS_REFUSED[refused]} />
+            {refused === "blocked" ? <SecondaryButton label="Open phone settings" onPress={() => void Linking.openSettings()} /> : null}
+          </View>
+        ) : null}
         {sms.perm && smsSupported ? (
           <View className="self-start px-1 pb-2">
             <SecondaryButton label="Read all messages again" icon="refresh" loading={busy} onPress={() => void sms.reread()} />
@@ -121,13 +129,16 @@ export default function Sources() {
         <NavRow icon="sell" tone="warning" title="Categories and rules" sub="Rules you made, and the categories" onPress={go("/rules")} />
         <NavRow icon="notifications" tone="alert" title="Notifications" sub="Which alerts to be told about" onPress={go("/notifications")} />
         <NavRow icon="fact_check" tone="success" title="Validation status" sub="What did not match the bank" onPress={go("/validation")} />
-        <NavRow icon="devices" title="Devices and sync" sub={SYNC[device.sync]} onPress={go("/devices")} />
+        <NavRow icon="devices" title="Devices and sync" sub={SYNC_WORDS[device.sync]} onPress={go("/devices")} />
         <NavRow icon="shield_lock" title="Security" sub="Sessions, password, lock" onPress={go("/security")} />
         <NavRow icon="backup" tone="brown" title="Export and backup" sub="CSV of your transactions, encrypted backup file" onPress={go("/backup")} />
         {auth.session?.role === "admin" ? <NavRow icon="admin_panel_settings" tone="neutral" title="Admin panel" sub="Recovery requests and users" onPress={go("/admin")} /> : null}
         <NavRow icon="shield_lock" tone="neutral" title="Privacy policy" sub="What is read, stored and sent" onPress={() => void Linking.openURL(`${API_URL}${PRIVACY_PATH}`)} />
         <NavRow icon="delete_forever" danger title="Delete account" sub="Removes your account and wipes this device" onPress={go("/delete-account")} />
       </Card>
+      <Text variant="body-sm" className="text-center text-on-surface-variant">
+        Arthashastra {Constants.expoConfig?.version ?? ""}
+      </Text>
     </SubScreen>
   );
 }

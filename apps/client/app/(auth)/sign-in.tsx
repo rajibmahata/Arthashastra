@@ -63,7 +63,7 @@ export default function SignIn() {
           <TextField label="Password" icon="lock" value={password} onChangeText={setPassword} secure autoComplete="current-password" onSubmit={go} />
         </View>
         <FormError message={error} />
-        <PrimaryButton large label="Sign in" loading={busy} disabled={!email || !password} onPress={go} />
+        <PrimaryButton large label="Sign in" busyLabel="Signing in" loading={busy} disabled={!email || !password} onPress={go} />
         <PrivacyNote icon="shield_lock" text="Next you will enter a code from your authenticator app." />
       </View>
     </Screen>

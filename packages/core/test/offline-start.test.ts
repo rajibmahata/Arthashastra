@@ -57,4 +57,16 @@ describe("changes made before the app ever connected", () => {
     const b = await device(server, dk, "dev-b", now);
     await expect(b.engine.sync()).rejects.toThrow();
   });
+
+  it("a device that was removed and signed in again sends what was waiting under its old id", async () => {
+    const server = new FakeServer();
+    const dk = await newKey();
+    const a = await device(server, dk, "dev-old", now);
+    await a.engine.upsert("transactions", { id: "w", ...txn({ amount_paise: 7700 }) });
+    await a.engine.connect({ userId: USER, deviceId: "dev-new", api: server.api(), former: ["dev-old"] });
+    expect((await a.engine.sync()).pushed).toBe(1);
+    const b = await device(server, dk, "dev-b", now);
+    await b.engine.sync();
+    expect(b.engine.get("transactions", "w")!["amount_paise"]).toBe(7700);
+  });
 });

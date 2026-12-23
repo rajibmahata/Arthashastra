@@ -44,7 +44,8 @@ Arthashastra keeps track of your money on your own phone. Follow these steps in 
 ## 5. More than one device
 
 - Sign in on a second device with the same email and password. Your data syncs in locked form.
-- Devices and sync shows each device and lets you remove one.
+- Devices and sync shows each device and lets you remove one. A removed device can sync again only after a full sign in with your password and code.
+- Tap your initials at the top for the account menu: sources, report, notifications, password, light or dark, lock and sign out.
 
 ## 6. If you forget your password
 

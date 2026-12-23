@@ -7,7 +7,7 @@ import { unpairOwnMove } from "@arthashastra/core/src/agents/own-moves";
 import { duplicateCandidates, markDuplicate, unmarkDuplicate } from "@arthashastra/core/src/agents/duplicates";
 import { previewRemember } from "@arthashastra/core/src/agents/rules";
 import { categoryOptions, transactionDetail } from "@arthashastra/core/src/views/index";
-import { Card, EmptyState, FormError, Hero, HeroChip, IconTile, InfoBanner, PrimaryButton, SecondaryButton, SectionHeader, ShareRing, Sheet, SubScreen, Text, TextField, ToggleRow } from "../components";
+import { Card, EmptyState, FormError, Hero, HeroChip, IconTile, InfoBanner, PrimaryButton, SecondaryButton, SectionHeader, ShareRing, Sheet, Skeleton, SubScreen, Text, TextField, ToggleRow } from "../components";
 import { useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
 import { formatDay, formatINR } from "../lib/format";
@@ -47,7 +47,7 @@ export default function Transaction() {
   const { error, run } = useAction();
 
   if (t === null && device.phase === "ready") return <SubScreen title="Transaction" back={back}><EmptyState icon="receipt_long" title="Not found" text="This transaction is no longer on this device." /></SubScreen>;
-  if (!t) return <SubScreen title="Transaction" back={back}><Text variant="body-md">Loading</Text></SubScreen>;
+  if (!t) return <SubScreen title="Transaction" back={back}><Skeleton height={160} /><Skeleton height={96} /></SubScreen>;
 
   const preview = chosen && remember && device.env ? previewRemember(device.env, t.id, chosen) : null;
   const nameOf = (key: string) => options?.find((o) => o.key === key)?.name ?? "";

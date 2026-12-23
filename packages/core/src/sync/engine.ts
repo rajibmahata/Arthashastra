@@ -29,6 +29,8 @@ export interface EngineOptions {
   userId: string;
   deviceId: string;
   api: SyncApi;
+  /** Ids this device had before it was removed and signed in again. What waited under them is sealed again. */
+  former?: readonly string[];
   now?: () => number;
   batchSize?: number;
   snapshotEvery?: number;
@@ -73,6 +75,7 @@ export class SyncEngine {
       snapshotEvery: SNAPSHOT_EVERY_RECORDS,
       snapshotMaxAgeDays: SNAPSHOT_MAX_AGE_DAYS,
       now: Date.now,
+      former: [],
       ...opts,
     };
     this.clock = new HlcClock(opts.deviceId, this.o.now, this.state().hlc ?? undefined);
@@ -137,22 +140,25 @@ export class SyncEngine {
   // ------------------------------------------------------------------ sync
 
   /** The server is reachable at last: use the real ids from now on. What was written before goes with the next push. */
-  connect(link: { userId: string; deviceId: string; api: SyncApi }): Promise<void> {
+  connect(link: { userId: string; deviceId: string; api: SyncApi; former?: readonly string[] }): Promise<void> {
     return this.exclusive(async () => {
       this.o.userId = link.userId;
       this.o.deviceId = link.deviceId;
       this.o.api = link.api;
+      this.o.former = link.former ?? [];
       this.outboxChecked = false;
     });
   }
 
-  /** Changes written under the placeholder ids are sealed again under the real ones, once, before the first push. */
+  /** Changes written under the placeholder ids, or under the id of a device that was removed, are sealed again under the
+   * ids of now, once, before the first push. */
   private async resealLocal(): Promise<void> {
     if (this.outboxChecked || this.o.deviceId === LOCAL_ID) return;
     const { db } = this.o;
     const fixed: { seq: number; ciphertext: string }[] = [];
     for (const r of db.all<{ seq: number; ciphertext: string }>("SELECT seq, ciphertext FROM sync_outbox ORDER BY seq")) {
-      const rec = await this.openAs(r.ciphertext, LOCAL_ID, LOCAL_ID).catch(() => null);
+      let rec = await this.openAs(r.ciphertext, LOCAL_ID, LOCAL_ID).catch(() => null);
+      for (const id of this.o.former) rec ??= await this.openAs(r.ciphertext, this.o.userId, id).catch(() => null);
       if (rec) fixed.push({ seq: r.seq, ciphertext: await this.seal({ ...rec, device_id: this.o.deviceId }) });
     }
     if (fixed.length > 0) {
