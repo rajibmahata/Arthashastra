@@ -49,6 +49,8 @@ const VARIABLE: [string, number, number, string, string][] = [
 ];
 
 export interface DemoOptions {
+  /** Add a payment that was reported twice. */
+  twice?: boolean;
   /** Epoch ms of "now"; the latest month is the month of this day. */
   now: number;
 }
@@ -104,6 +106,13 @@ export async function seedDemo(env: { db: SqlDb; engine: SyncEngine }, opts: Dem
   // Two payments the agent could not label yet.
   await put(`${thisMonth}-13`, "Unknown payee", R(2100), "debit", "spending", null, "needs_review");
   await put(`${thisMonth}-11`, "Corner Shop", R(340), "debit", "spending", null, "needs_review");
+  // One payment reported twice, so the question about duplicates can be seen.
+  if (opts.twice) {
+    for (const minutes of [0, 3]) {
+      n += 1;
+      await engine.upsert("transactions", { account_id: account, occurred_at: new Date(Date.parse(at(`${thisMonth}-14`)) + minutes * 60_000).toISOString(), amount_paise: R(540), direction: "debit", mode: "upi", counterparty_id: await who("Corner Cafe"), flow_type: "spending", category_id: "cat:spending.food_and_dining", confidence: 0.99, rule_id: "demo.seed", label_source: "directory", status: "auto", source: "sms", source_hash: `demo-${n}` });
+    }
+  }
   // The balance the bank last stated.
   const last = db.all<{ id: string }>("SELECT id FROM transactions WHERE deleted = 0 ORDER BY occurred_at DESC, id DESC LIMIT 1")[0];
   if (last) await engine.upsert("transactions", { id: last.id, balance_after_paise: R(184500) });

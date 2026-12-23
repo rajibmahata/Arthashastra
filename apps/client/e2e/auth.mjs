@@ -218,6 +218,8 @@ async function uploadFlow() {
   await tab("Activity", "Activity");
   await text("4 transactions");
   await page.getByRole("button").filter({ hasText: /swiggy/i }).first().click();
+  await text("What is this payment?"); // the popup, then the full page behind it
+  await press("Category, notes and all details");
   await text("Labelled by");
   await check("transaction-detail");
   await press("Choose a category").catch(() => press("Change category"));
@@ -417,6 +419,60 @@ try {
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await tabsTour("dark");
     await page.emulateMedia({ colorScheme: "light" });
+  });
+  await step("totals open their payments, duplicates are ticked, signs follow what a payment is (CR-060)", async () => {
+    if (!demo) return;
+    const rupees = (s) => Number(s.replace(/[^\d]/g, ""));
+    const hero = async () => rupees(await page.getByText(/^₹[\d,]+$/).first().innerText());
+    await tab("Home", "Home");
+    await page.getByRole("button", { name: /^Spent ₹/ }).click();
+    await heading("Spent");
+    await text("How this is worked out");
+    await check("behind-spent");
+    const spent = await hero();
+    await page.getByRole("button", { name: /Index Fund SIP/ }).click();
+    await text("What is this payment?");
+    if (!(await page.getByRole("radio", { name: "Invested" }).isChecked())) throw new Error("the SIP is not shown as invested");
+    await page.waitForTimeout(400); // the popup has finished sliding in
+    const paint = await page.getByRole("dialog").evaluate((el) => [...el.querySelectorAll("div")].some((d) => /rounded-t-xl/.test(d.className) && getComputedStyle(d).backgroundColor === "rgb(255, 255, 255)"));
+    if (!paint) throw new Error("the popup has no background");
+    await check("popup-invested");
+    await page.getByRole("radio", { name: "Expense" }).click();
+    await text("−₹15,000");
+    await page.getByRole("radio", { name: "Own account" }).click();
+    await text("Saved as Own account");
+    await check("popup-own");
+    await press("Undo");
+    await page.getByRole("radio", { name: "Invested", checked: true }).waitFor({ timeout: 5000 });
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).last().click();
+    if ((await hero()) !== spent) throw new Error("undo did not bring the total back");
+    await back();
+    await home();
+
+    await tab("Activity", "Activity");
+    await text("Is this one payment, sent twice?");
+    await check("duplicate-question");
+    await page.getByRole("checkbox", { name: /is a duplicate/ }).first().click();
+    await text("It is counted once now");
+    await text("Duplicate, not counted");
+    await check("duplicate-marked");
+    await page.getByRole("button", { name: /^Money out/ }).click();
+    await heading("Spent");
+    await text("Marked duplicates");
+    if ((await hero()) !== spent - 540) throw new Error("the duplicate still counts");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await check("behind-spent-dark");
+    await back();
+    await heading("Activity");
+    await check("duplicate-marked-dark");
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.getByRole("checkbox", { name: /Corner Cafe .* is a duplicate/ }).first().click(); // take the tick back
+    await page.getByText("Duplicate, not counted").waitFor({ state: "detached" });
+    await press("Select duplicates");
+    await page.getByRole("checkbox", { name: /Cafe Mira .* is a duplicate/ }).first().click();
+    await text("No other payment of this amount");
+    await press("Done");
+    await tab("Home", "Home");
   });
   if (demo) throw new Error("demo run ends here");
 

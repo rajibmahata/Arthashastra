@@ -30,7 +30,7 @@ const NEED_KEYS = new Set([
 const CHOICE_KEYS = new Set(["spending.food_and_dining", "spending.shopping", "spending.entertainment", "spending.travel", "spending.personal_care", "spending.gifts_and_donations"]);
 // What counts against the limit for wants: the choices above and subscriptions. Money sent to people, cash, charges,
 // "other" and anything not yet labelled are shown on their own, so the limit is never pushed up by money that is not a want.
-const WANT_KEYS = new Set([...CHOICE_KEYS, "spending.subscriptions"]);
+export const WANT_KEYS: ReadonlySet<string> = new Set([...CHOICE_KEYS, "spending.subscriptions"]);
 const key = (id: string | null): string => (id ?? "").replace(/^cat:/, "");
 
 const REPEAT_MIN = 6;

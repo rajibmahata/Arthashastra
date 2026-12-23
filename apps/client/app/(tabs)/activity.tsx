@@ -1,13 +1,13 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
-import { ActionBanner, Card, DayHeader, EmptyState, FilterChips, Hero, HeroChip, HeroStat, MonthSwitcher, SearchField, SecondaryButton, TabScreen, Text, TxnRow } from "../../components";
+import { ActionBanner, EmptyState, FilterChips, Hero, HeroChip, HeroStat, MonthSwitcher, PaymentList, SearchField, SecondaryButton, SuspectCard, TabScreen, Text } from "../../components";
+import { suspectedDuplicates } from "@arthashastra/core/src/agents/duplicates";
 import { istDay } from "@arthashastra/core/src/agents/ledger";
 import { activityList, flowTotals, latestMonth, monthRange, reviewCount, shiftMonth, type ActivityFilter } from "@arthashastra/core/src/views/index";
 import { useDevice, useView } from "../../lib/device";
-import { byDay, dayName } from "../../lib/activity";
 import { formatINR, formatMonth, percent } from "../../lib/format";
-import { activityHref } from "../../lib/nav";
+import { activityHref, paymentsHref } from "../../lib/nav";
 
 const FILTERS = [
   { id: "all", label: "All" },
@@ -45,8 +45,10 @@ export default function Activity() {
     const { from, to } = monthRange(month);
     return flowTotals(db, from, to);
   }, [month]);
+  const { data: suspects } = useView((db) => suspectedDuplicates(db));
   const more = (found?.length ?? 0) > limit;
   const rows = more ? found!.slice(0, limit) : found;
+  const counted = (rows ?? []).filter((t) => !t.duplicate).length;
   const listed = (rows ?? []).reduce((a, t) => a + t.amountPaise, 0);
   const goMonth = (by: number): void => router.setParams({ month: shiftMonth(month, by) });
   const from = activityHref(filter, isMonth(params.month) ? params.month : undefined);
@@ -59,8 +61,8 @@ export default function Activity() {
           {everything || !rows || rows.length === 0 ? null : filter === "all" && totals ? (
             <View className="gap-4 rounded-xl bg-primary-container p-5">
               <View className="flex-row gap-2">
-                <HeroStat label="Money in" paise={totals.incomePaise} />
-                <HeroStat label="Money out" paise={totals.spentPaise} />
+                <HeroStat label="Money in" paise={totals.incomePaise} onPress={() => router.push(paymentsHref({ of: "income", month }, { from }) as never)} />
+                <HeroStat label="Money out" paise={totals.spentPaise} onPress={() => router.push(paymentsHref({ of: "spent", month }, { from }) as never)} />
               </View>
               {totals.incomePaise > 0 ? (
                 <View className="gap-2">
@@ -74,7 +76,7 @@ export default function Activity() {
                   </Text>
                 </View>
               ) : null}
-              {more ? null : <HeroChip text={`${rows.length} ${rows.length === 1 ? "transaction" : "transactions"}`} />}
+              {more ? null : <HeroChip text={`${counted} ${counted === 1 ? "transaction" : "transactions"}`} />}
             </View>
           ) : (
             <Hero
@@ -85,6 +87,7 @@ export default function Activity() {
           )}
         </>
       ) : null}
+      {suspects && !everything ? <SuspectCard suspects={suspects} /> : null}
       <SearchField value={query} onChangeText={setQuery} />
       <FilterChips options={FILTERS} selected={filter} onSelect={setFilter} />
       {filter !== "review" && waiting ? (
@@ -105,16 +108,7 @@ export default function Activity() {
               {more ? `Newest ${limit}` : rows.length} {rows.length === 1 ? "transaction" : "transactions"} from every month
             </Text>
           ) : null}
-          {byDay(rows).map((d) => (
-            <View key={d.day} className="gap-4">
-              <DayHeader label={dayName(d.day, today)} paise={d.netPaise} />
-              <Card>
-                {d.items.map((t) => (
-                  <TxnRow key={t.id} hideDay onPress={() => router.push({ pathname: "/transaction", params: { id: t.id, from } })} txn={{ id: t.id, payee: t.payee, categoryLabel: t.categoryLabel, day: t.day, amountPaise: t.amountPaise, direction: t.direction, accountLast4: t.accountLast4 ?? undefined, needsReview: t.needsReview }} />
-                ))}
-              </Card>
-            </View>
-          ))}
+          <PaymentList rows={rows} today={today} from={from} />
           {more ? <SecondaryButton label="Show more" onPress={() => setShown({ key, limit: limit + PAGE })} /> : null}
         </>
       ) : null}

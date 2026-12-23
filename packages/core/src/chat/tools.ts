@@ -33,7 +33,7 @@ export interface ToolResult {
   /** Named numbers for the composer: facts.total, facts.count ... */
   facts: Record<string, Fact>;
   /** Further lines (top categories, dues ...) with their own facts. */
-  rows: { label: string; fact: Fact }[];
+  rows: { label: string; fact: Fact; /** The payee or category id behind the line, null when it has none. */ key?: string | null }[];
   transactions: TxnRef[];
   /** Other numbers printed in row labels (days until a due date), so the grounding check knows them. */
   extras?: Fact[];
@@ -97,12 +97,12 @@ export function topCategories(db: SqlDb, range: Range, limit = 5): ToolResult {
 
 export function topMerchants(db: SqlDb, range: Range, limit = 5): ToolResult {
   const r = db.all<Row>(
-    `SELECT COALESCE(NULLIF(c.alias, ''), c.name, 'Unknown payee') AS name, sum(t.amount_paise) AS n
+    `SELECT COALESCE(NULLIF(c.alias, ''), c.name, 'Unknown payee') AS name, t.counterparty_id AS id, sum(t.amount_paise) AS n
        FROM transactions t LEFT JOIN counterparties c ON c.id = t.counterparty_id
       WHERE ${SPEND} AND ${IN_RANGE} GROUP BY t.counterparty_id ORDER BY n DESC, name LIMIT ?`,
     [range.from, range.to, limit],
   );
-  return { tool: "top_merchants", params: { range: range.label }, facts: {}, rows: r.map((x) => ({ label: str(x["name"]), fact: paise(num(x["n"])) })), transactions: [] };
+  return { tool: "top_merchants", params: { range: range.label }, facts: {}, rows: r.map((x) => ({ label: str(x["name"]), fact: paise(num(x["n"])), key: str(x["id"]) || null })), transactions: [] };
 }
 
 export function largestPayments(db: SqlDb, range: Range, limit = LIST_LIMIT): ToolResult {

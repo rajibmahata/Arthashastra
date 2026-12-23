@@ -31,3 +31,10 @@ export function ThemeProvider({ choice = "system", children }: { choice?: ThemeC
 }
 
 export const useTheme = (): ThemeValue => useContext(Ctx);
+
+/** The colour variables, for what is drawn outside the app root. On the web a Modal is put at the end of the page, where
+ * the variables above do not reach, so without this a popup has no background. */
+export function useThemeVars() {
+  const { scheme } = useTheme();
+  return useMemo(() => vars(schemeVars(scheme)), [scheme]);
+}

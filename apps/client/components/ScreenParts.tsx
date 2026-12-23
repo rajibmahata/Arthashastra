@@ -114,13 +114,13 @@ export function GroupLabel({ text }: { text: string }) {
 }
 
 /** Day name on the left and what moved that day on the right, above the card of that day. */
-export function DayHeader({ label, paise }: { label: string; paise: number }) {
+export function DayHeader({ label, paise }: { label: string; paise: number | null }) {
   return (
     <View className="-mb-2 flex-row items-baseline justify-between px-1 pt-1">
       <Text variant="label-md" className="text-on-surface-variant">
         {label}
       </Text>
-      <Money text={formatINR(paise, { signed: true })} variant="label-md" className={paise > 0 ? "text-success" : "text-on-surface-variant"} />
+      {paise === null ? null : <Money text={formatINR(paise, { signed: true })} variant="label-md" className={paise > 0 ? "text-success" : "text-on-surface-variant"} />}
     </View>
   );
 }

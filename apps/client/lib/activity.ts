@@ -3,8 +3,9 @@ import { formatDay } from "./format";
 
 export interface ActivityDay {
   day: string;
-  /** Money in minus money out. Moves between your own accounts are neither. */
-  netPaise: number;
+  /** Money in minus expenses. Investments, moves between your own accounts and duplicates are neither.
+   * Null when the day has nothing else. */
+  netPaise: number | null;
   items: ActivityItem[];
 }
 
@@ -12,9 +13,9 @@ export interface ActivityDay {
 export function byDay(rows: readonly ActivityItem[]): ActivityDay[] {
   const days = new Map<string, ActivityDay>();
   for (const t of rows) {
-    const d = days.get(t.day) ?? { day: t.day, netPaise: 0, items: [] };
+    const d = days.get(t.day) ?? { day: t.day, netPaise: null, items: [] };
     d.items.push(t);
-    if (t.flow !== "own_move") d.netPaise += t.direction === "credit" ? t.amountPaise : -t.amountPaise;
+    if (!t.duplicate && t.list !== "own" && t.list !== "investments") d.netPaise = (d.netPaise ?? 0) + (t.list === "expenses" ? -t.amountPaise : t.amountPaise);
     days.set(t.day, d);
   }
   return [...days.values()];

@@ -211,7 +211,7 @@ function guessWithModel(env: LabelEnv, w: Weights, t: Row): { category: string; 
   return predictText(w, features(cp.normalized, codes, String(t["mode"] ?? "other"), String(t["direction"]), amountBucket(Number(t["amount_paise"]))));
 }
 
-async function setLabel(
+export async function setLabel(
   env: Pick<LabelEnv, "engine">,
   id: string,
   categoryKey: string,
@@ -220,6 +220,8 @@ async function setLabel(
   source: string,
   status: string,
 ): Promise<void> {
+  // A new label never brings a marked duplicate back into the totals.
+  const copy = typeof env.engine.get("transactions", id)?.["duplicate_of"] === "string";
   await env.engine.upsert("transactions", {
     id,
     category_id: categoryId(categoryKey),
@@ -227,7 +229,7 @@ async function setLabel(
     confidence,
     rule_id: ruleId,
     label_source: source,
-    status,
+    status: copy ? "excluded" : status,
   });
 }
 

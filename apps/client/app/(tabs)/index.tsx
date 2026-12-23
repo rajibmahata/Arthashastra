@@ -1,17 +1,19 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { reportMonthFor } from "@arthashastra/core/src/insights/index";
 import { homeView, monthOf, shiftMonth, upcomingDues, type FlowGroup } from "@arthashastra/core/src/views/index";
 import { dismissSuggestion, needsAndWants, setWantsTarget, suggestionsFor } from "@arthashastra/core/src/agents/savings";
-import { categoryDetail, categorySpend, dailySpend, dayDetail } from "@arthashastra/core/src/views/spend";
+import { NONE, type TotalQuery } from "@arthashastra/core/src/views/behind";
+import { categorySpend, dailySpend } from "@arthashastra/core/src/views/spend";
 import { findUnusual, markFine } from "@arthashastra/core/src/agents/unusual";
 import { istDay } from "@arthashastra/core/src/agents/ledger";
-import { BiggestDays, CategoryBars, CategoryTiles, Card, ChipButton, DailyBars, DueRow, EmptyState, FormError, HeroCard, InsightCard, InsightRow, MonthSwitcher, NeedsWantsBar, PrimaryButton, QuickActions, SavingsCard, SecondaryButton, Sheet, TabScreen, TargetBar, Text, TextField, Money, WeekStrip, type Segment, type SegmentTone } from "../../components";
+import { BiggestDays, CategoryBars, CategoryTiles, Card, ChipButton, DailyBars, DueRow, EmptyState, FormError, HeroCard, Icon, InsightCard, InsightRow, MonthSwitcher, NeedsWantsBar, PrimaryButton, QuickActions, SavingsCard, SecondaryButton, Sheet, TabScreen, TargetBar, Text, TextField, Money, WeekStrip, type Segment, type SegmentTone } from "../../components";
 import { useAction } from "../../lib/account";
 import { useDevice, useView } from "../../lib/device";
 import { formatDay, formatINR, formatMonth } from "../../lib/format";
 import { monthPace, savingsChange, weekAhead } from "../../lib/home";
+import { paymentsHref } from "../../lib/nav";
 import { splitPercent } from "../../lib/split";
 
 const LABEL: Record<FlowGroup, { flow: string; tone: SegmentTone }> = {
@@ -30,7 +32,12 @@ export default function Home() {
   const router = useRouter();
   const device = useDevice();
   const current = monthOf(new Date(device.now()).toISOString());
-  const [month, setMonth] = useState(current);
+  const { month: asked } = useLocalSearchParams<{ month?: string }>();
+  // Coming back from the payments behind a total returns to the month they were in.
+  const [month, setMonth] = useState(asked && /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) && asked <= current ? asked : current);
+  const here = month === current ? "/(tabs)" : `/(tabs)?month=${month}`;
+  const show = (q: Omit<TotalQuery, "month">, name?: string): void => router.push(paymentsHref({ ...q, month }, { name, from: here }) as never);
+  const pickCategory = (key: string | null): void => show({ of: "spent", category: key ?? NONE }, cats?.find((c) => c.key === key)?.name);
   const { data: h } = useView((db, now) => homeView(db, month, now), [month]);
   const { data: daily } = useView((db, now) => dailySpend(db, month, now), [month]);
   const { data: cats } = useView((db) => categorySpend(db, month), [month]);
@@ -45,18 +52,14 @@ export default function Home() {
   const [settingTarget, setSettingTarget] = useState(false);
   const [targetText, setTargetText] = useState("");
   const { error: targetError, setError: setTargetError, run } = useAction();
-  const [pickedDay, setPickedDay] = useState<string | null>(null);
-  const [pickedCategory, setPickedCategory] = useState<{ key: string | null } | null>(null);
   const { data: unusual } = useView((db, now) => findUnusual(db, now));
-  const { data: catDetail } = useView((db) => (pickedCategory ? categoryDetail(db, month, pickedCategory.key) : null), [pickedCategory, month]);
-  const { data: detail } = useView((db) => (pickedDay ? dayDetail(db, pickedDay) : null), [pickedDay]);
 
   const segments: Segment[] = [];
   if (h) {
     const parts = [...ORDER.map((g) => h.groups[g]), Math.max(0, h.leftPaise)];
     const pct = splitPercent(parts);
     ORDER.forEach((g, i) => {
-      if (h.groups[g] > 0) segments.push({ ...LABEL[g], paise: h.groups[g], pct: pct[i] ?? 0 });
+      if (h.groups[g] > 0) segments.push({ ...LABEL[g], group: g, paise: h.groups[g], pct: pct[i] ?? 0 });
     });
     if (h.leftPaise > 0) segments.push({ flow: "Left over", paise: h.leftPaise, pct: pct[ORDER.length] ?? 0, tone: "success" });
   }
@@ -74,14 +77,15 @@ export default function Home() {
       ) : h ? (
         <>
           <MonthSwitcher month={month} onPrev={() => setMonth(shiftMonth(month, -1))} onNext={() => setMonth(shiftMonth(month, 1))} canNext={month < current} />
-          <HeroCard leftPaise={h.leftPaise} incomePaise={h.incomePaise} spentPaise={h.spentPaise} investedPaise={h.groups.investments} pace={pace} segments={segments}>
+          <HeroCard leftPaise={h.leftPaise} incomePaise={h.incomePaise} spentPaise={h.spentPaise} investedPaise={h.groups.investments} pace={pace} segments={segments} onTotal={(of) => show({ of })} onSegment={(s) => (s.group ? show({ of: "spent", group: s.group }, s.flow) : show({ of: "left" }))}>
             {h.movedPaise > 0 ? (
-              <View className="flex-row items-center justify-between">
-                <Text variant="body-sm" className="text-on-primary-container">
+              <Pressable accessibilityRole="button" onPress={() => show({ of: "moved" })} className="min-h-[44px] flex-row items-center gap-2">
+                <Text variant="body-sm" className="flex-1 text-on-primary-container">
                   Moved between your accounts
                 </Text>
                 <Money text={formatINR(h.movedPaise)} variant="body-md" className="text-on-primary-container" />
-              </View>
+                <Icon name="chevron_right" size={16} tone="on-primary-container" />
+              </Pressable>
             ) : null}
           </HeroCard>
           <QuickActions
@@ -141,10 +145,10 @@ export default function Home() {
               </View>
               {allCats ? (
                 <Card>
-                  <CategoryBars items={cats} onPick={(key) => setPickedCategory({ key })} />
+                  <CategoryBars items={cats} onPick={pickCategory} />
                 </Card>
               ) : (
-                <CategoryTiles items={cats} onPick={(key) => setPickedCategory({ key })} />
+                <CategoryTiles items={cats} onPick={pickCategory} />
               )}
             </>
           ) : null}
@@ -154,8 +158,8 @@ export default function Home() {
                 Daily spend
               </Text>
               <Card>
-                <DailyBars data={daily} onPick={setPickedDay} selected={pickedDay} today={today} />
-                <BiggestDays data={daily} onPick={setPickedDay} />
+                <DailyBars data={daily} onPick={(day) => show({ of: "spent", day })} today={today} />
+                <BiggestDays data={daily} onPick={(day) => show({ of: "spent", day })} />
               </Card>
             </>
           ) : null}
@@ -190,10 +194,13 @@ export default function Home() {
                 <View className="mt-4 gap-2">
                   {nw.targetPaise !== null && nw.targetUsedPct !== null ? (
                     <>
-                      <View className="flex-row items-center justify-between">
-                        <Text variant="body-md">Limit for wants</Text>
+                      <Pressable accessibilityRole="button" onPress={() => show({ of: "wants" })} className="min-h-[44px] flex-row items-center gap-2">
+                        <Text variant="body-md" className="flex-1">
+                          Limit for wants
+                        </Text>
                         <Money text={`${formatINR(nw.wantsPaise)} of ${formatINR(nw.targetPaise)}`} variant="label-lg" />
-                      </View>
+                        <Icon name="chevron_right" size={16} />
+                      </Pressable>
                       <TargetBar usedPct={nw.targetUsedPct} />
                       <Text variant="body-sm" className="text-on-surface-variant">
                         {nw.overTargetPaise > 0 ? `${formatINR(nw.overTargetPaise)} over your limit` : `${formatINR(nw.targetPaise - nw.wantsPaise)} still free this month`}
@@ -268,88 +275,6 @@ export default function Home() {
             <SecondaryButton label="Remove the limit" onPress={() => void run(async () => { await setWantsTarget({ db: device.db!, engine: device.engine! }, null); setSettingTarget(false); device.refresh(); })} />
           ) : null}
         </View>
-      </Sheet>
-      <Sheet visible={pickedCategory !== null} title={catDetail?.name ?? ""} onClose={() => setPickedCategory(null)}>
-        {catDetail ? (
-          <View className="gap-3">
-            <View className="flex-row items-center justify-between">
-              <Text variant="body-md" className="text-on-surface-variant">
-                {catDetail.items.length} {catDetail.items.length === 1 ? "payment" : "payments"} this month
-              </Text>
-              <Money text={formatINR(catDetail.totalPaise)} variant="title-lg" />
-            </View>
-            {catDetail.items.map((i) => (
-              <Pressable
-                key={i.id}
-                accessibilityRole="button"
-                onPress={() => {
-                  setPickedCategory(null);
-                  router.push({ pathname: "/transaction", params: { id: i.id, from: "/(tabs)" } });
-                }}
-                className="min-h-[44px] flex-row items-center justify-between border-t border-outline-variant pt-2"
-              >
-                <View className="flex-1 pr-2">
-                  <Text variant="body-md">{i.payee}</Text>
-                  <Text variant="body-sm" className="text-on-surface-variant">
-                    {formatDay(i.day)} {i.time}
-                    {i.accountLast4 ? ` · xx${i.accountLast4}` : ""}
-                  </Text>
-                </View>
-                <Money text={formatINR(i.amountPaise)} variant="title-md" />
-              </Pressable>
-            ))}
-            <SecondaryButton label="Close" onPress={() => setPickedCategory(null)} />
-          </View>
-        ) : null}
-      </Sheet>
-      <Sheet visible={pickedDay !== null} title={pickedDay ? formatDay(pickedDay, true) : ""} onClose={() => setPickedDay(null)}>
-        {detail ? (
-          <View className="gap-3">
-            <View className="flex-row items-center justify-between">
-              <Text variant="body-md" className="text-on-surface-variant">
-                Spent this day
-              </Text>
-              <Money text={formatINR(detail.totalPaise)} variant="title-lg" />
-            </View>
-            {detail.items.length === 0 ? (
-              <Text variant="body-md" className="text-on-surface-variant">
-                Nothing was spent on this day.
-              </Text>
-            ) : (
-              <>
-                {detail.categories.map((c) => (
-                  <View key={c.name} className="flex-row items-center justify-between">
-                    <Text variant="body-sm" className="text-on-surface-variant">
-                      {c.name}
-                    </Text>
-                    <Money text={formatINR(c.paise)} variant="body-md" />
-                  </View>
-                ))}
-                {detail.items.map((i) => (
-                  <Pressable
-                    key={i.id}
-                    accessibilityRole="button"
-                    onPress={() => {
-                      setPickedDay(null);
-                      router.push({ pathname: "/transaction", params: { id: i.id, from: "/(tabs)" } });
-                    }}
-                    className="min-h-[44px] flex-row items-center justify-between border-t border-outline-variant pt-2"
-                  >
-                    <View className="flex-1 pr-2">
-                      <Text variant="body-md">{i.payee}</Text>
-                      <Text variant="body-sm" className="text-on-surface-variant">
-                        {i.time} · {i.categoryLabel}
-                        {i.accountLast4 ? ` · xx${i.accountLast4}` : ""}
-                      </Text>
-                    </View>
-                    <Money text={formatINR(i.amountPaise)} variant="title-md" />
-                  </Pressable>
-                ))}
-              </>
-            )}
-            <SecondaryButton label="Close" onPress={() => setPickedDay(null)} />
-          </View>
-        ) : null}
       </Sheet>
     </TabScreen>
   );
