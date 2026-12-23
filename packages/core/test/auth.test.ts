@@ -5,6 +5,8 @@ import {
   MemoryVaultStore,
   WrongPassword,
   beginLogin,
+  resealToAdmin,
+  WeakKdf,
   beginWith,
   changePassword,
   confirmMatches,
@@ -77,6 +79,12 @@ class FakeServer {
         const u = this.users.get(token.slice(2));
         if (!u || u.auth_key !== b.current_auth_key) throw new AuthHttpError(401, "Wrong password");
         Object.assign(u, { auth_key: b.auth_key, kdf_salt: b.kdf_salt, kdf_params: b.kdf_params, dk_by_password: b.dk_by_password, must_change: false });
+      },
+      storeKey: async (token, kind, blob) => {
+        this.seen({ kind, blob });
+        const u = this.users.get(token.slice(2));
+        if (!u || kind !== "admin") throw new AuthHttpError(409, "Not allowed in this recovery mode");
+        u.dk_by_admin = blob;
       },
       logout: async () => undefined,
       refresh: async () => {
@@ -155,7 +163,7 @@ describe("signup (AC-K1)", () => {
 describe("sign in (AC-K2)", () => {
   it("a second device with the password and the code gets the same Data Key", async () => {
     const first = await signupAdminMode();
-    const session = await finishLogin(api, await beginLogin(api, "asha@example.com", "Kolkata@2026-x"), CODE);
+    const session = await finishLogin(api, await beginLogin(api, "asha@example.com", "Kolkata@2026-x", FAST), CODE);
     expect(session.dk).toEqual(first.dk);
     expect(session.role).toBe("admin");
     expect(session.vault.email).toBe("asha@example.com");
@@ -167,18 +175,18 @@ describe("sign in (AC-K2)", () => {
   });
   it("wrong password, unknown email and wrong code all fail the same way, with no hint which", async () => {
     await signupAdminMode();
-    const bad = [beginLogin(api, "asha@example.com", "wrong password 1"), beginLogin(api, "ghost@example.com", "Kolkata@2026-x")];
+    const bad = [beginLogin(api, "asha@example.com", "wrong password 1", FAST), beginLogin(api, "ghost@example.com", "Kolkata@2026-x", FAST)];
     for (const p of bad) {
       const e = await p.catch((x: unknown) => x);
       expect(e).toBeInstanceOf(AuthHttpError);
       expect(explain(e)).toBe("The email, password or code is not right");
     }
-    const pending = await beginLogin(api, "asha@example.com", "Kolkata@2026-x");
+    const pending = await beginLogin(api, "asha@example.com", "Kolkata@2026-x", FAST);
     expect(explain(await finishLogin(api, pending, "000000").catch((x: unknown) => x))).toBe("The email, password or code is not right");
   });
   it("accepts a code typed with spaces", async () => {
     await signupAdminMode();
-    const s = await finishLogin(api, await beginLogin(api, "asha@example.com", "Kolkata@2026-x"), "123 456");
+    const s = await finishLogin(api, await beginLogin(api, "asha@example.com", "Kolkata@2026-x", FAST), "123 456");
     expect(s.accessToken).toBeTruthy();
   });
 });
@@ -198,19 +206,19 @@ describe("local unlock", () => {
 describe("change password (AC-K3)", () => {
   it("re-wraps the same DK; the old password stops working; the new one works", async () => {
     const first = await signupAdminMode();
-    const session = await finishLogin(api, await beginLogin(api, "asha@example.com", "Kolkata@2026-x"), CODE);
+    const session = await finishLogin(api, await beginLogin(api, "asha@example.com", "Kolkata@2026-x", FAST), CODE);
     const next = await changePassword(api, session, "Kolkata@2026-x", "Howrah@2027-zz", FAST);
     expect(next.dk).toEqual(first.dk);
     expect(await unlockWithPassword(next.vault, "Howrah@2027-zz")).toEqual(first.dk);
-    await expect(beginLogin(api, "asha@example.com", "Kolkata@2026-x")).rejects.toBeInstanceOf(AuthHttpError);
-    const again = await finishLogin(api, await beginLogin(api, "asha@example.com", "Howrah@2027-zz"), CODE);
+    await expect(beginLogin(api, "asha@example.com", "Kolkata@2026-x", FAST)).rejects.toBeInstanceOf(AuthHttpError);
+    const again = await finishLogin(api, await beginLogin(api, "asha@example.com", "Howrah@2027-zz", FAST), CODE);
     expect(again.dk).toEqual(first.dk);
     const all = server.bodies.join("\n");
     expect(all).not.toContain("Howrah@2027-zz");
   });
   it("a wrong current password is refused before anything is sent", async () => {
     await signupAdminMode();
-    const session = await finishLogin(api, await beginLogin(api, "asha@example.com", "Kolkata@2026-x"), CODE);
+    const session = await finishLogin(api, await beginLogin(api, "asha@example.com", "Kolkata@2026-x", FAST), CODE);
     const before = server.bodies.length;
     await expect(changePassword(api, session, "not the password", "Howrah@2027-zz", FAST)).rejects.toBeInstanceOf(WrongPassword);
     expect(server.bodies.length).toBe(before);
@@ -230,7 +238,7 @@ describe("forgot password, admin approves (AC-K4)", () => {
     const salt = await fromBase64(sent.kdf_salt);
     const tmp = await derivePasswordKeys("Temp-Pass-7391", salt, FAST);
     Object.assign(sent, { auth_key: await toBase64(tmp.authKey), dk_by_password: await toBase64(await lock(tmp.wrapKey, dk, AD.dkPassword)), must_change: true });
-    const session = await finishLogin(api, await beginLogin(api, "asha@example.com", "Temp-Pass-7391"), CODE);
+    const session = await finishLogin(api, await beginLogin(api, "asha@example.com", "Temp-Pass-7391", FAST), CODE);
     expect(session.mustChangePassword).toBe(true);
     const done = await changePassword(api, session, "Temp-Pass-7391", "Howrah@2027-zz", FAST);
     expect(done.mustChangePassword).toBe(false);
@@ -251,7 +259,7 @@ describe("forgot password, recovery code (AC-K5)", () => {
     await expect(recoverWithCode(api, verified, words.slice(0, 20).join(" "), "Newpass@2028-k", FAST)).rejects.toThrow("all 24 words");
     expect(server.bodies.length).toBe(before);
     await recoverWithCode(api, verified, words.join("  \n").toUpperCase(), "Newpass@2028-k", FAST);
-    const session = await finishLogin(api, await beginLogin(api, "b@example.com", "Newpass@2028-k"), CODE);
+    const session = await finishLogin(api, await beginLogin(api, "b@example.com", "Newpass@2028-k", FAST), CODE);
     expect(session.dk).toEqual(first.dk);
     expect(server.bodies.join("\n")).not.toContain(words.join(" "));
   });
@@ -301,5 +309,39 @@ describe("recovery code shown before signup", () => {
     expect(done.recoveryCode!.words).toEqual(code.words);
     const sent = server.users.get("pre@example.com")!;
     expect(await unlock(recoveryKeyFromWords(code.words.join(" ")), await fromBase64(sent.dk_by_code!), AD.dkCode)).toEqual(done.dk);
+  });
+});
+
+describe("a server that cannot be trusted (CR-059)", () => {
+  it("nothing derived from the password is sent when the server asks for weaker hashing", async () => {
+    await signupAdminMode();
+    const real = { ...api };
+    for (const weak of [{ opslimit: 1, memlimit: 64 * 1024 * 1024 }, { opslimit: 3, memlimit: 8 * 1024 * 1024 }, { opslimit: NaN, memlimit: NaN }]) {
+      const before = server.bodies.length;
+      const lying: AuthApi = { ...real, prelogin: async () => ({ kdf_salt: "AAAAAAAAAAAAAAAAAAAAAA==", kdf_params: weak }) };
+      await expect(beginLogin(lying, "asha@example.com", "Kolkata@2026-x")).rejects.toBeInstanceOf(WeakKdf);
+      expect(server.bodies.length).toBe(before);
+    }
+  });
+
+  it("a new admin recovery key replaces the copy sealed to the old one", async () => {
+    await signupAdminMode();
+    const session = await finishLogin(api, await beginLogin(api, "asha@example.com", "Kolkata@2026-x", FAST), CODE);
+    const fresh = (await ready()).crypto_box_keypair();
+    expect(await resealToAdmin(api, session, await hex(fresh.publicKey))).toBe(true);
+    const stored = await fromBase64(server.users.get("asha@example.com")!.dk_by_admin!);
+    expect(await unsealFromAdmin(stored, fresh.publicKey, fresh.privateKey)).toEqual(session.dk);
+    await expect(unsealFromAdmin(stored, adminPublic, adminSecret)).rejects.toThrow();
+  });
+
+  it("never gives the admin a copy in Only I can recover mode, or before a temporary password is changed", async () => {
+    await signupAdminMode();
+    const session = await finishLogin(api, await beginLogin(api, "asha@example.com", "Kolkata@2026-x", FAST), CODE);
+    const key = await hex(adminPublic);
+    const before = server.bodies.length;
+    expect(await resealToAdmin(api, { ...session, recoveryMode: "code" }, key)).toBe(false);
+    expect(await resealToAdmin(api, { ...session, mustChangePassword: true }, key)).toBe(false);
+    expect(await resealToAdmin(api, session, "")).toBe(false);
+    expect(server.bodies.length).toBe(before);
   });
 });

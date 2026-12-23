@@ -27,5 +27,12 @@ What is already tested automatically with a throwaway key: `test_admin_recovery_
 - A user in "Only I can recover" mode cannot be recovered by this path (the panel offers nothing for them).
 - Time taken, and anything that confused you.
 
+## Replacing the admin recovery key
+1. On the offline laptop: `arthashastra-recover keygen --out <new folder>` with a new, long passphrase that was never typed in a chat or an email.
+2. Copy the new folder to two offline places. Do not delete the old key yet.
+3. On the VPS set `EXPO_PUBLIC_ADMIN_PUBLIC_KEY` in `infra/vps/vps.env` to the new public key and run `sh infra/vps/deploy.sh`. Build the next Android app with the same value.
+4. Every person in "Admin can help me recover" mode signs out and signs in once with password and code, on a web page or app that has the new key. That replaces their copy sealed to the old key. Unlocking is not enough.
+5. Do the drill above with the test account and the new key. When everyone has signed in again, destroy the old key. Until then the old key still opens the accounts that have not.
+
 ## If it fails
 Stop. Do not retry with a real user's data. Keep the request id and the audit lines, and note which step failed.

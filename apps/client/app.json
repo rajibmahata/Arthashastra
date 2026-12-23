@@ -44,6 +44,7 @@
         }
       ],
       "./plugins/network-security.cjs",
+      "./plugins/screen-privacy.cjs",
       "./plugins/short-native-build-dir.cjs",
       "./plugins/release-signing.cjs"
     ],

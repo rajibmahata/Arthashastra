@@ -57,28 +57,37 @@ def status_token(ctx: Ctx, request_id: uuid.UUID) -> str:
     return ctx.keys.token_hash(str(request_id), purpose="recovery.status").hex()
 
 
+def _address(ctx: Ctx, user: User) -> str:
+    return decrypt(auth_service.data_key(ctx.keys, user), user.email_enc, column="users.email_enc")
+
+
 async def _send(ctx: Ctx, user: User, subject: str, body: str) -> None:
-    address = decrypt(
-        auth_service.data_key(ctx.keys, user), user.email_enc, column="users.email_enc"
-    )
-    await mailer.send_email(ctx.settings, address, subject, body)
+    await mailer.send_email(ctx.settings, _address(ctx, user), subject, body)
 
 
-async def request_code(ctx: Ctx, email: str) -> None:
-    """Always looks the same from outside: no hint whether the email has an account."""
+@dataclass(frozen=True)
+class Mail:
+    to: str
+    subject: str
+    body: str
+
+
+async def request_code(ctx: Ctx, email: str) -> Mail | None:
+    """Always looks the same from outside: no hint whether the email has an account. The caller
+    sends the mail after it has answered, because waiting for the mail server would be a hint."""
     try:
         user = await auth_service.find_user(ctx.db, ctx.keys, email)
     except auth_service.InvalidEmail:
-        return
+        return None
     if user is None or user.status != "active":
-        return
+        return None
     recent = await ctx.db.scalar(
         select(func.count())
         .select_from(EmailCode)
         .where(EmailCode.user_id == user.id, EmailCode.created_at > utcnow() - timedelta(hours=1))
     )
     if (recent or 0) >= CODES_PER_HOUR:
-        return
+        return None
     code = f"{secrets.randbelow(10**6):06d}"
     ctx.db.add(
         EmailCode(
@@ -90,9 +99,8 @@ async def request_code(ctx: Ctx, email: str) -> None:
     )
     await audit.record(ctx.db, ctx.keys, action="recovery_code_sent", user_id=user.id, ip=ctx.ip)
     await ctx.db.flush()
-    await _send(
-        ctx,
-        user,
+    return Mail(
+        _address(ctx, user),
         "Your Arthashastra recovery code",
         f"Your code is {code}. It works for 15 minutes. If you did not ask for it, ignore this "
         "email and your account stays as it is.",
@@ -115,7 +123,7 @@ async def verify_code(ctx: Ctx, email: str, code: str) -> Verified:
     )
     if row is None or row.expires_at < utcnow() or row.attempts >= MAX_ATTEMPTS:
         raise AuthFailed
-    if _code_hash(ctx, user, code) != row.code_hash:
+    if not secrets.compare_digest(_code_hash(ctx, user, code), row.code_hash):
         row.attempts += 1
         await audit.record(
             ctx.db, ctx.keys, action="recovery_code_failed", user_id=user.id, ip=ctx.ip
@@ -215,9 +223,7 @@ async def change_password(
     dk_by_password: bytes,
 ) -> None:
     """Data is not re-encrypted: only the wrapper of the Data Key changes (AC-K3)."""
-    if not await passwords.verify_password_async(user.password_hash, current_auth_key):
-        await auth_service._register_failure(ctx, user, "password_change")
-        raise AuthFailed
+    await auth_service.confirm_auth_key(ctx, user, current_auth_key, "password_change")
     await set_credentials(
         ctx,
         user,
@@ -258,6 +264,7 @@ async def reset_with_code(
         must_change=False,
     )
     await auth_service._revoke_all_sessions(ctx.db, user.id, "password_reset")
+    await auth_service.drop_passkeys(ctx.db, user.id)
     await audit.record(
         ctx.db,
         ctx.keys,
@@ -375,6 +382,7 @@ async def complete(
     request.status = "done"
     request.done_at = utcnow()
     await auth_service._revoke_all_sessions(ctx.db, user.id, "password_reset")
+    await auth_service.drop_passkeys(ctx.db, user.id)
     await audit.record(
         ctx.db,
         ctx.keys,

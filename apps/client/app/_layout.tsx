@@ -68,6 +68,7 @@ export default function RootLayout() {
           {/* Always mounted, so the navigator never remounts; it holds a database only while a session is open. */}
           <DeviceProvider>
             <Gate />
+            <AutoLock />
           </DeviceProvider>
         </AuthProvider>
       </ThemeProvider>

@@ -31,7 +31,10 @@ async def list_devices(p: CurrentPrincipal, c: Context) -> list[DeviceListOut]:
 async def add_device(
     body: DeviceIn, p: FreshPrincipal, c: Context, response: Response
 ) -> DeviceOut:
-    device, token = await auth_service.add_device(c, p.user, body.name, body.platform)
+    try:
+        device, token = await auth_service.add_device(c, p.user, body.name, body.platform)
+    except auth_service.TooManyDevices:
+        raise HTTPException(409, "Too many devices. Remove one you no longer use") from None
     await c.db.commit()
     response.headers["Cache-Control"] = "no-store"
     return DeviceOut(id=device.id, name=body.name, device_token=token, created_at=device.created_at)
