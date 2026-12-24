@@ -2,13 +2,12 @@ import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Linking, View } from "react-native";
-import { Card, GroupLabel, Hero, HeroChip, InfoBanner, NavRow, PrimaryButton, SecondaryButton, SourceRow, SubScreen, Text } from "../components";
+import { Card, GroupLabel, Hero, HeroChip, NavRow, SecondaryButton, SourceRow, SubScreen, Text } from "../components";
 import { useAuth } from "../lib/auth-context";
 import { API_URL, SHORTCUT_ENABLED } from "../lib/config";
 import { useDevice } from "../lib/device";
 import { PRIVACY_PATH } from "../lib/links";
-import { SMS_DISCLOSURE, SMS_REFUSED, type SmsAnswer } from "../lib/sms-disclosure";
-import { hasSmsPermission, importSms, requestSmsPermission, rereadAllSms, smsSupported } from "../lib/sms";
+import { hasSmsPermission, importSms, rereadAllSms, smsSupported } from "../lib/sms";
 import { SYNC_WORDS } from "../lib/sync-words";
 import { openingTick } from "../lib/tick";
 import { useOnReturn } from "../lib/use-on-return";
@@ -21,8 +20,6 @@ export default function Sources() {
   const [perm, setPerm] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const [refused, setRefused] = useState<SmsAnswer | null>(null);
   // Also after coming back from the phone settings, where the permission can be given or taken away.
   useOnReturn(() => void hasSmsPermission().then(setPerm));
   const read = async () => {
@@ -62,13 +59,6 @@ export default function Sources() {
     note,
     read,
     reread,
-    allow: async () => {
-      setAsking(false);
-      const answer = await requestSmsPermission();
-      setRefused(answer);
-      setPerm(answer === "granted");
-      if (answer === "granted") await read();
-    },
   };
   const go = (path: string) => () => router.push(path as never);
   return (
@@ -85,30 +75,11 @@ export default function Sources() {
           <SourceRow
             title="Bank messages on this phone" icon="sms"
             sub={sms.perm ? "Reading new bank messages. One time codes and personal messages are ignored" : "Reads messages from bank senders only. One time codes and personal messages are ignored and never stored"}
-            {...(sms.perm ? { badge: "On", badgeTone: "success" as const, actionLabel: "Read now", onAction: () => void sms.read() } : { actionLabel: "Allow", onAction: () => setAsking(true) })}
+            {...(sms.perm ? { badge: "On", badgeTone: "success" as const, actionLabel: "Read now", onAction: () => void sms.read() } : { actionLabel: "Allow", onAction: go("/bank-messages") })}
           />
         ) : (
           <SourceRow title="Android app" icon="smartphone" sub="Reads bank messages on your phone. Only bank senders are read" actionLabel="Install" onAction={go("/android-install")} />
         )}
-        {asking && !sms.perm ? (
-          <View className="gap-3 px-1 pb-3">
-            <Text variant="title-md">{SMS_DISCLOSURE.title}</Text>
-            {SMS_DISCLOSURE.points.map((p) => (
-              <Text key={p} variant="body-md" className="text-on-surface-variant">
-                {p}
-              </Text>
-            ))}
-            <SecondaryButton label={SMS_DISCLOSURE.policy} onPress={() => void Linking.openURL(`${API_URL}${PRIVACY_PATH}`)} />
-            <PrimaryButton label={SMS_DISCLOSURE.agree} onPress={() => void sms.allow()} />
-            <SecondaryButton label={SMS_DISCLOSURE.decline} onPress={() => setAsking(false)} />
-          </View>
-        ) : null}
-        {refused && refused !== "granted" && !sms.perm && !asking ? (
-          <View className="gap-3 pb-3">
-            <InfoBanner tone="warning" text={SMS_REFUSED[refused]} />
-            {refused === "blocked" ? <SecondaryButton label="Open phone settings" onPress={() => void Linking.openSettings()} /> : null}
-          </View>
-        ) : null}
         {sms.perm && smsSupported ? (
           <View className="self-start px-1 pb-2">
             <SecondaryButton label="Read all messages again" icon="refresh" loading={busy} onPress={() => void sms.reread()} />

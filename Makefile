@@ -61,7 +61,7 @@ security:
 ADMIN_TEST_KEY = $$(node -p "require('../../fixtures/crypto-vectors.json').admin.public")
 e2e:
 	cd apps/client && EXPO_PUBLIC_ADMIN_PUBLIC_KEY="$(ADMIN_TEST_KEY)" npm run export:e2e
-	cd apps/client && EXPO_PUBLIC_ADMIN_PUBLIC_KEY="$(ADMIN_TEST_KEY)" EXPO_PUBLIC_DEMO=1 npm run export:demo
+	cd apps/client && EXPO_PUBLIC_ADMIN_PUBLIC_KEY="$(ADMIN_TEST_KEY)" EXPO_PUBLIC_DEMO=1 EXPO_PUBLIC_GALLERY=1 npm run export:demo
 	cd services && uv run pytest tests/integration/test_web_auth_e2e.py -p no:warnings -q
 
 accuracy:

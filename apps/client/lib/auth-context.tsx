@@ -11,11 +11,12 @@ import {
   signUp as signUpFlow,
   unlockWithPassword,
   type AuthApi,
+  type Credentials,
   type PendingLogin,
   type RecoveryCode,
   type RecoveryVerifiedOut,
   type Session,
-  type SignedUp,
+  type SignupOut,
   type Vault,
 } from "@arthashastra/core/src/auth/index";
 import { ADMIN_PUBLIC_KEY, API_URL } from "./config";
@@ -25,6 +26,7 @@ import { freshToken } from "./fresh-token";
 import { kv } from "./kv";
 import { accountApi } from "@arthashastra/core/src/account/index";
 import { replaceRemovedDevice } from "./sync-link";
+import { unfinishedSetup } from "./unfinished-setup";
 import { vaultStore } from "./vault-store";
 
 export type Status = "loading" | "signed-out" | "locked" | "signed-in";
@@ -34,19 +36,29 @@ export interface SignupDraft {
   password: string;
 }
 
+/** A new account until its authenticator is linked and its backup codes are saved. */
+export interface NewAccount {
+  email: string;
+  setup: SignupOut;
+  /** Null after the app was closed in between: the password is asked again. */
+  credentials: Credentials | null;
+}
+
 interface Auth {
   status: Status;
   session: Session | null;
   vault: Vault | null;
-  /** Set after signup until the first code is accepted: shows the authenticator setup. */
-  signedUp: SignedUp | null;
+  /** Set after signup until the setup is finished: shows the authenticator steps. */
+  signedUp: NewAccount | null;
   pending: PendingLogin | null;
   verified: RecoveryVerifiedOut | null;
   draft: SignupDraft | null;
   adminKeySet: boolean;
   setDraft(d: SignupDraft | null): void;
   signUp(mode: "admin" | "code", code?: RecoveryCode): Promise<void>;
-  confirmSetup(code: string): Promise<void>;
+  /** Checks the first code. The app opens only at finishSetup, so the backup codes can be shown first. */
+  confirmSetup(code: string, password?: string): Promise<void>;
+  finishSetup(): Promise<void>;
   signIn(email: string, password: string): Promise<void>;
   verifyCode(code: string): Promise<void>;
   unlock(password: string): Promise<void>;
@@ -74,7 +86,8 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
   const [status, setStatus] = useState<Status>("loading");
   const [session, setSession] = useState<Session | null>(null);
   const [vault, setVault] = useState<Vault | null>(null);
-  const [signedUp, setSignedUp] = useState<SignedUp | null>(null);
+  const [signedUp, setSignedUp] = useState<NewAccount | null>(null);
+  const accepted = useRef<Session | null>(null);
   const [pending, setPending] = useState<PendingLogin | null>(null);
   const [verified, setVerified] = useState<RecoveryVerifiedOut | null>(null);
   const [draft, setDraft] = useState<SignupDraft | null>(null);
@@ -83,6 +96,10 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
   useEffect(() => {
     void vaultStore.load().catch(() => null).then(async (v) => {
       setVault(v);
+      if (!v) {
+        const left = await unfinishedSetup.load(Date.now()).catch(() => null);
+        if (left) setSignedUp({ email: left.email, setup: left.setup, credentials: null });
+      }
       setStatus(v ? "locked" : "signed-out");
       // Signed out without a connection: the server has not heard yet, so the session is ended now.
       if (!v && (await kv.get(LOGOUT_WAITING))) {
@@ -106,6 +123,8 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
   const open = useCallback(async (s: Session) => {
     await vaultStore.save(s.vault);
     await kv.remove(LOGOUT_WAITING).catch(() => undefined); // this sign in replaced the old session
+    await unfinishedSetup.finished(s.vault.email).catch(() => undefined);
+    setSignedUp((left) => (left?.email === s.vault.email ? null : left));
     setVault(s.vault);
     setSession(s);
     setPending(null);
@@ -144,14 +163,22 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
           adminPublicKeyHex: ADMIN_PUBLIC_KEY,
           ...(code ? { recoveryCode: code } : {}),
         });
-        setSignedUp(done);
+        // Best effort: without it the setup still works as long as the app is not closed in between.
+        await unfinishedSetup.save(done.credentials.email, done.setup, Date.now()).catch(() => undefined);
+        accepted.current = null;
+        setSignedUp({ email: done.credentials.email, setup: done.setup, credentials: done.credentials });
         setDraft(null);
       },
-      async confirmSetup(code) {
+      async confirmSetup(code, password) {
         if (!signedUp) throw new Error("Start again from the first step");
-        const next = await finishLogin(api, await beginWith(api, signedUp.credentials), code);
-        setSignedUp(null);
+        const begun = signedUp.credentials ? await beginWith(api, signedUp.credentials) : await beginLogin(api, signedUp.email, password ?? "");
+        accepted.current = await finishLogin(api, begun, code);
+      },
+      async finishSetup() {
+        const next = accepted.current;
+        if (!next) throw new Error("Type the code from the app first");
         await open(next);
+        accepted.current = null;
       },
       async signIn(email, password) {
         setPending(await beginLogin(api, email, password));

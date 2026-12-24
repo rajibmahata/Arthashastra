@@ -1,7 +1,7 @@
 import { Link, useRouter } from "expo-router";
 import { useState } from "react";
 import { Platform, View } from "react-native";
-import { FormError, Icon, PrimaryButton, PrivacyNote, Screen, Text, TextField } from "../../components";
+import { FormError, Icon, PrimaryButton, InfoBanner, PrivacyNote, Screen, Text, TextField } from "../../components";
 import { useAuth } from "../../lib/auth-context";
 import { useSubmit } from "../../lib/use-submit";
 
@@ -51,6 +51,7 @@ export default function SignIn() {
       }
     >
       <View className="gap-4">
+        {auth.signedUp ? <InfoBanner text={`${auth.signedUp.email} still needs its authenticator.`} actionLabel="Finish setup" onAction={() => router.push("/setup-2fa")} /> : null}
         <TextField label="Email" icon="mail" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoComplete="email" />
         <View className="gap-1">
           <View className="items-end">

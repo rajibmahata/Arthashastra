@@ -5,11 +5,12 @@ Arthashastra keeps track of your money on your own phone. Follow these steps in 
 ## 1. Start
 
 - Create your account with your email and a strong password. Your password never leaves your device.
-- Set up an authenticator app (the app that shows a 6 digit code). You type that code when you sign in.
-- Save your recovery codes. Choose how to recover if you forget your password: with the admin, or with a 24 word code that only you hold.
+- Set up an authenticator app, which shows a new 6 digit code every 30 seconds. The app takes you through it: get the app, add your account with one tap (or by hand, or with a QR code), type the code. You type a code each time you sign in. If you leave in the middle, open the app again and carry on.
+- Save your backup codes. Each one gets you in once if you lose the phone. Choose how to recover if you forget your password: with the admin, or with a 24 word code that only you hold.
 
 ## 2. Add your money
 
+- Home offers two ways to begin: read your bank messages, or upload a bank statement. Your dashboard opens after that. Look around first shows it empty.
 - Android phone: allow Arthashastra to read bank messages. It looks only at messages from banks. One time codes and personal messages are dropped on the phone.
 - Bank statement: Sources, then Upload. A PDF, CSV or Excel file works. You do not need to add the account first: the bank and the last 4 digits are read from the top of the statement, and the account is added for you if it is new (you can keep, change or delete it in Accounts). If the statement does not say, or names a different account from the one you chose, the app asks before it imports anything. If the PDF has a password you type it each time. It is never saved.
 - The web address opens a public front page: what Arthashastra is, a Download for Android button with a QR code and the file fingerprint, why it is not on Google Play yet, and the data protection promises in short. Sign in is one tap away.

@@ -4,3 +4,7 @@ export const RAJIBLABS_URL = "https://rajiblabs.com/";
 /** Public pages on our own server, also given to Google Play (static files in apps/client/public). */
 export const PRIVACY_PATH = "/privacy.html";
 export const DELETE_ACCOUNT_PATH = "/delete-account.html";
+
+/** Google Authenticator, for the setup steps. */
+export const AUTHENTICATOR_PLAY_URL = "https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2";
+export const AUTHENTICATOR_APPLE_URL = "https://apps.apple.com/app/google-authenticator/id388497605";

@@ -23,9 +23,10 @@ describe("Google Play release settings", () => {
   });
 
   it("says what is read and sent before asking for messages, in house style", () => {
-    const text = [SMS_DISCLOSURE.title, ...SMS_DISCLOSURE.points].join(" ");
+    const text = [SMS_DISCLOSURE.title, SMS_DISCLOSURE.why, ...SMS_DISCLOSURE.points.flatMap((p) => [p.title, p.text])].join(" ");
     expect(text).toContain("SMS");
-    expect(text).toContain("payee name");
+    // Every fact Google Play asks for: what, whose, from when, in the background, what is sent, how it is kept.
+    for (const fact of ["payee name", "bank senders", "last 90 days", "even when the app is closed", "not sent to our server", "One time codes", "encrypted form"]) expect(text).toContain(fact);
     expect(text).not.toMatch(/['’]/);
   });
 });

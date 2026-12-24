@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- So the setup steps can open the authenticator app when it is on the phone. Android hides other apps otherwise. -->
+  <queries>
+    <package android:name="com.google.android.apps.authenticator2" />
+  </queries>
   <application>
     <!-- Only Android itself may send this (BROADCAST_SMS). Started once per text, never in between. -->
     <receiver

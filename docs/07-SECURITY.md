@@ -30,6 +30,7 @@ Goal: the server cannot read any financial data, even if fully stolen. Key desig
 | Rate limiting | Per IP and device; wrong passwords lock the account, also inside a session (password change, account delete) | slowapi |
 | Limits per account | Sync storage (`SYNC_QUOTA_MB`, 256), 50 devices, 20 wrapped keys | api |
 | Left alone | Locks after 5 minutes in the background (Android) or 15 idle minutes (web) | apps/client/lib/auto-lock.tsx |
+| Setup left in the middle | Authenticator key and backup codes stay in the Keystore backed store (web: the tab) until the setup ends, at most 7 days. No password, no DK (decision 019) | apps/client/lib/unfinished-setup.ts |
 | On the screen | Android: screenshots and the app switcher preview are blocked; alerts hide their text on a locked phone | plugins/screen-privacy.cjs, notifier.ts |
 | Password hashing cost | The app refuses a server that asks for less than its own setting | packages/core/src/auth |
 | Admin role | Signup makes only the first admin; others with `cli make-admin` on the server | arthashastra.cli |

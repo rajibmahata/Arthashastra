@@ -7,7 +7,7 @@ Requirements were checked on 22 December 2026. Google changes them often, so rea
 | listing.md | Store listing text |
 | data-safety.md | Data safety, financial features and other app content forms |
 | sms-declaration.md | SMS permission declaration and review video |
-| graphics/ | Icon 512, feature graphic 1024x500, phone screenshots (invented demo data) |
+| graphics/ | Icon 512, feature graphic 1024x500, phone screenshots (invented demo data). Order and alt text are in listing.md; made by `apps/client/scripts/play-graphics.mjs` |
 
 ## Build
 ```

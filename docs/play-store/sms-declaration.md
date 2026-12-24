@@ -11,10 +11,10 @@ The store description must keep saying the app reads bank SMS, since it is the c
 
 ## Review video (30 to 60 seconds, unlisted link)
 Record on a phone with a test account and made up messages:
-1. Sign in and open Sources and security.
-2. Tap Allow on bank messages. Show the whole disclosure, then tap I agree.
+1. Sign in with a new account. On Home, tap Turn on bank messages (later it is under Sources and security, Allow).
+2. Show the whole disclosure, then tap I agree, continue.
 3. Accept the Android permission.
-4. Show the message count, then Activity with the recorded transaction.
+4. Show Your dashboard is ready, then Activity with the recorded transaction.
 
 ## If refused
 Ship a Play build without the two SMS permissions (statement upload and manual entry), and keep SMS in the direct APK.

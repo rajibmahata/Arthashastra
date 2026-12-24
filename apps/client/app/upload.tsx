@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { runPipeline } from "@arthashastra/core/src/agents/pipeline";
@@ -7,10 +7,12 @@ import { importPaymentList } from "@arthashastra/core/src/agents/payment-list";
 import { importCas, importExcel, proposeExcel, saveMapping, savedMapping, NoMapping } from "@arthashastra/core/src/agents/portfolio";
 import { AccountMismatch, importStatement, NeedAccount } from "@arthashastra/core/src/agents/statement";
 import { accountList } from "@arthashastra/core/src/views/index";
-import { Card, FilterChips, FormError, HeroChip, Icon, IconTile, InfoBanner, PrimaryButton, SecondaryButton, SubScreen, Text, TextField, ToggleRow } from "../components";
+import { Card, DashboardReady, FilterChips, FormError, HeroChip, Icon, IconTile, InfoBanner, PrimaryButton, SecondaryButton, StatementGuide, SubScreen, Text, TextField, ToggleRow } from "../components";
 import { pickNamedFile, useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
+import { firstLook } from "../lib/first-look";
 import { formatDay, formatINR } from "../lib/format";
+import { smsSupported } from "../lib/sms";
 
 /** What the file is said to be. "any": the app finds out. */
 type Kind = "any" | "statement" | "cas" | "payments" | "excel";
@@ -72,13 +74,17 @@ const none = { show: () => undefined };
 
 /** One form for each kind of file, so nothing chosen for one is carried over to another. */
 export default function Upload() {
-  const params = useLocalSearchParams<{ kind?: string }>();
+  const params = useLocalSearchParams<{ kind?: string; guide?: string }>();
   const kind: Kind = KINDS.find((k) => k === params.kind) ?? "statement";
-  return <UploadForm key={kind} asked={kind} />;
+  return <UploadForm key={kind} asked={kind} guided={params.guide === "1"} />;
 }
 
-function UploadForm({ asked }: { asked: Kind }) {
+/** `guided`: the first upload. It starts with how to get the file, and ends at the dashboard. */
+function UploadForm({ asked, guided }: { asked: Kind; guided: boolean }) {
   const device = useDevice();
+  const router = useRouter();
+  const [guide, setGuide] = useState(guided);
+  const { data: look } = useView((db) => firstLook(db));
   const { data: accounts } = useView((db) => accountList(db));
   const [file, setFile] = useState<{ bytes: Uint8Array; name: string } | null>(null);
   const [found, setFound] = useState<FileKind | null>(null);
@@ -226,8 +232,31 @@ function UploadForm({ asked }: { asked: Kind }) {
       }
     });
 
+  const back = guided ? "/" : "/sources";
+  const open = (path: string) => (): void => router.replace(path as never);
+  if (guide)
+    return (
+      <SubScreen title="Get the file from your bank" back={back}>
+        <StatementGuide
+          phone={smsSupported}
+          onChoose={() =>
+            void pickNamedFile(ACCEPT).then((f) => {
+              if (!f) return;
+              choose(f);
+              setGuide(false);
+            })
+          }
+        />
+      </SubScreen>
+    );
+  if (guided && result && more === 0 && (kind === "statement" || kind === "payments") && look && look.payments > 0)
+    return (
+      <SubScreen title="Your dashboard is ready" back="/">
+        <DashboardReady look={look} onOpen={open("/")} onAccounts={open("/accounts")} onAlerts={open("/notifications")} />
+      </SubScreen>
+    );
   return (
-    <SubScreen title={TITLE[asked]}>
+    <SubScreen title={guided ? "Upload a bank statement" : TITLE[asked]} back={back}>
       {result ? (
         <>
           <InfoBanner tone="success" text={asked === "any" && found ? `Read as ${FOUND_WORDS[found]}. Your records are updated` : "Done. Your records are updated"} />
@@ -242,16 +271,17 @@ function UploadForm({ asked }: { asked: Kind }) {
             ))}
           </Card>
           {more > 0 ? <SecondaryButton label="Read the next account in this file" onPress={nextAccount} /> : null}
-          <PrimaryButton label="Upload another file" onPress={again} />
+          {guided ? <PrimaryButton label="See my dashboard" onPress={open("/")} /> : null}
+          {guided ? <SecondaryButton label="Upload another file" onPress={again} /> : <PrimaryButton label="Upload another file" onPress={again} />}
         </>
       ) : (
         <>
           <View className="gap-3 overflow-hidden rounded-xl bg-primary-container p-5">
             <Text variant="title-lg" className="text-on-primary-container">
-              {TITLE[asked]}
+              {guided ? "Almost there" : TITLE[asked]}
             </Text>
             <Text variant="body-md" className="text-on-primary-container">
-              {HELP[asked]}
+              {guided ? "Check the file below, then tap Read the file. If the file has a password, turn on the switch and type it." : HELP[asked]}
             </Text>
             <HeroChip text="Read once, never kept on the server" />
           </View>

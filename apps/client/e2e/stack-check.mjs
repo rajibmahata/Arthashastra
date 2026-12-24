@@ -41,6 +41,7 @@ try {
   const res = await page.goto(base, { waitUntil: "networkidle" });
   const csp = res?.headers()["content-security-policy"];
   if (!csp) throw new Error("the page came without a Content-Security-Policy header");
+  await page.getByRole("button", { name: "Sign in" }).first().click();
   await heading("Welcome back");
   await page.getByRole("link", { name: "Create account" }).click();
   await heading("Create your account");
@@ -52,11 +53,16 @@ try {
   await heading("How should we help you recover?");
   await page.getByRole("radio", { name: /Admin can help me recover/ }).click();
   await press("Continue"); // Argon2id and the key wrapping run here (WebAssembly)
-  await heading("Set up your authenticator");
+  await heading("Get a code app");
+  await press("I already have it");
+  await press("It did not open. Show me by hand");
   const secret = (await page.getByLabel("Authenticator key").innerText()).trim();
+  await press("I can see a code");
   await fill("Code from the app", totp(secret));
-  await press("Finish");
-  await heading("Home"); // the device database (sql.js, WebAssembly) opened and the first sync ran
+  await press("Check my code");
+  await page.getByRole("checkbox", { name: "I have saved my codes" }).click();
+  await press("Finish and open the app");
+  await heading("Let us add your payments"); // the device database (sql.js, WebAssembly) opened and the first sync ran
   await page.waitForTimeout(1500);
   console.log("signed up and reached Home with the policy in place");
 } catch (e) {
