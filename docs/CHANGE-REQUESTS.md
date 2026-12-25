@@ -81,3 +81,4 @@ Before real users: replace the admin recovery key pair and passphrase; back up t
 offline places; decide whether signup reads as open (`ALLOW_SIGNUP`); real iPhone pass; offsite backup; accuracy gate needs 200 or more
 labelled transactions.
 | CR-071 | 2026-12-25 | Shorten what the privacy page says about payment details and uploaded files, since the server does not store them | In review. Kept one short line that they are sent and not stored, because Google Play and the policy itself must say what leaves the device | #81 |
+| CR-072 | 2026-12-25 | Public pages designed like the welcome page, not plain HTML, and always saying that data is encrypted | In review. The pages say what is encrypted and that payment details and files sent for sorting are not stored | #81 |

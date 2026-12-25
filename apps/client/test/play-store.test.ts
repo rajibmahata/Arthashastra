@@ -23,10 +23,11 @@ describe("Google Play release settings", () => {
     for (const path of paths) {
       const page = read(`public${path}`);
       expect(page).toContain("Arthashastra");
-      expect(page.slice(page.indexOf("<main>"))).not.toMatch(/['’]/);
+      expect(page.slice(page.indexOf("<main"))).not.toMatch(/['’]/);
       expect(page).toContain("tel:+918420249020");
       expect(page).toContain("mailto:rajibmahata143@outlook.com");
       for (const other of paths) expect(page).toContain(`href="${other}"`);
+      expect(page).toContain("Your data is encrypted");
     }
   });
 
