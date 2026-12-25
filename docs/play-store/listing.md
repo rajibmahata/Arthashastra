@@ -24,10 +24,12 @@ Getting started
 
 No ads. No loans. No investment advice. Arthashastra is not a bank and is not linked to any bank or government body.
 
-**Category**: Finance. **Contact website**: https://arthashastras.com/support.html. **Support email**: choose a public one (required).
+**Category**: Finance. **Contact website**: https://arthashastras.com/support.html. **Support email**: rajibmahata143@outlook.com.
 **Privacy policy**: https://arthashastras.com/privacy.html
 **Account deletion**: https://arthashastras.com/delete-account.html
 **Terms of use**: https://arthashastras.com/terms.html
+**About**: https://arthashastras.com/about.html
+**Contact phone** (optional in Play Console): +91 84202 49020
 
 ## Pictures
 In this order. The words are the ones the app shows when it is first opened. Alt text is at most 140 characters.

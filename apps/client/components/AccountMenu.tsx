@@ -9,6 +9,7 @@ import { useThemeChoice } from "../lib/theme-choice";
 import { SecondaryButton } from "./Buttons";
 import { Sheet } from "./Chrome";
 import { FilterChips } from "./Inputs";
+import { LegalLinks } from "./LegalLinks";
 import { NavRow } from "./Rows";
 import { SignOutPanel } from "./SignOut";
 import { Text } from "./Text";
@@ -69,6 +70,7 @@ export function AccountMenu({ visible, onClose }: { visible: boolean; onClose: (
             selected={theme.choice}
             onSelect={theme.setChoice}
           />
+          <LegalLinks center />
           <View className="flex-row gap-3">
             <View className="flex-1">
               <SecondaryButton label="Lock now" icon="lock" onPress={() => { close(); auth.lock(); }} />
