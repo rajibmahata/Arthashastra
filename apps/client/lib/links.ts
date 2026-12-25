@@ -17,6 +17,6 @@ export const PUBLIC_PAGES: [string, string][] = [
   ["About", ABOUT_PATH],
   ["Privacy", PRIVACY_PATH],
   ["Terms", TERMS_PATH],
-  ["Help and contact", SUPPORT_PATH],
+  ["Help", SUPPORT_PATH],
   ["Delete account", DELETE_ACCOUNT_PATH],
 ];
