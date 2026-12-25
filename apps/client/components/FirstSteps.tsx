@@ -12,6 +12,7 @@ import { Icon, type IconName } from "./Icon";
 import { Rupee } from "./IntroArt";
 import { Spinner } from "./Loader";
 import { NavRow } from "./Rows";
+import { SecurityTicks } from "./PrivacyBar";
 import { PrivacyNote } from "./Screen";
 import { IconTile, StatusChip } from "./ScreenParts";
 import { GuideStep, TickLine } from "./SetupParts";
@@ -159,6 +160,7 @@ export function SmsAsk({ onAgree, onDecline, onPolicy }: { onAgree: () => void; 
       <Text variant="body-md" className="text-on-surface-variant">
         {SMS_DISCLOSURE.why}
       </Text>
+      <SecurityTicks where="messages" />
       <Card>
         <View className="gap-4">
           {SMS_DISCLOSURE.points.map((p) => (
@@ -240,7 +242,7 @@ export function SmsReading({ at }: { at: 1 | 2 | 3 }) {
           ))}
         </View>
       </Card>
-      <PrivacyNote icon="lock" text="The message text stays on this phone." />
+      <SecurityTicks where="messages" />
     </>
   );
 }

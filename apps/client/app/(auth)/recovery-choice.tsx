@@ -99,7 +99,7 @@ export default function RecoveryChoice() {
       <View accessibilityRole="radiogroup" className="gap-3">
         <Option
           title="Admin can help me recover"
-          text={auth.adminKeySet ? "The admin can restore your access after checking it is you. The admin still cannot read your data." : "Not available on this server yet. The admin recovery key is not set up."}
+          text={auth.adminKeySet ? "The admin can restore your access after checking it is you, with a recovery key that is kept offline." : "Not available on this server yet. The admin recovery key is not set up."}
           selected={mode === "admin"}
           disabled={!auth.adminKeySet}
           onPress={() => setMode("admin")}

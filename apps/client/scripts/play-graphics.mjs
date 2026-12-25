@@ -44,7 +44,7 @@ const SCREENS = [
   ["phone-2-activity", "activity", "It fills itself in from bank messages"],
   ["phone-3-statement", "statement", "Or upload a bank statement"],
   ["phone-4-recurring", "recurring", "See bills before they are due"],
-  ["phone-5-private", "private", "Only you can open your records"],
+  ["phone-5-private", "private", "Your records are locked with your password"],
 ];
 for (const [name, file, caption] of SCREENS)
   await draw(

@@ -143,7 +143,7 @@ function LockArt() {
           <View className="flex-1 flex-row items-end justify-center gap-1.5 pb-1">
             <Icon name="fingerprint" size={20} tone="primary" />
             <Text variant="label-md" className="text-primary">
-              Only you
+              Locked
             </Text>
           </View>
         </View>
