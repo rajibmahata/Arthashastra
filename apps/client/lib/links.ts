@@ -6,6 +6,7 @@ export const PRIVACY_PATH = "/privacy.html";
 export const DELETE_ACCOUNT_PATH = "/delete-account.html";
 export const TERMS_PATH = "/terms.html";
 export const SUPPORT_PATH = "/support.html";
+export const ABOUT_PATH = "/about.html";
 
 /** Google Authenticator, for the setup steps. */
 export const AUTHENTICATOR_PLAY_URL = "https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2";

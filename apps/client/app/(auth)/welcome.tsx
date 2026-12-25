@@ -7,7 +7,7 @@ import { Card, Icon, IconTile, QrCode, StatusChip, Text, type IconName, type Til
 import { useTheme } from "../../design/theme";
 import { APK_URL, useApk, useApkDetails, type ApkStatus } from "../../lib/apk";
 import { API_URL } from "../../lib/config";
-import { DELETE_ACCOUNT_PATH, PRIVACY_PATH, RAJIBLABS_URL, SUPPORT_PATH, TERMS_PATH } from "../../lib/links";
+import { ABOUT_PATH, DELETE_ACCOUNT_PATH, PRIVACY_PATH, RAJIBLABS_URL, SUPPORT_PATH, TERMS_PATH } from "../../lib/links";
 
 // Copy on this page follows the house style: no apostrophes, and nothing the app does not do.
 const STEPS = [
@@ -43,6 +43,7 @@ const FAQ = [
 
 /** The public pages (static files on the same site as this page) and the maker. */
 const FOOTER_LINKS: [string, string][] = [
+  ["About", `${API_URL}${ABOUT_PATH}`],
   ["Privacy", `${API_URL}${PRIVACY_PATH}`],
   ["Terms", `${API_URL}${TERMS_PATH}`],
   ["Help and contact", `${API_URL}${SUPPORT_PATH}`],
