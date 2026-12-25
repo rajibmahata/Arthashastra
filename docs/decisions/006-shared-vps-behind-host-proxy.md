@@ -4,7 +4,7 @@ Status: proposed (2026-12-15)
 
 ## Context
 The owner VPS (`167.86.102.41`) already serves the learnzzy site on 80 and 443. The app
-goes on the subdomain `arthashastra.learnzzy.com`. The default compose stack publishes its
+goes on a subdomain of the learnzzy site (moved to its own domain by ADR 020). The default compose stack publishes its
 own Caddy on 80 and 443, which would clash.
 
 ## Decision
