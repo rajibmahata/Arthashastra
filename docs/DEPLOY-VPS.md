@@ -1,6 +1,6 @@
 # Deploy on the shared VPS (arthashastras.com)
 
-Moving a server that already runs at `arthashastra.learnzzy.com`: follow `docs/runbooks/change-domain.md` instead of steps 1 to 6.
+Moving a server that ran at an older address: follow `docs/runbooks/change-domain.md` instead of steps 1 to 6.
 
 Target: VPS `167.86.102.41`, which already serves the learnzzy site on ports 80 and 443.
 Arthashastra runs as its own Docker Compose stack. Its Caddy listens on `127.0.0.1:8088`

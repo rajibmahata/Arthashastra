@@ -1,10 +1,10 @@
 # Move the site to arthashastras.com
 
-From `arthashastra.learnzzy.com` to `arthashastras.com`, on the same VPS. Do the steps in order. The old address keeps working until step 6.
+From `arthashastra.learnzzy.com` to `arthashastras.com`, on the same VPS. The old address is removed at the end. Do the steps in order.
 
 **Two things to know first**
 - A browser keeps the data of each address apart. At the new address you sign in again and your synced data comes back. A change that was not sent before the move stays behind in the old address, so step 5 comes before step 6.
-- Phone apps built before the move have the old address inside. They keep working as long as the old address answers `/api`, so keep its DNS record and its certificate.
+- **Phone apps built before the move stop working** once the old address is gone, because it is built into them. Build and publish a new app first (step 7), or accept that installed apps stay offline until then. Data on the phone is not lost.
 
 Nothing in the database changes. Passwords and authenticator codes stay the same. The app has no passkey screens; a passkey made for the old address would have to be made again.
 
@@ -17,12 +17,11 @@ At the company where you bought `arthashastras.com`, open the DNS settings. Remo
 | A | `www` | `167.86.102.41` | 300 |
 
 With Cloudflare, set both to DNS only (grey cloud). Leave no AAAA record, unless it is the IPv6 address of this server.
-Do not touch the `arthashastra` record of `learnzzy.com`.
 
-Wait until both of these show `167.86.102.41`:
+Wait until both of these show only `167.86.102.41`:
 ```sh
-nslookup arthashastras.com
-nslookup www.arthashastras.com
+nslookup arthashastras.com 8.8.8.8
+nslookup www.arthashastras.com 8.8.8.8
 ```
 
 ## 2. New site and certificate (on the VPS)
@@ -33,7 +32,7 @@ sudo ln -s /etc/nginx/sites-available/arthashastras /etc/nginx/sites-enabled/art
 sudo nginx -t && sudo systemctl reload nginx
 sudo certbot --nginx -d arthashastras.com -d www.arthashastras.com --redirect
 ```
-The new file is called `arthashastras`, with an s at the end. The old one, `arthashastra`, stays as it is for now.
+The new file is called `arthashastras`, with an s at the end. Let's Encrypt pauses a name for an hour after 5 failed tries, so fix DNS before you repeat this.
 
 ## 3. Settings and deploy (on the VPS)
 ```sh
@@ -41,7 +40,7 @@ sed -i \
   -e 's#^APP_DOMAIN=.*#APP_DOMAIN=arthashastras.com#' \
   -e 's#^RP_ID=.*#RP_ID=arthashastras.com#' \
   -e 's#^RP_ORIGIN=.*#RP_ORIGIN=https://arthashastras.com#' \
-  -e 's#^ALLOWED_ORIGINS=.*#ALLOWED_ORIGINS=https://arthashastras.com,https://arthashastra.learnzzy.com#' \
+  -e 's#^ALLOWED_ORIGINS=.*#ALLOWED_ORIGINS=https://arthashastras.com#' \
   infra/vps/vps.env
 sh infra/vps/deploy.sh
 ```
@@ -53,26 +52,19 @@ Open https://arthashastras.com and sign in. https://www.arthashastras.com must l
 ## 5. Sync every browser
 In each browser where you used the old address: open it, unlock, and wait until nothing is left to send. Then sign in at the new address and check that the latest payments are there. If you added the site to a home screen, remove it and add the new one.
 
-## 6. Send the old address to the new one (on the VPS)
+## 6. Remove the old address (on the VPS and at the DNS provider)
 ```sh
-sudo cp /etc/nginx/sites-available/arthashastra /etc/nginx/sites-available/arthashastra.before-move
-sudo cp infra/vps/nginx-old-address.conf /etc/nginx/sites-available/arthashastra
+sudo rm /etc/nginx/sites-enabled/arthashastra
 sudo nginx -t && sudo systemctl reload nginx
 sh infra/vps/check.sh post
 ```
-If `nginx -t` fails, nothing has changed for visitors. Copy the `.before-move` file back.
-
-To check from any computer:
-```sh
-curl -sI https://arthashastra.learnzzy.com/ | grep -i location      # https://arthashastras.com/
-curl -s  https://arthashastra.learnzzy.com/api/v1/health            # still answers
-```
+The old site file stays in `/etc/nginx/sites-available/arthashastra` as a copy; delete it too if you like. Then delete the `A` record `arthashastra` at the learnzzy.com DNS provider. The certificate for the old address renews on its own until you run `sudo certbot delete --cert-name arthashastra.learnzzy.com`.
 
 ## 7. The Android app and Google Play
-- The build scripts now put the new address in the app. Build only after step 4 works.
+- The build scripts already put the new address in the app. Build only after step 4 works.
 - Raise `android.versionCode` in `apps/client/app.json` if the current one was already uploaded or shared.
-- Open the old app and let it sync before you install the new one. The sign in belongs to the old address, so on the new app sign out once and sign in again (Security). Your data stays on the phone.
-- In Play Console change the privacy policy to `https://arthashastras.com/privacy.html` and the account deletion link to `https://arthashastras.com/delete-account.html`. The old links lead there too.
+- An installed old app cannot reach the server. After the update it opens with the data still on the phone: sign out once and sign in again (Security).
+- In Play Console change the privacy policy to `https://arthashastras.com/privacy.html` and the account deletion link to `https://arthashastras.com/delete-account.html`.
 
 ## Going back
-Copy `arthashastra.before-move` back over the old site file, set the four values of step 3 to the old address, reload nginx and deploy.
+Link the old site file again (`sudo ln -s /etc/nginx/sites-available/arthashastra /etc/nginx/sites-enabled/`), restore the DNS record, set the four values of step 3 to the old address, reload nginx and deploy.

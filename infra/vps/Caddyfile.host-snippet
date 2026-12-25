@@ -12,18 +12,3 @@ arthashastras.com {
 www.arthashastras.com {
 	redir https://arthashastras.com{uri} permanent
 }
-
-# The old address: only once every browser has synced (docs/runbooks/change-domain.md). /api stays for older phone apps.
-# arthashastra.learnzzy.com {
-# 	handle /api/* {
-# 		request_body {
-# 			max_size 20MB
-# 		}
-# 		reverse_proxy 127.0.0.1:8088 {
-# 			header_up X-Forwarded-For {remote_host}
-# 		}
-# 	}
-# 	handle {
-# 		redir https://arthashastras.com{uri} 302
-# 	}
-# }
