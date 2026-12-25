@@ -25,7 +25,7 @@ Follow `docs/runbooks/android-release.md`. In short, in Git Bash:
 
 ```
 cd apps/client
-EXPO_PUBLIC_API_URL=https://arthashastra.learnzzy.com bash scripts/build-android-release.sh
+EXPO_PUBLIC_API_URL=https://arthashastras.com bash scripts/build-android-release.sh
 ```
 
 The script prints the signer. It must show `CN=Arthashastra` and not "Android Debug". The signer SHA-256 of our key starts `6e1d30d4`. Use the same key every time, or phones will refuse the update.
@@ -69,14 +69,14 @@ Copy the APK first, then the `.sha256`. The site shows the download only when th
 From any computer:
 
 ```
-curl -sI https://arthashastra.learnzzy.com/downloads/arthashastra.apk | head -5
-curl -s  https://arthashastra.learnzzy.com/downloads/arthashastra.apk.sha256
+curl -sI https://arthashastras.com/downloads/arthashastra.apk | head -5
+curl -s  https://arthashastras.com/downloads/arthashastra.apk.sha256
 ```
 
 - The first must say `200` and a size of about 70 MB. If it says `404`, the file is in the wrong folder. If the size is about 1.6 KB, it is a web page and not the app.
 - The second must print the same fingerprint as in step 2.
 
-Then open https://arthashastra.learnzzy.com on a phone. The **Download for Android** button and the QR code should show. Download, allow installs from this source when Android asks, and install.
+Then open https://arthashastras.com on a phone. The **Download for Android** button and the QR code should show. Download, allow installs from this source when Android asks, and install.
 
 No restart is needed. The web container reads the folder directly. The 404 rule and the download file name come from the current `infra/web/Caddyfile`, so run `git pull && sh infra/vps/deploy.sh` once if the VPS was deployed before PR #50 was merged.
 

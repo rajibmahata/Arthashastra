@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  EXPO_PUBLIC_API_URL: https://arthashastra.learnzzy.com
+  EXPO_PUBLIC_API_URL: https://arthashastras.com
   CI: "1"
 
 jobs:

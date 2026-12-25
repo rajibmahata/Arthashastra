@@ -95,13 +95,21 @@ except Exception as e:
 " 2>&1 | tail -1)"
     [ "$out" = "ok" ] && pass "SMTP login works from inside the API container" || fail "SMTP login from the API container failed: $out (wrong password, port or security setting; compose must pass SMTP_PASSWORD)"
   fi
-  site="/etc/nginx/sites-enabled/arthashastra"
-  if [ -r "$site" ]; then
-    grep -qE '^[[:space:]]*proxy_request_buffering[[:space:]]+off;' "$site" && grep -qE '^[[:space:]]*client_body_buffer_size[[:space:]]+20m;' "$site" \
-      && pass "nginx streams uploads to the app (nothing written to /var/lib/nginx/body)" \
-      || fail "nginx site $site lacks proxy_request_buffering off or client_body_buffer_size 20m: uploads and PDF passwords can be written to disk. Add the three lines marked uploads in infra/vps/nginx-arthashastra.conf to that file (certbot edited it, so do not copy over it), then sudo nginx -t and reload"
-  elif command -v nginx >/dev/null 2>&1; then
-    warn "cannot read $site: check by hand that it has proxy_request_buffering off and client_body_buffer_size 20m"
+  # arthashastras is the site file of the current address, arthashastra that of the old one.
+  seen=0
+  for site in /etc/nginx/sites-enabled/arthashastras /etc/nginx/sites-enabled/arthashastra; do
+    [ -e "$site" ] || continue
+    seen=1
+    if [ ! -r "$site" ]; then
+      warn "cannot read $site: check by hand that it has proxy_request_buffering off and client_body_buffer_size 20m"
+    elif grep -qE '^[[:space:]]*proxy_request_buffering[[:space:]]+off;' "$site" && grep -qE '^[[:space:]]*client_body_buffer_size[[:space:]]+20m;' "$site"; then
+      pass "nginx streams uploads to the app in $site (nothing written to /var/lib/nginx/body)"
+    else
+      fail "nginx site $site lacks proxy_request_buffering off or client_body_buffer_size 20m: uploads and PDF passwords can be written to disk. Add the three lines marked uploads in infra/vps/nginx-arthashastra.conf to that file (certbot edited it, so do not copy over it), then sudo nginx -t and reload"
+    fi
+  done
+  if [ "$seen" = 0 ] && command -v nginx >/dev/null 2>&1; then
+    warn "no Arthashastra site found in /etc/nginx/sites-enabled: check by hand that yours has proxy_request_buffering off and client_body_buffer_size 20m"
   fi
   if curl -sf -m 10 "https://${APP_DOMAIN}/api/v1/health" >/dev/null 2>&1; then
     pass "public https://${APP_DOMAIN} answers"

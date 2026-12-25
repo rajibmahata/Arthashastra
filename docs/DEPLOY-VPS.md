@@ -1,8 +1,10 @@
-# Deploy on the shared VPS (arthashastra.learnzzy.com)
+# Deploy on the shared VPS (arthashastras.com)
+
+Moving a server that already runs at `arthashastra.learnzzy.com`: follow `docs/runbooks/change-domain.md` instead of steps 1 to 6.
 
 Target: VPS `167.86.102.41`, which already serves the learnzzy site on ports 80 and 443.
 Arthashastra runs as its own Docker Compose stack. Its Caddy listens on `127.0.0.1:8088`
-only, and the host reverse proxy that already serves learnzzy adds the subdomain and its
+only, and the host reverse proxy that already serves learnzzy adds this address and its
 TLS certificate. Nothing of the learnzzy site changes. Why: ADR 006.
 
 ```
@@ -13,13 +15,14 @@ browser --https--> host nginx / host Caddy (learnzzy + arthashastra vhosts, TLS)
 
 ## 1. DNS
 
-At the DNS provider of `learnzzy.com`, add:
+At the DNS provider of `arthashastras.com`, add:
 
 | Type | Name | Value | TTL |
 | --- | --- | --- | --- |
-| A | `arthashastra` | `167.86.102.41` | 300 |
+| A | `@` | `167.86.102.41` | 300 |
+| A | `www` | `167.86.102.41` | 300 |
 
-Check from any machine: `nslookup arthashastra.learnzzy.com` returns `167.86.102.41`.
+Check from any machine: `nslookup arthashastras.com` returns `167.86.102.41`.
 If the domain is behind Cloudflare, set the record to DNS only (grey cloud) until the
 certificate is issued.
 
@@ -84,10 +87,10 @@ Keep `ALLOW_SIGNUP=true` until the account you want exists, or signup shows an e
 **If nginx owns 80/443** (most likely):
 
 ```sh
-sudo cp infra/vps/nginx-arthashastra.conf /etc/nginx/sites-available/arthashastra
-sudo ln -s /etc/nginx/sites-available/arthashastra /etc/nginx/sites-enabled/arthashastra
+sudo cp infra/vps/nginx-arthashastra.conf /etc/nginx/sites-available/arthashastras
+sudo ln -s /etc/nginx/sites-available/arthashastras /etc/nginx/sites-enabled/arthashastras
 sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d arthashastra.learnzzy.com --redirect
+sudo certbot --nginx -d arthashastras.com -d www.arthashastras.com --redirect
 ```
 
 **Already installed before 2026-12-19 (CR-049):** nginx was writing uploads (statements, CAS, Excel and the
@@ -153,7 +156,7 @@ and the `type` in the answer; `docker compose ... logs api` shows the server sid
 
 ## 7. Create the owner account
 
-Open `https://arthashastra.learnzzy.com` and sign up. Signup closes after the first
+Open `https://arthashastras.com` and sign up. Signup closes after the first
 account (`ALLOW_SIGNUP=false`). To let testers in later, set `ALLOW_SIGNUP=true` in
 `infra/vps/vps.env` and run `deploy.sh` again.
 
@@ -166,7 +169,7 @@ cd /opt/arthashastra && git pull && sh infra/vps/deploy.sh
 ## Notes
 
 - Another admin later: `docker compose --env-file infra/vps/vps.env -f infra/docker-compose.yml -f infra/docker-compose.vps.yml exec api python -m arthashastra.cli make-admin`, then type the email.
-- Passkeys are bound to `arthashastra.learnzzy.com` (RP_ID). Moving to another domain
+- Passkeys are bound to `arthashastras.com` (RP_ID). Moving to another domain
   means enrolling passkeys again.
 - Postgres is never published. Only `127.0.0.1:8088` is opened, and only on loopback.
 - The host proxy must overwrite `X-Forwarded-For` with the client address (the nginx

@@ -6,7 +6,7 @@
 
 Arthashastra shows what came in, what went out and what is left this month. It fills itself in from bank messages and statements, sorts every payment, and keeps your records on your own devices. It is an Android app, with a web version for a laptop.
 
-Website: https://arthashastra.learnzzy.com
+Website: https://arthashastras.com
 
 <p>
   <img src="docs/play-store/graphics/phone-1-home.png" width="200" alt="Home: what is left this month, income, spending and investments">
