@@ -80,3 +80,4 @@ https://github.com/rajibmahata/Arthashastra/pull/N. Secrets and personal data ne
 Before real users: replace the admin recovery key pair and passphrase; back up the Android signing key folder and the admin key folder in two
 offline places; decide whether signup reads as open (`ALLOW_SIGNUP`); real iPhone pass; offsite backup; accuracy gate needs 200 or more
 labelled transactions.
+| CR-071 | 2026-12-25 | Shorten what the privacy page says about payment details and uploaded files, since the server does not store them | In review. Kept one short line that they are sent and not stored, because Google Play and the policy itself must say what leaves the device | |
