@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ABOUT_PATH, DELETE_ACCOUNT_PATH, PRIVACY_PATH, SUPPORT_PATH, TERMS_PATH } from "../lib/links";
+import { ABOUT_PATH, DELETE_ACCOUNT_PATH, PRIVACY_PATH, PUBLIC_PAGES, SUPPORT_PATH, TERMS_PATH } from "../lib/links";
 import { SMS_DISCLOSURE } from "../lib/sms-disclosure";
 
 const read = (path: string): string => readFileSync(join(__dirname, "..", path), "utf8");
@@ -28,6 +28,10 @@ describe("Google Play release settings", () => {
       expect(page).toContain("mailto:rajibmahata143@outlook.com");
       for (const other of paths) expect(page).toContain(`href="${other}"`);
     }
+  });
+
+  it("lists every public page in the footer", () => {
+    expect(PUBLIC_PAGES.map(([, path]) => path)).toEqual([ABOUT_PATH, PRIVACY_PATH, TERMS_PATH, SUPPORT_PATH, DELETE_ACCOUNT_PATH]);
   });
 
   it("says what is read and sent before asking for messages, in house style", () => {

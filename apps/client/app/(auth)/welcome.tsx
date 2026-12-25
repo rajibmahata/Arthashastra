@@ -3,11 +3,10 @@ import { useRef, useState, type ReactNode } from "react";
 import { Linking, Pressable, ScrollView, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { Card, Icon, IconTile, QrCode, StatusChip, Text, type IconName, type TileTone } from "../../components";
+import { Card, Icon, IconTile, QrCode, StatusChip, Text, type IconName, type TileTone, LegalLinks } from "../../components";
 import { useTheme } from "../../design/theme";
 import { APK_URL, useApk, useApkDetails, type ApkStatus } from "../../lib/apk";
-import { API_URL } from "../../lib/config";
-import { ABOUT_PATH, DELETE_ACCOUNT_PATH, PRIVACY_PATH, RAJIBLABS_URL, SUPPORT_PATH, TERMS_PATH } from "../../lib/links";
+import { RAJIBLABS_URL } from "../../lib/links";
 
 // Copy on this page follows the house style: no apostrophes, and nothing the app does not do.
 const STEPS = [
@@ -39,16 +38,6 @@ const FAQ = [
   { q: "Does it read my one time codes or personal messages?", a: "Bank messages are read on your phone only to find money messages. One time codes and personal messages are dropped, never stored and never sent." },
   { q: "Does it tell me what to invest in?", a: "No. It helps you budget and plan cash flow. It never gives investment advice." },
   { q: "How do I delete everything?", a: "In the app, open Sources and security and choose Delete account. It removes your account and wipes the data on that device." },
-];
-
-/** The public pages (static files on the same site as this page) and the maker. */
-const FOOTER_LINKS: [string, string][] = [
-  ["About", `${API_URL}${ABOUT_PATH}`],
-  ["Privacy", `${API_URL}${PRIVACY_PATH}`],
-  ["Terms", `${API_URL}${TERMS_PATH}`],
-  ["Help and contact", `${API_URL}${SUPPORT_PATH}`],
-  ["Delete account", `${API_URL}${DELETE_ACCOUNT_PATH}`],
-  ["rajiblabs.com", RAJIBLABS_URL],
 ];
 
 function Heading({ kicker, title, text }: { kicker: string; title: string; text?: string }) {
@@ -553,15 +542,7 @@ export default function Welcome() {
           <Text variant="body-sm" className="text-on-surface-variant">
             A product of RajibLabs. It helps you budget and plan cash flow. It is not investment advice.
           </Text>
-          <View className="flex-row flex-wrap items-center gap-x-5">
-            {FOOTER_LINKS.map(([label, url]) => (
-              <Pressable key={label} accessibilityRole="link" onPress={() => void Linking.openURL(url)} className="min-h-[44px] justify-center">
-                <Text variant="label-lg" className="text-primary">
-                  {label}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+          <LegalLinks maker />
         </View>
       </ScrollView>
     </View>

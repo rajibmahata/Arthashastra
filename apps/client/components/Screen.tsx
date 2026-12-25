@@ -3,6 +3,7 @@ import { View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, type IconName } from "./Icon";
 import { KeyboardScroll } from "./KeyboardScroll";
+import { LegalLinks } from "./LegalLinks";
 import { Text } from "./Text";
 
 const TRUST = [
@@ -74,6 +75,7 @@ export function Screen({ title, subtitle, step, children, footer, sideTitle, sid
       </View>
       {children}
       {footer ? <View className="pt-2">{footer}</View> : null}
+      <LegalLinks center />
     </View>
   );
   if (wide) {

@@ -3,6 +3,7 @@ export * from "./Cards";
 export * from "./Chrome";
 export * from "./AccountMenu";
 export * from "./Icon";
+export * from "./LegalLinks";
 export * from "./Loader";
 export * from "./SetupCard";
 export * from "./SignOut";
