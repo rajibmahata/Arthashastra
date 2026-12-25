@@ -17,7 +17,7 @@ const STEPS = [
 
 const PROMISES = [
   "Your money data stays on your own devices. This server never stores your amounts, merchants or balances in a form it can read.",
-  "What is stored here is locked with your password on your device, so nobody here can read it.",
+  "What is stored here is locked with your password on your device, so our server cannot read it.",
   "Your password never leaves your device. If you forget it, only the recovery option you chose at signup can restore your data.",
   "Bank messages are read on your phone only to find money messages. One time codes and personal messages are dropped, never stored or sent.",
   "Statements you upload are read and forgotten. PDF passwords are never saved.",

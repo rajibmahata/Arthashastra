@@ -2,7 +2,7 @@ import { Link, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { passwordProblem } from "@arthashastra/core/src/auth/index";
-import { PasswordChecklist, PrimaryButton, PrivacyNote, Screen, Text, TextField } from "../../components";
+import { PasswordChecklist, PrimaryButton, PrivacyNote, Screen, SecurityTicks, Text, TextField } from "../../components";
 import { useAuth } from "../../lib/auth-context";
 
 export default function CreateAccount() {
@@ -24,12 +24,13 @@ export default function CreateAccount() {
   return (
     <Screen sideTitle="Create your account" sideText="Your password locks your data on this device. We never see it." step="Step 1 of 3" title="Create your account" subtitle="Choose a password you will remember. It locks your data on this device.">
       <View className="gap-4">
+        <SecurityTicks where="signup" />
         <TextField label="Email" icon="mail" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoComplete="email" />
         <TextField label="Password" icon="lock" value={password} onChangeText={(v) => { setPassword(v); setTouched(true); }} secure autoComplete="new-password" {...(rule ? { error: rule } : {})} />
         <TextField label="Repeat password" icon="lock" value={again} onChangeText={setAgain} secure autoComplete="new-password" {...(mismatch ? { error: mismatch } : {})} onSubmit={next} />
         <PasswordChecklist password={password} email={email} />
         <PrimaryButton large label="Continue" disabled={!email || !password || !again} onPress={next} />
-        <PrivacyNote text="Your password never leaves this device. If you lose it and the recovery option you pick next, your data cannot be opened by anyone." />
+        <PrivacyNote text="If you lose your password and the recovery option you pick next, your data cannot be opened by anyone." />
       </View>
       <Link href="/sign-in" accessibilityRole="link">
         <Text variant="label-lg" className="text-primary">

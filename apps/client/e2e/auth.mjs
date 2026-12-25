@@ -315,6 +315,7 @@ const step = async (name, fn) => {
 async function signUpAndSetup(mail, mode) {
   await link("Create account");
   await heading("Create your account");
+  await text("All your financial details are encrypted");
   await check(`create-account-${mode}`);
   await fill("Email", mail);
   await fill("Password", PW);
@@ -421,9 +422,10 @@ try {
       await text("Choose one to begin");
       await text("Upload a bank statement");
       await text("Example of your dashboard");
-      await page.getByRole("button", { name: /^Only you can open your records/ }).click();
+      await page.getByRole("button", { name: /^Your records are encrypted/ }).click();
       await heading("Where is my data?");
-      await text("A locked copy on our server");
+      await text("An encrypted copy on our server");
+      await text("If you forget your password");
       await page.waitForTimeout(400); // the popup has finished sliding in
       await check("where-is-my-data");
       await page.getByRole("dialog").getByRole("button", { name: "Close" }).last().click();
