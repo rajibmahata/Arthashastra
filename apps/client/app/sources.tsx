@@ -6,7 +6,7 @@ import { Card, GroupLabel, Hero, HeroChip, NavRow, SecondaryButton, SourceRow, S
 import { useAuth } from "../lib/auth-context";
 import { API_URL, SHORTCUT_ENABLED } from "../lib/config";
 import { useDevice } from "../lib/device";
-import { PRIVACY_PATH } from "../lib/links";
+import { PRIVACY_PATH, SUPPORT_PATH, TERMS_PATH } from "../lib/links";
 import { hasSmsPermission, importSms, rereadAllSms, smsSupported } from "../lib/sms";
 import { SYNC_WORDS } from "../lib/sync-words";
 import { openingTick } from "../lib/tick";
@@ -107,6 +107,8 @@ export default function Sources() {
         <NavRow icon="backup" tone="brown" title="Export and backup" sub="CSV of your transactions, encrypted backup file" onPress={go("/backup")} />
         {auth.session?.role === "admin" ? <NavRow icon="admin_panel_settings" tone="neutral" title="Admin panel" sub="Recovery requests and users" onPress={go("/admin")} /> : null}
         <NavRow icon="shield_lock" tone="neutral" title="Privacy policy" sub="What is read, stored and sent" onPress={() => void Linking.openURL(`${API_URL}${PRIVACY_PATH}`)} />
+        <NavRow icon="fact_check" tone="neutral" title="Terms of use" sub="What you agree to" onPress={() => void Linking.openURL(`${API_URL}${TERMS_PATH}`)} />
+        <NavRow icon="help" tone="neutral" title="Help and contact" sub="Common questions, and how to reach us" onPress={() => void Linking.openURL(`${API_URL}${SUPPORT_PATH}`)} />
         <NavRow icon="delete_forever" danger title="Delete account" sub="Removes your account and wipes this device" onPress={go("/delete-account")} />
       </Card>
       <Text variant="body-sm" className="text-center text-on-surface-variant">
