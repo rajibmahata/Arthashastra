@@ -12,7 +12,7 @@ export ARTHA_KEYSTORE="${ARTHA_KEYSTORE:-F:\\android\\keys\\arthashastra-release
 export ARTHA_KEYSTORE_PASSWORD="${ARTHA_KEYSTORE_PASSWORD:-$(cat /f/android/keys/arthashastra-release.password.txt)}"
 export ARTHA_KEY_ALIAS="${ARTHA_KEY_ALIAS:-arthashastra}"
 export PATH="/f/android/sdk/cmake/3.22.1/bin:$PATH"
-export EXPO_PUBLIC_API_URL="${EXPO_PUBLIC_API_URL:-https://arthashastra.learnzzy.com}"
+export EXPO_PUBLIC_API_URL="${EXPO_PUBLIC_API_URL:-https://arthashastras.com}"
 : "${EXPO_PUBLIC_ADMIN_PUBLIC_KEY:?set EXPO_PUBLIC_ADMIN_PUBLIC_KEY to the admin recovery public key}"
 [[ "$EXPO_PUBLIC_API_URL" == https://* ]] || { echo "A store build needs an https server address" >&2; exit 1; }
 # A store build never allows plain HTTP, shows demo data or the component gallery.
