@@ -1,8 +1,13 @@
 package expo.modules.arthashastrasms
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.PersistableBundle
 import androidx.core.content.ContextCompat
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -26,6 +31,23 @@ class SmsModule : Module() {
     Function("setBankHeaders") { headers: List<String> ->
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
       SmsSyncScheduler.saveHeaders(context, headers)
+    }
+
+    /** Copies a key or a code. Marked as sensitive, so Android 13 and newer does not show it in the preview. */
+    Function("copySensitive") { text: String ->
+      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+      val clip = ClipData.newPlainText("Arthashastra", text)
+      // The name of ClipDescription.EXTRA_IS_SENSITIVE, which only exists from Android 13. Older versions ignore it.
+      clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+      (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
+    }
+
+    /** Opens the Google Authenticator app. False when it is not on the phone. */
+    Function("openAuthenticator") {
+      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+      val intent = context.packageManager.getLaunchIntentForPackage("com.google.android.apps.authenticator2")
+      if (intent != null) context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      intent != null
     }
 
     /**

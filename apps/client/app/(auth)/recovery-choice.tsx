@@ -41,8 +41,7 @@ export default function RecoveryChoice() {
   const positions = useMemo(() => pickConfirmPositions(), [code]);
   const { busy, error, setError, run } = useSubmit();
 
-  if (!auth.draft && !auth.signedUp) return <Redirect href="/create-account" />;
-  if (auth.signedUp) return <Redirect href="/setup-2fa" />;
+  if (!auth.draft) return <Redirect href={auth.signedUp ? "/setup-2fa" : "/create-account"} />;
 
   const choose = async () => {
     if (mode === "admin") {

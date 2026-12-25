@@ -100,7 +100,10 @@ Design these in Stitch with the same Arthashastra system (preferred), or Claude 
 | --- | --- | --- | --- |
 | A1 | Onboarding (4 steps) | What is read and never read; register accounts and UPI IDs; install companion or upload first statement; confirm 5 to 10 uncertain items | 1 |
 | A2 | Two-factor verify | TOTP code after password sign-in | 1 |
-| A3 | Create account step 2 | TOTP setup QR, recovery codes, passkey enrol | 1 |
+| A3 | Authenticator setup | Four steps: get a code app, link it (by link, by hand or QR code), type the code, save the backup codes. A laptop shows QR code, key and code on one page | 1 |
+| A0 | Introduction | Three pages at the first open of the phone app, with the words and picture of the store listing | 1 |
+| H0 | First Home | Two ways to add payments, until there are any: bank messages or a statement. Then the dashboard | 1 |
+| H1 | Bank messages | What is read and why, reading, ready; or refused, none found, not finished | 1 |
 | A4 | Reset password step 2 | Email code + new password, or recovery code | 1 |
 | S1 | Review queue | Uncertain items sorted by amount, one-tap confirm or change + remember | 1 |
 | S2 | Transaction detail | Decoded bank codes in plain words, sources (SMS, statement), rule that labelled it, audit history, split, notes | 1 |

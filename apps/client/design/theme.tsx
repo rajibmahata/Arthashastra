@@ -30,6 +30,17 @@ export function ThemeProvider({ choice = "system", children }: { choice?: ThemeC
   );
 }
 
+/** Always the light look, for drawings that sit on the deep teal in both themes. */
+export function LightArea({ children }: { children: ReactNode }) {
+  const value = useMemo<ThemeValue>(() => ({ scheme: "light", color: (t) => COLORS.light[t] }), []);
+  const style = useMemo(() => vars(schemeVars("light")), []);
+  return (
+    <Ctx.Provider value={value}>
+      <View style={style}>{children}</View>
+    </Ctx.Provider>
+  );
+}
+
 export const useTheme = (): ThemeValue => useContext(Ctx);
 
 /** The colour variables, for what is drawn outside the app root. On the web a Modal is put at the end of the page, where

@@ -39,7 +39,7 @@ const PW2 = "Howrah@2027-zz";
 const PW3 = "Newpass@2028-k";
 
 const browser = await chromium.launch(process.env.E2E_CHROME ? { executablePath: process.env.E2E_CHROME } : { channel: "chrome" });
-const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" });
+const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light", deviceScaleFactor: process.env.E2E_PLAY ? 3 : 1 });
 const page = await context.newPage();
 const sent = [];
 const external = new Set();
@@ -72,7 +72,7 @@ const heading = (t) => wait(page.getByRole("heading", { name: t }), `heading "${
 const fill = (label, value) => page.getByLabel(label, { exact: true }).fill(value);
 const press = (name) => page.getByRole("button", { name, exact: true }).click();
 const link = (name) => page.getByRole("link", { name }).click();
-const home = () => heading("Home");
+const home = () => heading(/^(Home|Let us add your payments)$/); // the second until there are payments
 const sources = async () => {
   await menu();
   await page.getByRole("dialog").getByRole("button", { name: /^Sources and security/ }).click();
@@ -92,7 +92,7 @@ const signOut = async () => {
 const demo = process.env.E2E_DEMO === "1";
 const tab = async (name, title) => {
   await page.getByRole("tab", { name, exact: true }).click();
-  await heading(title);
+  await (title === "Home" ? home() : heading(title));
 };
 const TABS = [["Home", "Home"], ["Activity", "Activity"], ["Recurring", "Recurring radar"], ["Wealth", "Wealth"], ["Ask", "Ask"]];
 const text = (t) => wait(page.getByText(t).first(), `text "${t}"`);
@@ -344,12 +344,47 @@ async function signUpAndSetup(mail, mode) {
     await page.getByRole("radio", { name: /Admin can help me recover/ }).click();
     await press("Continue");
   }
-  await heading("Set up your authenticator");
-  await check(`setup-2fa-${mode}`);
-  const secret = (await page.getByLabel("Authenticator key").innerText()).trim();
+  await heading("Get a code app");
+  await check(`setup-1-get-${mode}`);
+  await press("I already have it");
+  await heading("Link it to Arthashastra");
+  await check(`setup-2-link-${mode}`);
+  await press("Show a QR code for another phone");
+  await heading("Link your authenticator");
+  await check(`setup-2-qr-${mode}`);
+  await press("Back");
+  await press("It did not open. Show me by hand");
+  await heading("Add it by hand");
+  await check(`setup-2-hand-${mode}`);
+  const secret = (await page.getByLabel("Authenticator key").innerText()).replace(/\s/g, "");
+  await press("I can see a code");
+  await heading("Type the 6 digit code");
+  await check(`setup-3-code-${mode}`);
+  if (mode === "code" && !demo) {
+    // Android may close the app while the person is in the authenticator. The setup is still there, without the password.
+    const kept = await page.evaluate(() => JSON.stringify({ ...sessionStorage, ...localStorage }));
+    if (!kept.includes(secret) || kept.includes(PW)) throw new Error("the unfinished setup is not kept, or it holds the password");
+    await page.goto(base, { waitUntil: "networkidle" });
+    await heading("Get a code app");
+    await text("still needs its authenticator");
+    await press("I already have it");
+    await press("I can see a code");
+    await fill("Password", PW);
+    code(secret); // moves the clock of the server to now
+    await fill("Code from the app", "000000");
+    await press("Check my code");
+    await page.getByRole("alert").filter({ hasText: /code/i }).first().waitFor();
+    await check("setup-3-again");
+  }
   await fill("Code from the app", code(secret));
-  await press("Finish");
+  await press("Check my code");
+  await heading("Save your backup codes");
+  if (await page.getByRole("button", { name: "Finish and open the app" }).isEnabled()) throw new Error("the codes can be skipped");
+  await page.getByRole("checkbox", { name: "I have saved my codes" }).click();
+  await check(`setup-4-save-${mode}`);
+  await press("Finish and open the app");
   await home();
+  if (await page.evaluate((s) => JSON.stringify({ ...sessionStorage, ...localStorage }).includes(s), secret)) throw new Error("the setup key is still kept after the setup");
   return { secret, words };
 }
 
@@ -383,9 +418,22 @@ try {
 
   await step("a new account is shown what to set up, and the menu holds the rest", async () => {
     if (!demo) {
+      await text("Choose one to begin");
+      await text("Upload a bank statement");
+      await text("Example of your dashboard");
+      await page.emulateMedia({ colorScheme: "dark" });
+      await check("first-home-dark");
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.setViewportSize({ width: 1280, height: 860 });
+      await text("Works on this laptop");
+      await check("first-home-laptop");
+      await page.setViewportSize({ width: 390, height: 844 });
+      await press("Look around first");
+      await heading("Home");
+      await text("Add your payments");
       await text("Get started");
-      await text("Add a bank statement");
       await text("0 of ");
+      await check("look-around");
     }
     await menu();
     for (const must of ["Monthly report", "Notifications", "Password and sessions", "How this app works", "Lock now"]) await text(must);
@@ -409,7 +457,7 @@ try {
   });
   await step("a new account shows empty tabs and is in sync", async () => {
     if (demo) return;
-    await text("No money moves yet");
+    await text("Add your payments");
     if (await page.getByText("Not synced").count()) throw new Error("sync failed on a fresh account");
     await tabsTour("light");
     // Tabs that are not showing must not be in the page for a screen reader either.
@@ -533,6 +581,50 @@ try {
     await text("No other payment of this amount");
     await press("Done");
     await tab("Home", "Home");
+  });
+  await step("the introduction, and the pages that only an Android phone shows (CR-064)", async () => {
+    if (!demo) return;
+    const intro = ["Know where every rupee goes", "It fills itself in", "Your records stay yours"];
+    for (const scheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto(`${base}/gallery?show=intro`, { waitUntil: "networkidle" });
+      for (const [i, title] of intro.entries()) {
+        await heading(title);
+        await check(`intro-${i + 1}-${scheme}`);
+        if (i < 2) await press("Next");
+      }
+      for (const show of ["ask", "reading", "refused", "none", "failed", "guide", "ready", "first", "add"]) {
+        await page.goto(`${base}/gallery?show=${show}`, { waitUntil: "networkidle" });
+        await page.getByRole("heading", { name: show, exact: true }).waitFor();
+        await check(`first-${show}-${scheme}`);
+      }
+    }
+    await page.emulateMedia({ colorScheme: "light" });
+  });
+  await step("pictures for the Google Play listing, when asked for (scripts/play-graphics.mjs)", async () => {
+    const out = process.env.E2E_PLAY;
+    if (!demo || !out) return;
+    await page.goto(`${base}/gallery?show=intro`, { waitUntil: "networkidle" });
+    await page.getByRole("img", { name: /^A ring that shows the month/ }).screenshot({ path: `${out}/art.png` });
+    await page.setViewportSize({ width: 390, height: 680 });
+    await press("Next");
+    await press("Next");
+    await page.screenshot({ path: `${out}/private.png` });
+    await page.goto(base);
+    await fill("Password", PW);
+    await press("Unlock");
+    await text("Left to spend this month");
+    await page.screenshot({ path: `${out}/home.png` });
+    await tab("Activity", "Activity");
+    await page.mouse.move(195, 400);
+    await page.mouse.wheel(0, 760); // past the question about a duplicate, to the payments
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${out}/activity.png` });
+    await tab("Recurring", "Recurring radar");
+    await page.screenshot({ path: `${out}/recurring.png` });
+    await page.goto(`${base}/gallery?show=guide`, { waitUntil: "networkidle" });
+    await page.evaluate(() => [...document.querySelectorAll('[role="heading"]')].filter((h) => h.textContent === "guide").forEach((h) => (h.textContent = "Get the file from your bank")));
+    await page.screenshot({ path: `${out}/statement.png` });
   });
   if (demo) throw new Error("demo run ends here");
 
@@ -689,6 +781,22 @@ try {
 
   await step("signup in admin mode, then forgot password shows the waiting screen (AC-K4 start)", async () => {
     await signUpAndSetup(emailB, "admin");
+    // The first upload: how to get the file, the file, and the dashboard.
+    await press("Upload a statement");
+    await heading("Get the file from your bank");
+    await check("statement-guide");
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), press("Choose the file")]);
+    await chooser.setFiles({ name: "spends.csv", mimeType: "text/csv", buffer: Buffer.from("Date,Item,Category,Amount\n05/12/2025,Vegetables,Groceries,450\n06/12/2025,Bus,Travel,60\n") });
+    await heading("Upload a bank statement");
+    await text("spends.csv");
+    await check("statement-chosen");
+    await press("Read the file");
+    await heading("Your dashboard is ready");
+    await page.getByText("payments", { exact: true }).waitFor();
+    await check("dashboard-ready");
+    await press("See my dashboard");
+    await heading(/^Home$/);
+    await text("Spent this month");
     await security();
     await signOut();
     await heading("Welcome back");

@@ -4,11 +4,12 @@
  */
 export const SMS_DISCLOSURE = {
   title: "Before you allow bank messages",
+  why: "Arthashastra reads SMS messages from bank senders, and uses them to record your payments and balances.",
   points: [
-    "Arthashastra reads SMS messages from bank senders, including the last 90 days and new ones as they arrive, even when the app is closed if you turn on background checks. It uses them to record your transactions and balances.",
-    "Messages from other senders are skipped, and one time codes and scam messages are not saved.",
-    "Message text is read on this phone and is not sent to our server. To label a payment, the payee name, amount and bank codes are sent over an encrypted connection, processed and not stored there.",
-    "Your records are kept encrypted on this phone, and synced only in an encrypted form that our server cannot read.",
+    { icon: "sms", title: "What is read", text: "SMS messages from bank senders: the last 90 days, and new ones as they arrive, even when the app is closed if you turn on background checks." },
+    { icon: "block", title: "What is skipped", text: "Messages from other senders. One time codes and scam messages are not saved." },
+    { icon: "smartphone", title: "Where it happens", text: "Message text is read on this phone and is not sent to our server. To label a payment, the payee name, amount and bank codes are sent over an encrypted connection, processed and not stored there." },
+    { icon: "lock", title: "How it is kept", text: "Encrypted on this phone, and synced only in an encrypted form that our server cannot read." },
   ],
   policy: "Read the privacy policy",
   agree: "I agree, continue",
@@ -16,9 +17,3 @@ export const SMS_DISCLOSURE = {
 } as const;
 
 export type SmsAnswer = "granted" | "denied" | "blocked";
-
-/** What to say after a refusal. The app works without messages, so it says how. */
-export const SMS_REFUSED: Record<Exclude<SmsAnswer, "granted">, string> = {
-  denied: "Bank messages stay off. You can allow them here at any time, or upload a bank statement instead",
-  blocked: "Android has bank messages switched off for this app. Open the phone settings, tap Permissions, then SMS, and choose Allow. You can also upload a bank statement instead",
-};

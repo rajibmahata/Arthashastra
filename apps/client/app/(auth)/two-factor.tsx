@@ -1,7 +1,7 @@
 import { Redirect, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
-import { FormError, PrimaryButton, PrivacyNote, SecondaryButton, Screen, TextField } from "../../components";
+import { CodeHelp, CodePicture, FormError, OpenAuthenticator, PrimaryButton, PrivacyNote, SecondaryButton, Screen, TextField } from "../../components";
 import { useAuth } from "../../lib/auth-context";
 import { useSubmit } from "../../lib/use-submit";
 
@@ -10,6 +10,7 @@ export default function TwoFactor() {
   const router = useRouter();
   const [code, setCode] = useState("");
   const [recovery, setRecovery] = useState(false);
+  const [help, setHelp] = useState(false);
   const { busy, error, run } = useSubmit();
   if (!auth.pending) return auth.status === "signed-in" ? null : <Redirect href="/sign-in" />;
   const go = async () => {
@@ -25,6 +26,15 @@ export default function TwoFactor() {
         )}
         <FormError message={error} />
         <PrimaryButton large label="Verify" busyLabel="Checking your code" loading={busy} disabled={code.trim().length < 6} onPress={go} />
+        {recovery ? null : <OpenAuthenticator />}
+        {recovery ? null : help ? (
+          <>
+            <CodePicture email={auth.pending.email} />
+            <CodeHelp />
+          </>
+        ) : (
+          <SecondaryButton label="Where do I find the code?" onPress={() => setHelp(true)} />
+        )}
         <SecondaryButton
           label={recovery ? "Use my authenticator app" : "Use a recovery code"}
           onPress={() => {

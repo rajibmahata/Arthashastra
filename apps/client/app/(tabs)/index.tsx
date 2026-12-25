@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { reportMonthFor } from "@arthashastra/core/src/insights/index";
 import { homeView, monthOf, shiftMonth, upcomingDues, type FlowGroup } from "@arthashastra/core/src/views/index";
@@ -8,12 +8,16 @@ import { NONE, type TotalQuery } from "@arthashastra/core/src/views/behind";
 import { categorySpend, dailySpend } from "@arthashastra/core/src/views/spend";
 import { findUnusual, markFine } from "@arthashastra/core/src/agents/unusual";
 import { istDay } from "@arthashastra/core/src/agents/ledger";
-import { BiggestDays, CategoryBars, CategoryTiles, Card, ChipButton, DailyBars, DueRow, EmptyState, FormError, HeroCard, Icon, InsightCard, InsightRow, MonthSwitcher, NeedsWantsBar, PrimaryButton, QuickActions, SavingsCard, SecondaryButton, SetupCard, Sheet, TabScreen, TargetBar, Text, TextField, Money, WeekStrip, type Segment, type SegmentTone } from "../../components";
+import { AddPayments, BiggestDays, CategoryBars, CategoryTiles, Card, ChipButton, DailyBars, DueRow, FirstHome, FormError, HeroCard, Icon, InsightCard, InsightRow, Loader, MonthSwitcher, NeedsWantsBar, PrimaryButton, QuickActions, SavingsCard, SecondaryButton, SetupCard, Sheet, TabScreen, TargetBar, Text, TextField, Money, WeekStrip, type Segment, type SegmentTone } from "../../components";
 import { useAction } from "../../lib/account";
+import { useAuth } from "../../lib/auth-context";
 import { useDevice, useView } from "../../lib/device";
+import { firstLook } from "../../lib/first-look";
 import { formatDay, formatINR, formatMonth } from "../../lib/format";
 import { monthPace, savingsChange, weekAhead } from "../../lib/home";
+import { kv } from "../../lib/kv";
 import { paymentsHref } from "../../lib/nav";
+import { smsSupported } from "../../lib/sms";
 import { splitPercent } from "../../lib/split";
 
 const LABEL: Record<FlowGroup, { flow: string; tone: SegmentTone }> = {
@@ -38,6 +42,23 @@ export default function Home() {
   const here = month === current ? "/(tabs)" : `/(tabs)?month=${month}`;
   const show = (q: Omit<TotalQuery, "month">, name?: string): void => router.push(paymentsHref({ ...q, month }, { name, from: here }) as never);
   const pickCategory = (key: string | null): void => show({ of: "spent", category: key ?? NONE }, cats?.find((c) => c.key === key)?.name);
+  const nothing = useView((db) => firstLook(db).nothing).data;
+  // "Look around first" is kept on this device only: with no payments, Home then opens as an empty dashboard.
+  const skipKey = `arthashastra.first-home.skipped.${useAuth().vault?.email ?? ""}`;
+  const [skipped, setSkipped] = useState<boolean | null>(null);
+  useEffect(() => {
+    void kv.get(skipKey).then((v) => setSkipped(v === "1"), () => setSkipped(false));
+  }, [skipKey]);
+  const skip = (): void => {
+    setSkipped(true);
+    void kv.set(skipKey, "1").catch(() => undefined);
+  };
+  const add = {
+    messages: smsSupported,
+    onMessages: () => router.push(smsSupported ? "/bank-messages" : "/android-install"),
+    onStatement: () => router.push("/upload?kind=any&guide=1" as never),
+  };
+  const first = nothing === true && skipped === false;
   const { data: h } = useView((db, now) => homeView(db, month, now), [month]);
   const { data: daily } = useView((db, now) => dailySpend(db, month, now), [month]);
   const { data: cats } = useView((db) => categorySpend(db, month), [month]);
@@ -69,16 +90,13 @@ export default function Home() {
   const spotted = (unusual?.length ?? 0) + (h?.insights.length ?? 0) + (tips?.length ?? 0);
 
   return (
-    <TabScreen title="Home">
-      {h?.empty ? (
-        <>
-        <EmptyState icon="account_balance_wallet" title="No money moves yet" text="Add a bank statement or let the Android app read your bank messages. Everything stays on your devices.">
-          <PrimaryButton label="Add a source" onPress={() => router.push("/sources")} />
-        </EmptyState>
-        <SetupCard />
-        </>
+    <TabScreen title={first ? "Let us add your payments" : "Home"}>
+      {nothing && skipped === null ? null : first ? (
+        // A second device of the same person has nothing until the first sync is in: do not ask them to start again.
+        device.sync === "syncing" ? <Loader title="Looking for your records" /> : <FirstHome {...add} onSkip={skip} />
       ) : h ? (
         <>
+          {nothing ? <AddPayments {...add} /> : null}
           <MonthSwitcher month={month} onPrev={() => setMonth(shiftMonth(month, -1))} onNext={() => setMonth(shiftMonth(month, 1))} canNext={month < current} />
           <HeroCard leftPaise={h.leftPaise} incomePaise={h.incomePaise} spentPaise={h.spentPaise} investedPaise={h.groups.investments} pace={pace} segments={segments} onTotal={(of) => show({ of })} onSegment={(s) => (s.group ? show({ of: "spent", group: s.group }, s.flow) : show({ of: "left" }))}>
             {h.movedPaise > 0 ? (

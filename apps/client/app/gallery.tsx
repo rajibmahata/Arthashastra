@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useLocalSearchParams } from "expo-router";
+import { useState, type ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AgentCard, AppHeader, CategoryBars, DailyBars, BiometricCard, BottomTabBar, Card, ChatBubble, CommitmentRow, DividerLabel, DueRow, EmptyState, ErrorState, FilterChips,
   HoldingRow, IconButton, InfoBanner, MoneyFlowBar, MonthSwitcher, NetWorthCard, OfflineBanner, PrimaryButton, RadarAlertCard, SearchField,
-  SecondaryButton, SegmentedToggle, Sheet, Skeleton, SourceRow, StatTile, Text, TextField, ToggleRow, TxnRow,
+  DashboardReady, SecondaryButton, SegmentedToggle, SmsAsk, SmsReading, SmsStopped, StatementGuide, FirstHome, AddPayments, Sheet, Skeleton, SourceRow, StatTile, SubScreen, Text, TextField, ToggleRow, TxnRow,
 } from "../components";
+import Intro from "./(auth)/intro";
 import * as demo from "../fixtures/demo";
 import { formatINR } from "../lib/format";
 import { useTheme } from "../design/theme";
@@ -55,7 +57,28 @@ const GALLERY_CATS = [
   { key: "spending.cash", name: "Cash", paise: 1_770, count: 1, previousPaise: 0, changePct: null },
 ];
 
+const nothing = (): void => undefined;
+/** Pages that only exist on an Android phone, or only once: /gallery?show=ask */
+const PAGES: Record<string, () => ReactNode> = {
+  ask: () => <SmsAsk onAgree={nothing} onDecline={nothing} onPolicy={nothing} />,
+  reading: () => <SmsReading at={2} />,
+  refused: () => <SmsStopped why="refused" onStatement={nothing} onAgain={nothing} onCash={nothing} onSettings={nothing} />,
+  none: () => <SmsStopped why="none" onStatement={nothing} onAgain={nothing} onCash={nothing} onSettings={nothing} />,
+  failed: () => <SmsStopped why="failed" onStatement={nothing} onAgain={nothing} onCash={nothing} onSettings={nothing} />,
+  guide: () => <StatementGuide phone onChoose={nothing} />,
+  ready: () => <DashboardReady look={{ payments: 214, accounts: 2, months: 3, nothing: false }} onOpen={nothing} onAccounts={nothing} onAlerts={nothing} />,
+  first: () => <FirstHome messages onMessages={nothing} onStatement={nothing} onSkip={nothing} />,
+  add: () => <AddPayments messages onMessages={nothing} onStatement={nothing} />,
+};
+
 export default function Gallery() {
+  const { show } = useLocalSearchParams<{ show?: string }>();
+  if (show === "intro") return <Intro />;
+  const page = show ? PAGES[show] : undefined;
+  return page ? <SubScreen title={show ?? ""}>{page()}</SubScreen> : <Components />;
+}
+
+function Components() {
   const insets = useSafeAreaInsets();
   const { scheme } = useTheme();
   const [tab, setTab] = useState("home");

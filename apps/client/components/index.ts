@@ -21,3 +21,6 @@ export * from "./KeyboardScroll";
 export * from "./HomeParts";
 export * from "./ScreenParts";
 export * from "./PaymentParts";
+export * from "./IntroArt";
+export * from "./SetupParts";
+export * from "./FirstSteps";

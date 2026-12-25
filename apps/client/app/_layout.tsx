@@ -7,7 +7,7 @@ import InstrumentSans_600SemiBold from "@expo-google-fonts/instrument-sans/600Se
 import FragmentMono_400Regular from "@expo-google-fonts/fragment-mono/400Regular/FragmentMono_400Regular.ttf";
 import { useFonts } from "expo-font";
 import { Slot, useRootNavigationState, useRouter, useSegments } from "expo-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ThemeProvider } from "../design/theme";
@@ -18,25 +18,13 @@ import * as SplashScreen from "expo-splash-screen";
 import { LoadingScreen } from "../components/Loader";
 import { ScreenGuard } from "../components/ScreenGuard";
 import { DeviceProvider } from "../lib/device";
+import { introSeen, markIntroSeen } from "../lib/intro";
+import { placeFor } from "../lib/place";
 import { ThemeChoiceProvider } from "../lib/theme-choice";
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined); // the brand stays up until the first screen can be drawn
 
 const GALLERY = process.env["EXPO_PUBLIC_GALLERY"] === "1"; // demo components, off in real builds
-
-/** Where a person belongs for their state, or null when the current screen is right. */
-function placeFor(status: string, mustChange: boolean, first: string | undefined, second: string | undefined, wasIn: boolean): string | null {
-  const inAuth = first === "(auth)";
-  if (GALLERY && first === "gallery") return null;
-  if (status === "signed-out") {
-    if (inAuth && second !== "unlock") return null;
-    // The web address itself opens the public front page; every other screen asks for sign in.
-    return !wasIn && Platform.OS === "web" && first === "(tabs)" && second === undefined ? "/welcome" : "/sign-in";
-  }
-  if (status === "locked") return inAuth && (second === "unlock" || second === "reset-password") ? null : "/unlock";
-  if (mustChange) return first === "change-password" ? null : "/change-password";
-  return inAuth ? "/(tabs)" : null;
-}
 
 /**
  * Sends each person to the right place for their state: signed out, locked, forced password
@@ -44,21 +32,32 @@ function placeFor(status: string, mustChange: boolean, first: string | undefined
  * element made it restart from its last screen.
  */
 function Gate() {
-  const { status, session } = useAuth();
+  const { status, session, signedUp } = useAuth();
+  // The phone app introduces itself the first time it is opened. The web has its front page for that.
+  const [seen, setSeen] = useState<boolean | null>(Platform.OS === "web" ? true : null);
+  useEffect(() => {
+    if (Platform.OS !== "web") void introSeen().then(setSeen);
+  }, []);
+  const loading = status === "loading" || seen === null;
   const [first, second] = useSegments() as string[];
   const router = useRouter();
   const ready = !!useRootNavigationState()?.key;
   // Someone who just signed out gets the sign in page, not the public front page.
   const wasIn = useRef(false);
   if (status === "signed-in" || status === "locked") wasIn.current = true;
-  const target = status === "loading" ? null : placeFor(status, !!session?.mustChangePassword, first, second, wasIn.current);
+  const target = loading
+    ? null
+    : placeFor({ status, mustChange: !!session?.mustChangePassword, first, second, wasIn: wasIn.current, web: Platform.OS === "web", gallery: GALLERY, setupWaiting: !!signedUp, introSeen: seen });
+  useEffect(() => {
+    if (Platform.OS !== "web" && status === "signed-in") void markIntroSeen(); // someone who uses the app needs no introduction
+  }, [status]);
   useEffect(() => {
     if (ready && target) router.replace(target as never);
   }, [ready, target, router]);
   useEffect(() => {
-    if (status !== "loading") void SplashScreen.hideAsync().catch(() => undefined);
-  }, [status]);
-  if (status === "loading") return <LoadingScreen />;
+    if (!loading) void SplashScreen.hideAsync().catch(() => undefined);
+  }, [loading]);
+  if (loading) return <LoadingScreen />;
   return (
     <ScreenGuard place={[first, second].join("/")}>
       <Slot />

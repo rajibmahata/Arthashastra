@@ -33,8 +33,10 @@ switch ($Target) {
     Push-Location apps/client
     npm run export:e2e
     $env:EXPO_PUBLIC_DEMO = "1"
+    $env:EXPO_PUBLIC_GALLERY = "1"
     npm run export:demo
     $env:EXPO_PUBLIC_DEMO = $null
+    $env:EXPO_PUBLIC_GALLERY = $null
     Pop-Location
     Push-Location services
     uv run pytest tests/integration/test_web_auth_e2e.py -p no:warnings -q

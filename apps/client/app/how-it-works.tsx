@@ -6,13 +6,14 @@ const SECTIONS: { title: string; steps: string[] }[] = [
     title: "1. Start",
     steps: [
       "Create your account with your email and a strong password. Your password never leaves your device.",
-      "Set up an authenticator app (the app that shows a 6 digit code). You type that code when you sign in.",
-      "Save your recovery codes. Choose how to recover if you forget your password: with the admin, or with a 24 word code that only you hold.",
+      "Set up an authenticator app, which shows a new 6 digit code every 30 seconds. The app takes you through it: get the app, add your account with one tap (or by hand, or with a QR code), type the code. You type a code each time you sign in.",
+      "Save your backup codes. Each one gets you in once if you lose the phone. Choose how to recover if you forget your password: with the admin, or with a 24 word code that only you hold.",
     ],
   },
   {
     title: "2. Add your money",
     steps: [
+      "Home offers two ways to begin: read your bank messages, or upload a bank statement. Your dashboard opens after that.",
       "Android phone: allow Arthashastra to read bank messages. It looks only at messages from banks. One time codes and personal messages are dropped on the phone.",
       "Files: tap Upload and choose any file: a bank or card statement, a CAS, your own list of payments or your tracker. PDF, Excel, CSV, text, HTML, ODS and ZIP files work. The app finds out what it is. If it has a password you type it each time. It is never saved.",
       "Investments: upload your CAS (mutual funds and demat) or your Excel tracker for FD, PPF, EPF and loans.",

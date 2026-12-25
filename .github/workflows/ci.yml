@@ -142,7 +142,7 @@ jobs:
           export EXPO_PUBLIC_ADMIN_PUBLIC_KEY="$(node -p "require('./fixtures/crypto-vectors.json').admin.public")"
           cd apps/client
           npm run export:e2e
-          EXPO_PUBLIC_DEMO=1 npm run export:demo
+          EXPO_PUBLIC_DEMO=1 EXPO_PUBLIC_GALLERY=1 npm run export:demo
       # Google Chrome is on the runner (the scripts launch channel "chrome"). A skipped test fails the job.
       - name: browser tests
         run: |

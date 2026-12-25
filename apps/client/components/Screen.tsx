@@ -13,7 +13,7 @@ const TRUST = [
 
 /** "Step 2 of 3" becomes segments of a progress bar. */
 function stepSegments(step?: string): { on: number; total: number } | null {
-  const m = step ? /Step (\d+) of (\d+)/.exec(step) : null;
+  const m = step ? /step (\d+) of (\d+)/i.exec(step) : null;
   return m ? { on: Number(m[1]), total: Number(m[2]) } : null;
 }
 

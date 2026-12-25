@@ -21,6 +21,14 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 - AC-P1 After calling every /process/* endpoint with fixtures, the database has no new rows, the temp directories are empty and logs do not contain any input text, amount or merchant. [test_process_endpoints_stateless]
 - AC-P2 Schema scan: no server table has columns for amounts, merchants, transactions, holdings or balances. [test_server_schema_no_financial_columns]
 
+## First time (CR-064)
+- AC-F1 The phone app introduces itself at the first open only; the web opens its front page. [first-time.test.ts]
+- AC-F2 A setup left in the middle continues after the app was closed, asks for the password again and never kept it. [e2e auth, first-time.test.ts]
+- AC-F3 The app cannot be opened before the backup codes are ticked as saved, and the setup key is gone afterwards. [e2e auth]
+- AC-F4 Home offers bank messages or a statement until something is recorded; the first upload ends at the dashboard. [e2e auth]
+- AC-F5 The disclosure before the SMS question holds every fact Google Play asks for. [play-store.test.ts]
+- AC-F6 On a real phone: Add to my authenticator opens the code app with the account. [manual]
+
 ## F1 Account setup (on device)
 - AC1.1 Own accounts and UPI IDs are stored in the device database and shown masked (xx1234); full account numbers are rejected. [test_accounts_masked_and_last4_only]
 
