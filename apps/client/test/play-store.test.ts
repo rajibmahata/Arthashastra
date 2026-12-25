@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DELETE_ACCOUNT_PATH, PRIVACY_PATH } from "../lib/links";
+import { DELETE_ACCOUNT_PATH, PRIVACY_PATH, SUPPORT_PATH, TERMS_PATH } from "../lib/links";
 import { SMS_DISCLOSURE } from "../lib/sms-disclosure";
 
 const read = (path: string): string => readFileSync(join(__dirname, "..", path), "utf8");
@@ -19,7 +19,13 @@ describe("Google Play release settings", () => {
   });
 
   it("has the public pages that the app and the store listing link to", () => {
-    for (const path of [PRIVACY_PATH, DELETE_ACCOUNT_PATH]) expect(read(`public${path}`)).toContain("Arthashastra");
+    const paths = [PRIVACY_PATH, TERMS_PATH, SUPPORT_PATH, DELETE_ACCOUNT_PATH];
+    for (const path of paths) {
+      const page = read(`public${path}`);
+      expect(page).toContain("Arthashastra");
+      expect(page.slice(page.indexOf("<main>"))).not.toMatch(/['’]/);
+      for (const other of paths) expect(page).toContain(`href="${other}"`);
+    }
   });
 
   it("says what is read and sent before asking for messages, in house style", () => {

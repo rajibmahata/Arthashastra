@@ -1,7 +1,7 @@
 # App content forms
 
 ## Data safety
-Collects data: **Yes**. Shares data: **No**. Encrypted in transit: **Yes**. Deletion can be requested: **Yes**, https://arthashastra.learnzzy.com/delete-account.html
+Collects data: **Yes**. Shares data: **No**. Encrypted in transit: **Yes**. Deletion can be requested: **Yes**, https://arthashastras.com/delete-account.html
 
 | Data type | Collected | Processed only in memory | Required | Purpose |
 | --- | --- | --- | --- | --- |
