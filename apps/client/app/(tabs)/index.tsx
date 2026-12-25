@@ -8,7 +8,7 @@ import { NONE, type TotalQuery } from "@arthashastra/core/src/views/behind";
 import { categorySpend, dailySpend } from "@arthashastra/core/src/views/spend";
 import { findUnusual, markFine } from "@arthashastra/core/src/agents/unusual";
 import { istDay } from "@arthashastra/core/src/agents/ledger";
-import { AddPayments, BiggestDays, CategoryBars, CategoryTiles, Card, ChipButton, DailyBars, DueRow, FirstHome, FormError, HeroCard, Icon, InsightCard, InsightRow, Loader, MonthSwitcher, NeedsWantsBar, PrimaryButton, QuickActions, SavingsCard, SecondaryButton, SetupCard, Sheet, TabScreen, TargetBar, Text, TextField, Money, WeekStrip, type Segment, type SegmentTone } from "../../components";
+import { AddPayments, BiggestDays, CategoryBars, CategoryTiles, Card, ChipButton, DailyBars, DueRow, FirstHome, FormError, HeroCard, Icon, InsightCard, InsightRow, Loader, MonthSwitcher, NeedsWantsBar, PrimaryButton, PrivacyBar, QuickActions, SavingsCard, SecondaryButton, SetupCard, Sheet, TabScreen, TargetBar, Text, TextField, Money, WeekStrip, type Segment, type SegmentTone } from "../../components";
 import { useAction } from "../../lib/account";
 import { useAuth } from "../../lib/auth-context";
 import { useDevice, useView } from "../../lib/device";
@@ -58,6 +58,11 @@ export default function Home() {
     onMessages: () => router.push(smsSupported ? "/bank-messages" : "/android-install"),
     onStatement: () => router.push("/upload?kind=any&guide=1" as never),
   };
+  // Only the first sync decides whether there are records elsewhere; later ones must not hide the page.
+  const [looked, setLooked] = useState(false);
+  useEffect(() => {
+    if (device.phase === "ready" && device.sync !== "syncing") setLooked(true);
+  }, [device.phase, device.sync]);
   const first = nothing === true && skipped === false;
   const { data: h } = useView((db, now) => homeView(db, month, now), [month]);
   const { data: daily } = useView((db, now) => dailySpend(db, month, now), [month]);
@@ -90,10 +95,10 @@ export default function Home() {
   const spotted = (unusual?.length ?? 0) + (h?.insights.length ?? 0) + (tips?.length ?? 0);
 
   return (
-    <TabScreen title={first ? "Let us add your payments" : "Home"}>
+    <TabScreen title={first ? "Let us add your payments" : "Home"} top={<PrivacyBar />}>
       {nothing && skipped === null ? null : first ? (
         // A second device of the same person has nothing until the first sync is in: do not ask them to start again.
-        device.sync === "syncing" ? <Loader title="Looking for your records" /> : <FirstHome {...add} onSkip={skip} />
+        !looked ? <Loader title="Looking for your records" /> : <FirstHome {...add} onSkip={skip} />
       ) : h ? (
         <>
           {nothing ? <AddPayments {...add} /> : null}

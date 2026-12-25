@@ -421,6 +421,12 @@ try {
       await text("Choose one to begin");
       await text("Upload a bank statement");
       await text("Example of your dashboard");
+      await page.getByRole("button", { name: /^Only you can open your records/ }).click();
+      await heading("Where is my data?");
+      await text("A locked copy on our server");
+      await page.waitForTimeout(400); // the popup has finished sliding in
+      await check("where-is-my-data");
+      await page.getByRole("dialog").getByRole("button", { name: "Close" }).last().click();
       await page.emulateMedia({ colorScheme: "dark" });
       await check("first-home-dark");
       await page.emulateMedia({ colorScheme: "light" });

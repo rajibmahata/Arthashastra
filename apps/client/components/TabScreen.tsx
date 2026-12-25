@@ -14,7 +14,7 @@ import { ErrorState, InfoBanner, Skeleton } from "./Surfaces";
 import { Text } from "./Text";
 
 /** Frame of every tab: header with the alerts bell and avatar, loading, error and not-synced states. */
-export function TabScreen({ title, trailing, children }: { title: string; trailing?: ReactNode; children: ReactNode }) {
+export function TabScreen({ title, trailing, top, children }: { title: string; trailing?: ReactNode; /** Above the title, also while the data opens. */ top?: ReactNode; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const wide = useWindowDimensions().width >= WIDE;
@@ -47,6 +47,7 @@ export function TabScreen({ title, trailing, children }: { title: string; traili
       </View>
       <KeyboardScroll tabIndex={0} contentContainerClassName="items-center px-4 pb-8 pt-2" {...(Platform.OS === "web" ? {} : { refreshControl: <RefreshControl refreshing={pulling} onRefresh={pull} colors={[color("primary")]} progressBackgroundColor={color("surface-container-lowest")} /> })}>
         <View className={`${column} gap-4`}>
+          {top}
           <View className="flex-row items-center justify-between">
             <Text variant="headline-lg" accessibilityRole="header">
               {title}

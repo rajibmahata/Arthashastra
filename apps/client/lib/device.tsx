@@ -98,7 +98,9 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timer.current = null;
-      if (parts.current) void syncParts(parts.current);
+      if (!parts.current) return;
+      setSync((s) => (s === "synced" ? "syncing" : s)); // Home says that a locked copy is being sent
+      void syncParts(parts.current);
     }, SEND_AFTER_MS);
   }, [syncParts]);
 
