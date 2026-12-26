@@ -41,7 +41,7 @@ Everything else is removed in `app.json` (`blockedPermissions`): 22 that librari
 
 ## Steps in Play Console
 1. Create the developer account (USD 25, once) and finish identity verification. A personal account is assumed. Google asks for an organization account for financial products (banking, loans, trading, funds, crypto). This app only tracks and budgets; if the Console or review says otherwise, an organization account is needed.
-2. Deploy the server and web app first, so that `https://arthashastras.com/privacy.html`, `/terms.html`, `/support.html` and `/delete-account.html` are live (until the domain has moved, the same pages are on `arthashastra.learnzzy.com`). Read the terms page once: it is written in your name.
+2. Deploy the server and web app first, so that `https://arthashastras.com/privacy.html`, `/terms.html`, `/support.html` and `/delete-account.html` are live. Read the terms page once: it is written in your name.
 3. Create the app: name Arthashastra, package `in.rajiblabs.arthashastra`, free, category Finance.
 4. **Choose the app signing key before the first upload.** In App integrity, choose to use your own key and upload a copy of `arthashastra-release.jks` with the tool Play shows (PEPK). Then Play installs and the APK from our site have the same signature, and one updates the other. If Google generates the key instead, people with the site APK must uninstall before installing from Play. This choice cannot be changed for the first releases.
 5. Upload the AAB to **Internal testing** and add testers by email (up to 100). This is enough for the owner and first testers.
