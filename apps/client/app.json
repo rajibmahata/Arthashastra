@@ -64,7 +64,7 @@
     ],
     "android": {
       "package": "in.rajiblabs.arthashastra",
-      "versionCode": 6,
+      "versionCode": 7,
       "permissions": [
         "READ_SMS",
         "RECEIVE_SMS",
