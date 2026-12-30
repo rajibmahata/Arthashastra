@@ -79,7 +79,7 @@ https://github.com/rajibmahata/Arthashastra/pull/N. Secrets and personal data ne
 | CR-074 | 2026-12-28 | Version code 6 was already used on Google Play. Make a new build from the latest code with a higher number | In review. 1.3.1 (versionCode 7). Signed on the owner computer | #83 |
 | CR-075 | 2026-12-30 | Create a new version 8 for release | In review. 1.3.1 (versionCode 8). Signed on the owner computer | #84 |
 | CR-076 | 2026-12-30 | Authenticator steps at registration: say that the code in the picture is only a sample and that the real one is in the authenticator app; once the authenticator is installed, highlight adding Arthashastra to it. App version 9 | In review. 1.3.2 (versionCode 9) | #85 |
-| CR-077 | 2026-12-30 | Put the how to use guide (PDF) on the website, and add the Google Play link there too | In review. Front page, install page, Help and About. The file from this site stays as the second choice |  |
+| CR-077 | 2026-12-30 | Put the how to use guide (PDF) on the website, and add the Google Play link there too | In review. Front page, install page, Help and About. The file from this site stays as the second choice | #86 |
 
 ## Standing items the owner has to do
 
