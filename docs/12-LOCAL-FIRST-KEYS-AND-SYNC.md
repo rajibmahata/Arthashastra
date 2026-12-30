@@ -62,6 +62,12 @@ The admin private key never touches the server. In "Only I can recover" mode the
 - Android: after first password login, DK is stored with `expo-secure-store` (Keystore, `requireAuthentication: true`), unlocked by fingerprint or face.
 - Web PWA: WebAuthn passkey for login; if the browser supports the WebAuthn PRF extension, PRF output wraps DK (`dk_by_passkey`) for password-free unlock on that device; otherwise password each session (or remembered device for 30 days using a non-extractable WebCrypto key in IndexedDB).
 - A new device always needs the password once.
+- The Android app offers the fingerprint once there are payments, or after three opens. "Not now" is respected for five opens, and after three refusals it stops asking (CR-078, decision 021).
+
+### A code every 30 days
+- A sign in on the server ends 30 days after its last authenticator code. Using the app does not extend it.
+- At the next unlock with a connection, by password or fingerprint, the app stays locked and asks for the password and a code. The same happens when the sign in was ended from another device. Nothing on the device is removed and the fingerprint stays on.
+- Without a connection the data on the device still opens, and nothing syncs until the code is given. This check protects the account and the sync; the data at rest is protected by the Data Key.
 
 ## 4. Device storage
 

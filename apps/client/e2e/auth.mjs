@@ -602,7 +602,7 @@ try {
         await check(`intro-${i + 1}-${scheme}`);
         if (i < 2) await press("Next");
       }
-      for (const show of ["ask", "reading", "refused", "none", "failed", "guide", "ready", "first", "link", "add"]) {
+      for (const show of ["ask", "reading", "refused", "none", "failed", "guide", "ready", "first", "link", "fingerprint", "add"]) {
         await page.goto(`${base}/gallery?show=${show}`, { waitUntil: "networkidle" });
         await page.getByRole("heading", { name: show, exact: true }).waitFor();
         await check(`first-${show}-${scheme}`);
@@ -645,6 +645,43 @@ try {
     await fill("Password", "not the password");
     await press("Unlock");
     await page.getByText("does not open your data").waitFor();
+    await fill("Password", PW);
+    await press("Unlock");
+    await home();
+  });
+
+  await step("when the 30 days are over, unlocking asks for the password and a code (CR-078)", async () => {
+    await security();
+    await press("Lock now");
+    await context.clearCookies(); // the server no longer knows this sign in, as after 30 days
+    await fill("Password", PW);
+    await press("Unlock");
+    await heading("Enter your code");
+    await press("Back");
+    await heading("Confirm it is you");
+    await text("every 30 days");
+    await check("confirm-it-is-you");
+    // Without a connection the records on this device still open.
+    await page.route("**/api/v1/auth/**", (r) => r.abort());
+    await fill("Password", PW);
+    await press("Continue");
+    await home();
+    await security();
+    await press("Lock now");
+    await page.unroute("**/api/v1/auth/**");
+    await fill("Password", "not the password");
+    await press("Continue");
+    await text("is not right");
+    await fill("Password", PW);
+    await press("Continue");
+    await heading("Enter your code");
+    await fill("Code", code(a.secret));
+    await press("Verify");
+    await home();
+    await security(); // the account pages work again
+    await text("(this session)");
+    await press("Lock now");
+    await heading("Unlock Arthashastra"); // and the next unlock asks for no code
     await fill("Password", PW);
     await press("Unlock");
     await home();

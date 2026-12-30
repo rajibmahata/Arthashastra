@@ -10,6 +10,7 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 - AC-K5 In "Only I can recover" mode there is no admin blob; the 24-word code restores access; the admin endpoints cannot help. [test_code_recovery_mode]
 - AC-K6 Wrong passwords: 5 failures per minute are rate-limited; prelogin returns stable fake salts for unknown emails. [test_login_rate_limit_and_enumeration]
 - AC-K7 Biometric unlock on Android opens the app without the password after first login; removing the fingerprint enrolment forces password login. [maestro_biometric_unlock]
+- AC-K8 Thirty days after the last authenticator code, unlocking with a connection asks for the password and a code, on Android and on the web; daily use does not extend it, and without a connection the local data still opens. [test_a_code_is_needed_again_after_30_days_of_daily_use, e2e_auth]
 
 ## Sync (AC-S)
 - AC-S1 A change on the phone appears on the laptop after pull; the server row contains only ciphertext. [test_sync_roundtrip_ciphertext_only]

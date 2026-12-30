@@ -146,13 +146,22 @@ export async function signUp(api: AuthApi, input: SignUpInput): Promise<SignedUp
   };
 }
 
+/** "ended": the server says this sign in is over (30 days after the last code, or ended from another device), so the
+ * password and a code are needed. "unknown": no answer that says so, such as no connection; never a reason to lock out. */
+export type Renewal = { state: "open"; token: string } | { state: "ended" } | { state: "unknown" };
+
+export async function renewSession(api: AuthApi): Promise<Renewal> {
+  try {
+    return { state: "open", token: (await api.refresh()).access_token };
+  } catch (e) {
+    return { state: e instanceof AuthHttpError && e.status === 401 ? "ended" : "unknown" };
+  }
+}
+
 /** A bearer token for the session cookie, when the browser still has one (after unlocking offline). */
 export async function refreshSession(api: AuthApi): Promise<string | null> {
-  try {
-    return (await api.refresh()).access_token;
-  } catch {
-    return null;
-  }
+  const r = await renewSession(api);
+  return r.state === "open" ? r.token : null;
 }
 
 export interface PendingLogin {

@@ -4,6 +4,7 @@ rotation and reuse, logout, password reset, sessions, devices, audit."""
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 import httpx
@@ -232,6 +233,21 @@ async def test_refresh_rotation_and_reuse_revokes_session(
     for tok in (access, new_access):
         assert (await client.get("/api/v1/me", headers=bearer(tok))).status_code == 401
     assert "refresh_reuse" in [a for a, _, _ in _audit(settings.conninfo, user.id)]
+
+
+async def test_a_code_is_needed_again_after_30_days_of_daily_use(
+    client: httpx.AsyncClient, user: AppUser, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CR-078: refreshing never makes a sign in last longer than 30 days."""
+    await login(client, user, clock)
+    start = datetime.now(UTC)
+    for day in (1, 10, 20, 29):
+        now = start + timedelta(days=day)
+        monkeypatch.setattr(auth_service, "utcnow", lambda now=now: now)
+        assert (await client.post("/api/v1/auth/refresh")).status_code == 200
+    late = start + timedelta(days=30, minutes=1)
+    monkeypatch.setattr(auth_service, "utcnow", lambda: late)
+    assert (await client.post("/api/v1/auth/refresh")).status_code == 401
 
 
 async def test_refresh_rejects_garbage(client: httpx.AsyncClient) -> None:

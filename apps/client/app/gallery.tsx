@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-  AddToAuthenticator, AgentCard, AppHeader, CategoryBars, DailyBars, BiometricCard, BottomTabBar, Card, ChatBubble, CommitmentRow, DividerLabel, DueRow, EmptyState, ErrorState, FilterChips,
+  AddToAuthenticator, AgentCard, AppHeader, CategoryBars, DailyBars, BiometricCard, BottomTabBar, Card, ChatBubble, CommitmentRow, DividerLabel, DueRow, EmptyState, ErrorState, FilterChips, FingerprintPanel,
   HoldingRow, IconButton, InfoBanner, MoneyFlowBar, MonthSwitcher, NetWorthCard, OfflineBanner, PrimaryButton, RadarAlertCard, SearchField,
   DashboardReady, SecondaryButton, SegmentedToggle, SmsAsk, SmsReading, SmsStopped, StatementGuide, FirstHome, AddPayments, Sheet, Skeleton, SourceRow, StatTile, SubScreen, Text, TextField, ToggleRow, TxnRow,
 } from "../components";
@@ -69,6 +69,7 @@ const PAGES: Record<string, () => ReactNode> = {
   ready: () => <DashboardReady look={{ payments: 214, accounts: 2, months: 3, nothing: false }} onOpen={nothing} onAccounts={nothing} onAlerts={nothing} />,
   first: () => <FirstHome messages onMessages={nothing} onStatement={nothing} onSkip={nothing} />,
   link: () => <AddToAuthenticator installed onAdd={nothing} />,
+  fingerprint: () => <FingerprintPanel busy={false} failed={false} onYes={nothing} onNo={nothing} />,
   add: () => <AddPayments messages onMessages={nothing} onStatement={nothing} />,
 };
 

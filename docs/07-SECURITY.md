@@ -20,6 +20,7 @@ Goal: the server cannot read any financial data, even if fully stolen. Key desig
 | Password handling | Argon2id on device, split into auth_key and wrap_key; server stores argon2id(auth_key) | libsodium, argon2-cffi |
 | Data encryption | XChaCha20-Poly1305 with DK for sync records and snapshots | libsodium |
 | Device storage | SQLCipher (Android); PWA keeps ciphertext in IndexedDB, plaintext only in memory | expo-sqlite (SQLCipher), sql.js |
+| Code every 30 days | A sign in ends 30 days after its last authenticator code, however often it is used; unlocking then needs the password and a code. Without a connection the local data still opens | Server sessions, client unlock |
 | Biometric unlock | DK in Android Keystore behind fingerprint/face; WebAuthn PRF on web where supported | expo-secure-store, WebAuthn |
 | 2FA | TOTP + passkeys for login. Optional fixed code for one made up Play review account, never an admin, off by default (decision 013) | pyotp, webauthn |
 | Recovery | Admin-sealed DK (crypto_box_seal), offline unseal tool, email verification, admin approval, audit, user notified | PyNaCl |
