@@ -77,7 +77,7 @@ https://github.com/rajibmahata/Arthashastra/pull/N. Secrets and personal data ne
 | CR-068 | 2026-12-25 | Remove the old address arthashastra.learnzzy.com | Merged | #80 | The old address is no longer kept as a working address: its nginx file, redirect and `/api` pass through are gone from the repository and the runbook. Installed phone apps built before the move stop working until a new build replaces them. The owner removes the site file and DNS record on the VPS (runbook step 6) |
 | CR-073 | 2026-12-26 | Create a new app version | In review | #82 | 1.3.1 (versionCode 6). First build with arthashastras.com inside; installed older builds call the removed address and cannot sign in or sync. Signed on the owner computer |
 | CR-074 | 2026-12-28 | Version code 6 was already used on Google Play. Make a new build from the latest code with a higher number | In review. 1.3.1 (versionCode 7). Signed on the owner computer | #83 |
-| CR-075 | 2026-12-30 | Create a new version 8 for release | In review. 1.3.1 (versionCode 8). Signed on the owner computer | |
+| CR-075 | 2026-12-30 | Create a new version 8 for release | In review. 1.3.1 (versionCode 8). Signed on the owner computer | #84 |
 
 ## Standing items the owner has to do
 
