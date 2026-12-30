@@ -19,7 +19,7 @@ const NAMES = [
   "table_view", "wallet", "fact_check", "admin_panel_settings", "delete_forever", "label", "calculate", "leaderboard", "event",
   "shopping_cart", "devices_other",
   "android", "dns", "laptop_mac", "block", "cancel", "phone_locked", "science", "open_in_new", "keyboard_arrow_up", "chat", "radio_button_unchecked",
-  "phonelink_lock", "sms_failed",
+  "phonelink_lock", "sms_failed", "shop", "menu_book",
   "directions_car", "ecg_heart", "school", "movie", "redeem", "arrow_outward",
 ];
 // Names the Stitch screens use that the package calls something else.
