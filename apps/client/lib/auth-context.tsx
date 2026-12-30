@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  AuthHttpError,
+  WeakKdf,
   beginLogin,
   beginWith,
   changePassword as changePasswordFlow,
   finishLogin,
   httpAuthApi,
   recoverWithCode as recoverWithCodeFlow,
-  refreshSession,
   resealToAdmin,
   signUp as signUpFlow,
   unlockWithPassword,
@@ -22,7 +23,7 @@ import {
 import { ADMIN_PUBLIC_KEY, API_URL } from "./config";
 import { biometrics } from "./biometrics";
 import { disableBackground } from "./background";
-import { freshToken } from "./fresh-token";
+import { freshToken, renewOnce } from "./fresh-token";
 import { kv } from "./kv";
 import { accountApi } from "@arthashastra/core/src/account/index";
 import { replaceRemovedDevice } from "./sync-link";
@@ -30,6 +31,9 @@ import { unfinishedSetup } from "./unfinished-setup";
 import { vaultStore } from "./vault-store";
 
 export type Status = "loading" | "signed-out" | "locked" | "signed-in";
+
+/** What an unlock led to: the app is open, or a code from the authenticator is needed first. */
+export type Unlocked = "open" | "code";
 
 export interface SignupDraft {
   email: string;
@@ -61,9 +65,11 @@ interface Auth {
   finishSetup(): Promise<void>;
   signIn(email: string, password: string): Promise<void>;
   verifyCode(code: string): Promise<void>;
-  unlock(password: string): Promise<void>;
+  /** The server ended this sign in (30 days after the last code, or from another device): the password and a code are needed. */
+  codeDue: boolean;
+  unlock(password: string): Promise<Unlocked>;
   /** With the Data Key from the fingerprint (Android). */
-  unlockWithKey(dk: Uint8Array): Promise<void>;
+  unlockWithKey(dk: Uint8Array): Promise<Unlocked>;
   changePassword(current: string, next: string): Promise<void>;
   lock(): void;
   signOut(): Promise<void>;
@@ -91,6 +97,7 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
   const [pending, setPending] = useState<PendingLogin | null>(null);
   const [verified, setVerified] = useState<RecoveryVerifiedOut | null>(null);
   const [draft, setDraft] = useState<SignupDraft | null>(null);
+  const [codeDue, setCodeDue] = useState(false);
   const requestEmail = useRef("");
 
   useEffect(() => {
@@ -128,17 +135,29 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
     setVault(s.vault);
     setSession(s);
     setPending(null);
+    setCodeDue(false);
     setStatus("signed-in");
     void keepAdminKeyCurrent(s).catch(() => undefined);
   }, [keepAdminKeyCurrent]);
 
-  /** A local unlock: the Data Key opens the data; the access token is refreshed if the network allows. */
+  /**
+   * A local unlock: the Data Key opens the data; the access token is refreshed if the network allows.
+   * When the server says that the sign in is over, the app stays locked until a code is given. Without a connection it
+   * opens as before: the data is on this device, nothing syncs, and the next unlock with a connection asks.
+   */
   const openWith = useCallback(
-    async (dk: Uint8Array) => {
+    async (dk: Uint8Array, password?: string): Promise<Unlocked> => {
       if (!vault) throw new Error("Sign in again");
-      const token = (await refreshSession(api).catch(() => null)) ?? "";
+      const renewed = await renewOnce(api);
+      if (renewed.state === "ended") {
+        setCodeDue(true);
+        if (password !== undefined) setPending(await beginLogin(api, vault.email, password));
+        return "code";
+      }
+      const token = renewed.state === "open" ? renewed.token : "";
       setSession({ accessToken: token, dk, role: vault.role ?? "user", recoveryMode: vault.recoveryMode ?? "admin", mustChangePassword: false, recoveryCodesLeft: null, vault });
       setStatus("signed-in");
+      return "open";
     },
     [api, vault],
   );
@@ -152,6 +171,7 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
       pending,
       verified,
       draft,
+      codeDue,
       adminKeySet: ADMIN_PUBLIC_KEY.length > 0,
       setDraft,
       async signUp(mode, code) {
@@ -195,10 +215,19 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
       },
       async unlock(password) {
         if (!vault) throw new Error("Sign in again");
-        await openWith(await unlockWithPassword(vault, password));
+        if (codeDue) {
+          // Straight to the server: the password may have been changed on another device.
+          try {
+            setPending(await beginLogin(api, vault.email, password));
+            return "code";
+          } catch (e) {
+            if (e instanceof AuthHttpError || e instanceof WeakKdf) throw e;
+          }
+        }
+        return openWith(await unlockWithPassword(vault, password), password);
       },
       async unlockWithKey(dk) {
-        await openWith(dk);
+        return openWith(dk);
       },
       async changePassword(current, next) {
         if (!session) throw new Error("Sign in again");
@@ -221,6 +250,7 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
         setSession(null);
         setVault(null);
         setPending(null);
+        setCodeDue(false);
         setVerified(null);
         setStatus("signed-out");
       },
@@ -246,7 +276,7 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
         setVerified(null);
       },
     }),
-    [status, session, vault, signedUp, pending, verified, draft, api, open, openWith],
+    [status, session, vault, signedUp, pending, verified, draft, codeDue, api, open, openWith],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

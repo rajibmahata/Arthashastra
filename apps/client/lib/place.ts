@@ -24,7 +24,7 @@ export function placeFor(w: Where): string | null {
     if (w.web) return w.first === "(tabs)" && w.second === undefined ? "/welcome" : "/sign-in";
     return w.introSeen ? "/sign-in" : "/intro";
   }
-  if (w.status === "locked") return inAuth && (w.second === "unlock" || w.second === "reset-password") ? null : "/unlock";
+  if (w.status === "locked") return inAuth && (w.second === "unlock" || w.second === "two-factor" || w.second === "reset-password") ? null : "/unlock";
   if (w.mustChange) return w.first === "change-password" ? null : "/change-password";
   return inAuth ? "/(tabs)" : null;
 }

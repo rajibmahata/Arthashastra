@@ -42,7 +42,7 @@ export default function TwoFactor() {
             setCode("");
           }}
         />
-        <SecondaryButton label="Back" onPress={() => router.replace("/sign-in")} />
+        <SecondaryButton label="Back" onPress={() => router.replace(auth.status === "locked" ? "/unlock" : "/sign-in")} />
         <PrivacyNote text="Codes are checked once and cannot be reused." />
       </View>
     </Screen>

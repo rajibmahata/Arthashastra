@@ -29,6 +29,8 @@ describe("where the app opens", () => {
   it("still locks, asks for a new password and opens the tabs", () => {
     expect(placeFor({ ...phone, status: "locked" })).toBe("/unlock");
     expect(placeFor({ ...phone, status: "locked", first: "(auth)", second: "unlock" })).toBeNull();
+    expect(placeFor({ ...phone, status: "locked", first: "(auth)", second: "two-factor" })).toBeNull();
+    expect(placeFor({ ...phone, status: "locked", first: "(auth)", second: "sign-in" })).toBe("/unlock");
     expect(placeFor({ ...phone, status: "signed-in", mustChange: true })).toBe("/change-password");
     expect(placeFor({ ...phone, status: "signed-in", first: "(auth)", second: "setup-2fa" })).toBe("/(tabs)");
     expect(placeFor({ ...phone, status: "signed-in" })).toBeNull();

@@ -100,8 +100,8 @@ export default function Security() {
       {bioSupported && email && auth.session ? (
         <ToggleRow
           icon="fingerprint"
-          title="Unlock with fingerprint"
-          sub="Opens the app without typing your password. The password still works"
+          title="Unlock with fingerprint or face"
+          sub="Opens the app without typing your password. Every 30 days we ask for your password and a code"
           value={bioOn}
           onChange={(on) =>
             void run(async () => {

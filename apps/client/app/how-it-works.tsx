@@ -6,7 +6,8 @@ const SECTIONS: { title: string; steps: string[] }[] = [
     title: "1. Start",
     steps: [
       "Create your account with your email and a strong password. Your password never leaves your device.",
-      "Set up an authenticator app, which shows a new 6 digit code every 30 seconds. The app takes you through it: get the app, add your account with one tap (or by hand, or with a QR code), type the code. You type a code each time you sign in.",
+      "Set up an authenticator app, which shows a new 6 digit code every 30 seconds. The app takes you through it: get the app, add your account with one tap (or by hand, or with a QR code), type the code. You type a code when you sign in, and again every 30 days.",
+      "Turn on fingerprint or face unlock when the app offers it, or under Password and sessions. Then you do not type your password each time.",
       "Save your backup codes. Each one gets you in once if you lose the phone. Choose how to recover if you forget your password: with the admin, or with a 24 word code that only you hold.",
     ],
   },

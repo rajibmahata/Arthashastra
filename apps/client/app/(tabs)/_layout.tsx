@@ -1,7 +1,7 @@
 import { Tabs, useRouter } from "expo-router";
 import { useState } from "react";
 import { useWindowDimensions } from "react-native";
-import { BottomTabBar, SideAction, SideTabBar, SignOutSheet, WIDE, type TabDef } from "../../components";
+import { BottomTabBar, FingerprintOffer, SideAction, SideTabBar, SignOutSheet, WIDE, type TabDef } from "../../components";
 import { useAuth } from "../../lib/auth-context";
 
 const TABS: readonly TabDef[] = [
@@ -45,6 +45,7 @@ export default function TabsLayout() {
           <Tabs.Screen key={t.id} name={t.id} />
         ))}
       </Tabs>
+      <FingerprintOffer />
       <SignOutSheet visible={leaving} onClose={() => setLeaving(false)} />
     </>
   );
