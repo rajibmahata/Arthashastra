@@ -1,6 +1,8 @@
 import { Linking, View } from "react-native";
-import { Card, InfoBanner, PrimaryButton, SubScreen, Text } from "../components";
+import { Card, InfoBanner, PrimaryButton, SecondaryButton, SubScreen, Text } from "../components";
 import { APK_URL as APK, useApk } from "../lib/apk";
+import { API_URL } from "../lib/config";
+import { GUIDE_PATH, PLAY_STORE_URL, PLAY_TEST_URL } from "../lib/links";
 
 const STEPS = [
   "Open this page on your phone and tap Download the app.",
@@ -20,13 +22,29 @@ const BLOCKED = [
   "Run adb install arthashastra.apk on the computer. This check covers installs from a browser, chat app or file manager, not this route.",
 ];
 
-/** S12: how to install the Android app. The file is served from the same site (infra/web/downloads) and is signed by us, not by Google Play. */
+/** S12: how to install the Android app. The file is served from the same site (infra/web/downloads) and is signed by us, not by Google Play. The Google Play copy is a closed test. */
 export default function AndroidInstall() {
   const { sha, status } = useApk();
   return (
     <SubScreen title="Install the Android app">
       <Text variant="body-md" className="text-on-surface-variant">
-        The Android app reads your bank messages and shows reminders. It is shared directly, not through Google Play, so Android will ask you to allow the install.
+        The Android app reads your bank messages and shows reminders. Get it from Google Play if you were invited to the test, or download the file from this site.
+      </Text>
+      <Card>
+        <View className="gap-3">
+          <Text variant="title-lg" accessibilityRole="header">
+            From Google Play
+          </Text>
+          <Text variant="body-md" className="text-on-surface-variant">
+            Both links work only with the invited Google account. Join the test once, then install.
+          </Text>
+          <SecondaryButton label="1. Join the test" icon="open_in_new" onPress={() => void Linking.openURL(PLAY_TEST_URL)} />
+          <PrimaryButton label="2. Install from Google Play" icon="shop" onPress={() => void Linking.openURL(PLAY_STORE_URL)} />
+          <SecondaryButton label="Read the guide (PDF)" icon="menu_book" onPress={() => void Linking.openURL(`${API_URL}${GUIDE_PATH}`)} />
+        </View>
+      </Card>
+      <Text variant="title-lg" accessibilityRole="header">
+        From this site
       </Text>
       {status === "missing" ? (
         <InfoBanner tone="warning" text="The Android app is not published on this site yet. Ask the owner for the file" />

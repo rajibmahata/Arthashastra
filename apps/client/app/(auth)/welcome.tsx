@@ -6,7 +6,8 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { Card, Icon, IconTile, QrCode, StatusChip, Text, type IconName, type TileTone, LegalLinks } from "../../components";
 import { useTheme } from "../../design/theme";
 import { APK_URL, useApk, useApkDetails, type ApkStatus } from "../../lib/apk";
-import { RAJIBLABS_URL } from "../../lib/links";
+import { API_URL } from "../../lib/config";
+import { GUIDE_PATH, PLAY_STORE_URL, PLAY_TEST_URL, RAJIBLABS_URL } from "../../lib/links";
 
 // Copy on this page follows the house style: no apostrophes, and nothing the app does not do.
 const STEPS = [
@@ -32,7 +33,8 @@ const BADGES: { icon: IconName; text: string }[] = [
 ];
 
 const FAQ = [
-  { q: "Why is it not on Google Play?", a: "Arthashastra is a lab product from RajibLabs. We are preparing the Google Play listing. Until it is live, the app is shared directly from this site and signed by us. Android shows a warning for apps from outside Google Play, and that is expected here. For now, compare the file fingerprint on this page with your download before you install." },
+  { q: "Is it on Google Play?", a: "Yes, as a closed test. Google Play shows it only to the Google accounts we invited. Join the test first, then install it. If the page says that the app is not available, switch to the invited account. Ask the owner if you want an invitation." },
+  { q: "Can I install it from this site instead?", a: "Yes, if the file is published here. Android shows a warning for apps from outside Google Play, and many phones in India block them. Compare the file fingerprint on this page with your download before you install. The two copies cannot update each other, so to change from one to the other, let your records sync, remove the old copy, then install the new one." },
   { q: "Can you see my bank balance?", a: "No. The server never stores your balance in a form it can read. What it keeps for you is locked with your password on your device, and it has no key to open it. A statement you upload is read to pull out the entries, then forgotten." },
   { q: "What if I forget my password?", a: "Your password never leaves your device, so we cannot read it or reset your data for you. Only the recovery option you chose at signup can restore your data." },
   { q: "Does it read my one time codes or personal messages?", a: "Bank messages are read on your phone only to find money messages. One time codes and personal messages are dropped, never stored and never sent." },
@@ -58,55 +60,120 @@ function Heading({ kicker, title, text }: { kicker: string; title: string; text?
   );
 }
 
-/** The one big button of the page. Shown even when the file is not there yet, so nobody wonders where the download went. */
-function DownloadButton({ status, size }: { status: ApkStatus; size: string | null }) {
-  const ready = status === "ready";
+/** A main button of the page. `quiet` is the outlined second choice beside a filled one. */
+function BigButton({ icon, title, sub, onPress, link, disabled, quiet, end }: { icon: IconName; title: string; sub: string; onPress: () => void; link?: boolean; disabled?: boolean; quiet?: boolean; end?: IconName }) {
   const { scheme, color } = useTheme();
   const [from, to] = scheme === "dark" ? [color("on-primary-container"), color("primary")] : [color("primary-container"), color("primary")];
+  const ink = quiet ? "primary" : "on-primary";
+  const inkClass = quiet ? "text-primary" : "text-on-primary";
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !ready }}
-      disabled={!ready}
-      onPress={() => void Linking.openURL(APK_URL)}
-      className={`h-[68px] flex-row items-center gap-3 self-start rounded-full bg-primary pl-3 pr-6 active:opacity-90 ${ready ? "" : "opacity-60"}`}
-      style={ready ? { boxShadow: `0px 10px 28px ${color("primary")}55` } : undefined}
+      accessibilityRole={link ? "link" : "button"}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={!!disabled}
+      onPress={onPress}
+      className={`min-h-[68px] max-w-full flex-row items-center gap-3 self-start rounded-full py-2 pl-3 pr-6 active:opacity-90 ${quiet ? "border border-outline-variant bg-surface-container-lowest" : "bg-primary"} ${disabled ? "opacity-60" : ""}`}
+      style={disabled || quiet ? undefined : { boxShadow: `0px 10px 28px ${color("primary")}55` }}
     >
-      <View pointerEvents="none" className="absolute inset-0 overflow-hidden rounded-full">
-        <Svg width="100%" height="100%">
-          <Defs>
-            <LinearGradient id="download" x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0" stopColor={from} />
-              <Stop offset="1" stopColor={to} />
-            </LinearGradient>
-          </Defs>
-          <Rect width="100%" height="100%" fill="url(#download)" />
-        </Svg>
+      {quiet ? null : (
+        <View pointerEvents="none" className="absolute inset-0 overflow-hidden rounded-full">
+          <Svg width="100%" height="100%">
+            <Defs>
+              <LinearGradient id="download" x1="0" y1="0" x2="1" y2="1">
+                <Stop offset="0" stopColor={from} />
+                <Stop offset="1" stopColor={to} />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#download)" />
+          </Svg>
+        </View>
+      )}
+      <View className={`h-11 w-11 items-center justify-center rounded-md ${quiet ? "bg-surface-container" : "bg-on-primary/15"}`}>
+        <Icon name={icon} size={28} tone={ink} />
       </View>
-      <View className="h-11 w-11 items-center justify-center rounded-md bg-on-primary/15">
-        <Icon name="android" size={28} tone="on-primary" />
-      </View>
-      <View>
-        <Text variant="title-lg" className="text-on-primary">
-          Download for Android
+      <View className="shrink">
+        <Text variant="title-lg" className={inkClass}>
+          {title}
         </Text>
-        <Text variant="label-sm" className="text-on-primary">
-          {status === "missing" ? "Not published on this site yet. Ask the owner for the file" : ["Free", "Android 8 or newer", size].filter(Boolean).join(" · ")}
+        <Text variant="label-sm" className={inkClass}>
+          {sub}
         </Text>
       </View>
-      {ready ? <Icon name="download" size={24} tone="on-primary" /> : null}
+      {end ? <Icon name={end} size={24} tone={ink} /> : null}
     </Pressable>
   );
 }
 
-function QrCard({ small }: { small?: boolean }) {
+/** The file from this site. Shown even when it is not there yet, so nobody wonders where the download went. */
+function DownloadButton({ status, size }: { status: ApkStatus; size: string | null }) {
+  const ready = status === "ready";
+  return (
+    <BigButton
+      quiet
+      icon="android"
+      title="Download for Android"
+      sub={status === "missing" ? "Not published on this site yet. Ask the owner for the file" : ["From this site", "Android 8 or newer", size].filter(Boolean).join(" · ")}
+      disabled={!ready}
+      onPress={() => void Linking.openURL(APK_URL)}
+      {...(ready ? { end: "download" as const } : {})}
+    />
+  );
+}
+
+function GuideLink() {
+  return (
+    <Pressable accessibilityRole="link" accessibilityLabel="Read the step by step guide, opens a PDF" onPress={() => void Linking.openURL(`${API_URL}${GUIDE_PATH}`)} className="min-h-[44px] flex-row items-center gap-2 self-start">
+      <Icon name="menu_book" size={20} tone="primary" />
+      <Text variant="label-lg" className="text-primary">
+        Read the step by step guide (PDF)
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Google Play first: the closed test, in the order that works. The store page is empty for someone who has not joined. */
+function PlayCard({ wide }: { wide: boolean }) {
+  return (
+    <View className={`gap-6 rounded-lg bg-surface-container-lowest p-5 ${wide ? "flex-row items-center" : ""}`}>
+      <View className={`gap-4 ${wide ? "flex-1" : ""}`}>
+        <StatusChip text="For invited testers" tone="warn" />
+        <Text variant="title-lg" accessibilityRole="header">
+          From Google Play
+        </Text>
+        <Text variant="body-md" className="text-on-surface-variant">
+          The app is in a closed test. Both links work only with the Google account that got our invitation, so check that you are signed in to Google Play with it.
+        </Text>
+        <View className="gap-2">
+          <Text variant="title-md">1. Join the test and tap Become a tester</Text>
+          <BigButton link quiet icon="science" title="Join the test" sub="Once, before you install" end="open_in_new" onPress={() => void Linking.openURL(PLAY_TEST_URL)} />
+        </View>
+        <View className="gap-2">
+          <Text variant="title-md">2. Install the app on your phone</Text>
+          <BigButton link icon="shop" title="Install from Google Play" sub="Free · Android 8 or newer" end="open_in_new" onPress={() => void Linking.openURL(PLAY_STORE_URL)} />
+        </View>
+        <GuideLink />
+      </View>
+      {wide ? (
+        <View className="items-center gap-3">
+          <QrCode text={PLAY_STORE_URL} size={160} label="QR code that opens the app on Google Play" />
+          <Text variant="body-sm" className="text-on-surface-variant">
+            After step 1, scan to install on your phone
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** Every code on this page opens Google Play, never the file from this site. */
+function QrCard() {
   return (
     <View className="flex-row items-center gap-3 rounded-lg bg-surface-container-lowest p-3">
-      <QrCode text={APK_URL} size={small ? 84 : 132} label="QR code that opens the Android app download" />
+      <QrCode text={PLAY_STORE_URL} size={84} label="QR code that opens the app on Google Play" />
       <View className="max-w-[140px]">
-        <Text variant="title-md">Scan to install</Text>
+        <Text variant="title-md">Scan for Google Play</Text>
         <Text variant="body-sm" className="text-on-surface-variant">
-          Point your phone camera here
+          Join the test first, then scan to install
         </Text>
       </View>
     </View>
@@ -336,9 +403,10 @@ export default function Welcome() {
               Arthashastra reads your bank messages on your phone, takes in your statements, sorts every rupee and reminds you before bills are due. Our server only keeps locked data it cannot open.
             </Text>
             <View className={`gap-4 ${wide ? "flex-row items-center" : ""}`}>
-              <DownloadButton status={status} size={apk.size} />
-              {wide && status === "ready" ? <QrCard small /> : null}
+              <BigButton icon="shop" title="Get it on Google Play" sub="For invited testers. See the two steps" end="arrow_forward" onPress={go("get")} />
+              {wide ? <QrCard /> : null}
             </View>
+            <DownloadButton status={status} size={apk.size} />
             <Pressable accessibilityRole="link" onPress={go("how")} className="min-h-[44px] flex-row items-center gap-2 self-start">
               <Icon name="lock" size={20} tone="primary" />
               <Text variant="label-lg" className="text-primary">
@@ -346,6 +414,7 @@ export default function Welcome() {
               </Text>
               <Icon name="arrow_forward" size={20} tone="primary" />
             </Pressable>
+            <GuideLink />
             <View className="flex-row flex-wrap gap-2">
               {BADGES.map((b) => (
                 <View key={b.text} className="flex-row items-center gap-1.5 rounded-full bg-surface-container-lowest px-3 py-1.5">
@@ -429,7 +498,14 @@ export default function Welcome() {
         </Section>
 
         <Section band onLayoutY={mark("get")}>
-          <Heading kicker="Get the Android app" title="Download it, then check it is really ours" text="The app is shared from this site, not from Google Play yet, so Android will show a warning. Compare the fingerprint below with your download before you install." />
+          <Heading kicker="Get the Android app" title="Install it from Google Play" text="Google Play is the easiest way, and it keeps the app up to date." />
+          <PlayCard wide={wide} />
+          <Text variant="title-lg" accessibilityRole="header" className="pt-4">
+            Or download the file from this site
+          </Text>
+          <Text variant="body-md" className="max-w-[640px] text-on-surface-variant">
+            Android will show a warning, because the file does not come from Google Play. Compare the fingerprint below with your download before you install.
+          </Text>
           <View className={`gap-4 ${wide ? "flex-row items-stretch" : ""}`}>
             <View className="flex-1 gap-4 rounded-lg bg-surface-container-lowest p-5">
               <DownloadButton status={status} size={apk.size} />
@@ -489,14 +565,6 @@ export default function Welcome() {
                 </View>
               ))}
             </View>
-            {status === "ready" ? (
-              <View className="items-center justify-center gap-3 rounded-lg bg-surface-container-lowest p-5">
-                <QrCode text={APK_URL} size={160} label="QR code that opens the Android app download" />
-                <Text variant="body-sm" className="text-on-surface-variant">
-                  On a laptop? Scan this with your phone
-                </Text>
-              </View>
-            ) : null}
           </View>
         </Section>
 

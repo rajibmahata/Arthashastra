@@ -7,6 +7,12 @@ export const DELETE_ACCOUNT_PATH = "/delete-account.html";
 export const TERMS_PATH = "/terms.html";
 export const SUPPORT_PATH = "/support.html";
 export const ABOUT_PATH = "/about.html";
+/** The step by step guide for testers, a PDF. */
+export const GUIDE_PATH = "/how-to-use.pdf";
+
+/** The app on Google Play. While it is a closed test, both work only for an invited Google account that joined the test. */
+export const PLAY_TEST_URL = "https://play.google.com/apps/testing/in.rajiblabs.arthashastra";
+export const PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=in.rajiblabs.arthashastra";
 
 /** Google Authenticator, for the setup steps. */
 export const AUTHENTICATOR_PLAY_URL = "https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2";

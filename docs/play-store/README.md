@@ -27,6 +27,10 @@ The `android` workflow can build and sign the same bundle, so no Windows machine
 
 Keeping the key only on your own machine is safer. Use this only if building there is a problem.
 
+## Guide for testers
+`apps/client/public/how-to-use.pdf` is served at https://arthashastras.com/how-to-use.pdf and linked from the front page, Help and About. Its pictures use made up data. Update it when the screens change.
+When the app leaves the closed test, change the words "closed test" and "invited" and drop the Join the test link: `welcome.tsx`, `android-install.tsx` and `support.html`.
+
 ## Permissions
 | Permission | Why |
 | --- | --- |

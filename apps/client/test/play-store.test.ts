@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ABOUT_PATH, DELETE_ACCOUNT_PATH, PRIVACY_PATH, PUBLIC_PAGES, SUPPORT_PATH, TERMS_PATH } from "../lib/links";
+import { ABOUT_PATH, DELETE_ACCOUNT_PATH, GUIDE_PATH, PLAY_STORE_URL, PLAY_TEST_URL, PRIVACY_PATH, PUBLIC_PAGES, SUPPORT_PATH, TERMS_PATH } from "../lib/links";
 import { SMS_DISCLOSURE } from "../lib/sms-disclosure";
 
 const read = (path: string): string => readFileSync(join(__dirname, "..", path), "utf8");
 
 describe("Google Play release settings", () => {
   const { expo } = JSON.parse(read("app.json")) as {
-    expo: { android: { versionCode: number; permissions: string[]; blockedPermissions: string[] } };
+    expo: { android: { package: string; versionCode: number; permissions: string[]; blockedPermissions: string[] } };
   };
 
   it("ships a newer build than the site APK, without the permissions it does not use", () => {
@@ -29,6 +29,12 @@ describe("Google Play release settings", () => {
       for (const other of paths) expect(page).toContain(`href="${other}"`);
       expect(page).toContain("Your data is encrypted");
     }
+  });
+
+  it("links the guide and Google Play from the help page, for the package that is released", () => {
+    expect(readFileSync(join(__dirname, "..", `public${GUIDE_PATH}`)).subarray(0, 5).toString()).toBe("%PDF-");
+    for (const link of [GUIDE_PATH, PLAY_TEST_URL, PLAY_STORE_URL]) expect(read(`public${SUPPORT_PATH}`)).toContain(`href="${link}"`);
+    for (const url of [PLAY_TEST_URL, PLAY_STORE_URL]) expect(url.endsWith(expo.android.package)).toBe(true);
   });
 
   it("lists every public page in the footer", () => {
