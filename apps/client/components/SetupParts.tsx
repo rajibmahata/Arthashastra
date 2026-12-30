@@ -3,8 +3,10 @@ import { useState, type ReactNode } from "react";
 import { TextInput, View } from "react-native";
 import { canOpenAuthenticator, copySensitive, openAuthenticator } from "../lib/phone";
 import { inFours } from "../lib/setup-waiting";
-import { SecondaryButton } from "./Buttons";
+import { PrimaryButton, SecondaryButton } from "./Buttons";
 import { Icon, type IconName } from "./Icon";
+import { Rupee } from "./IntroArt";
+import { StatusChip } from "./ScreenParts";
 import { Text } from "./Text";
 
 /** One numbered instruction, with a small picture under it when that helps. */
@@ -68,24 +70,58 @@ export function KeyBox({ secret }: { secret: string }) {
   );
 }
 
-/** A drawing of the row to look for in the authenticator app. The code in it is made up. */
+/** Shown in the picture below, and recognised when someone types it by mistake. */
+export const SAMPLE_CODE = "123456";
+
+/** A drawing of the row to look for in the authenticator app. Marked as a sample: people typed the code in it. */
 export function CodePicture({ email }: { email: string }) {
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel="In the authenticator app, look for the row that says Arthashastra. The 6 digits under it are your code" className="gap-2 rounded-lg bg-surface-container-high p-3">
-      <Text variant="label-md" className="text-on-surface-variant">
-        In the authenticator app, look for this row
-      </Text>
-      <View className="flex-row items-center gap-3 rounded-md bg-surface-container-lowest p-3">
+    <View accessible accessibilityRole="image" accessibilityLabel="A sample picture, not your code. In your authenticator app, look for the row that says Arthashastra. The 6 digits there are your code" className="gap-2 rounded-lg border-2 border-dashed border-outline-variant p-3">
+      <View className="flex-row flex-wrap items-center gap-2">
+        <StatusChip tone="warn" text="Sample only" />
+        <Text variant="label-md" className="text-on-surface-variant">
+          Do not type this code
+        </Text>
+      </View>
+      <View className="flex-row items-center gap-3 rounded-md bg-surface-container-high p-3">
         <View className="flex-1">
           <Text variant="body-sm" numberOfLines={1} className="text-on-surface-variant">
             Arthashastra: {email}
           </Text>
-          <Text variant="headline-lg" tabular className="text-primary">
-            482 913
+          <Text variant="headline-md" tabular className="text-on-surface-variant line-through">
+            123 456
           </Text>
         </View>
-        <Icon name="schedule" size={26} tone="primary" />
+        <Icon name="schedule" size={24} />
       </View>
+      <Text variant="body-sm" className="text-on-surface-variant">
+        Your own code is in your authenticator app, in a row that looks like this.
+      </Text>
+    </View>
+  );
+}
+
+/** The next thing to do once a code app is there: the one button that matters, in a frame, at the top of the page. */
+export function AddToAuthenticator({ installed, onAdd }: { installed: boolean; onAdd: () => void }) {
+  return (
+    <View className="gap-4 rounded-xl border-2 border-primary bg-surface-container-lowest p-4">
+      <View className="flex-row flex-wrap gap-2">
+        {installed ? <StatusChip tone="good" text="Code app found on this phone" /> : null}
+        <StatusChip tone="primary" text="Next step" />
+      </View>
+      <View className="flex-row items-center gap-3">
+        <View className="h-12 w-12 items-center justify-center rounded-md bg-primary-container">
+          <Rupee size={26} />
+        </View>
+        <Icon name="arrow_forward" size={24} tone="primary" />
+        <View className="h-12 w-12 items-center justify-center rounded-md bg-surface-container-high">
+          <Icon name="shield_lock" size={26} tone="primary" />
+        </View>
+        <Text variant="title-md" className="flex-1">
+          Now add Arthashastra to your authenticator
+        </Text>
+      </View>
+      <PrimaryButton large label="Add Arthashastra now" icon="add" onPress={onAdd} />
     </View>
   );
 }
