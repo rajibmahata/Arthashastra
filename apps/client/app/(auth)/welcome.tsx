@@ -155,9 +155,9 @@ function PlayCard({ wide }: { wide: boolean }) {
       </View>
       {wide ? (
         <View className="items-center gap-3">
-          <QrCode text={PLAY_TEST_URL} size={160} label="QR code that opens the Google Play test page" />
+          <QrCode text={PLAY_STORE_URL} size={160} label="QR code that opens the app on Google Play" />
           <Text variant="body-sm" className="text-on-surface-variant">
-            Scan to join the test on your phone
+            After step 1, scan to install on your phone
           </Text>
         </View>
       ) : null}
@@ -165,14 +165,15 @@ function PlayCard({ wide }: { wide: boolean }) {
   );
 }
 
-function QrCard({ small }: { small?: boolean }) {
+/** Every code on this page opens Google Play, never the file from this site. */
+function QrCard() {
   return (
     <View className="flex-row items-center gap-3 rounded-lg bg-surface-container-lowest p-3">
-      <QrCode text={APK_URL} size={small ? 84 : 132} label="QR code that opens the Android app download" />
+      <QrCode text={PLAY_STORE_URL} size={84} label="QR code that opens the app on Google Play" />
       <View className="max-w-[140px]">
-        <Text variant="title-md">Scan to install</Text>
+        <Text variant="title-md">Scan for Google Play</Text>
         <Text variant="body-sm" className="text-on-surface-variant">
-          Point your phone camera here
+          Join the test first, then scan to install
         </Text>
       </View>
     </View>
@@ -401,11 +402,11 @@ export default function Welcome() {
             <Text variant="body-lg" className="max-w-[560px] text-on-surface-variant">
               Arthashastra reads your bank messages on your phone, takes in your statements, sorts every rupee and reminds you before bills are due. Our server only keeps locked data it cannot open.
             </Text>
-            <BigButton icon="shop" title="Get it on Google Play" sub="For invited testers. See the two steps" end="arrow_forward" onPress={go("get")} />
             <View className={`gap-4 ${wide ? "flex-row items-center" : ""}`}>
-              <DownloadButton status={status} size={apk.size} />
-              {wide && status === "ready" ? <QrCard small /> : null}
+              <BigButton icon="shop" title="Get it on Google Play" sub="For invited testers. See the two steps" end="arrow_forward" onPress={go("get")} />
+              {wide ? <QrCard /> : null}
             </View>
+            <DownloadButton status={status} size={apk.size} />
             <Pressable accessibilityRole="link" onPress={go("how")} className="min-h-[44px] flex-row items-center gap-2 self-start">
               <Icon name="lock" size={20} tone="primary" />
               <Text variant="label-lg" className="text-primary">
@@ -564,14 +565,6 @@ export default function Welcome() {
                 </View>
               ))}
             </View>
-            {status === "ready" ? (
-              <View className="items-center justify-center gap-3 rounded-lg bg-surface-container-lowest p-5">
-                <QrCode text={APK_URL} size={160} label="QR code that opens the Android app download" />
-                <Text variant="body-sm" className="text-on-surface-variant">
-                  On a laptop? Scan this with your phone
-                </Text>
-              </View>
-            ) : null}
           </View>
         </Section>
 

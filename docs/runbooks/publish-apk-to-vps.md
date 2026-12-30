@@ -76,7 +76,7 @@ curl -s  https://arthashastras.com/downloads/arthashastra.apk.sha256
 - The first must say `200` and a size of about 70 MB. If it says `404`, the file is in the wrong folder. If the size is about 1.6 KB, it is a web page and not the app.
 - The second must print the same fingerprint as in step 2.
 
-Then open https://arthashastras.com on a phone. The **Download for Android** button and the QR code should show. Download, allow installs from this source when Android asks, and install.
+Then open https://arthashastras.com on a phone. The **Download for Android** button should show. The QR codes open Google Play. Download, allow installs from this source when Android asks, and install.
 
 No restart is needed. The web container reads the folder directly. The 404 rule and the download file name come from the current `infra/web/Caddyfile`, so run `git pull && sh infra/vps/deploy.sh` once if the VPS was deployed before PR #50 was merged.
 
