@@ -42,6 +42,13 @@ class SmsModule : Module() {
       (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
     }
 
+    /** True when Google Authenticator, or another app that takes a setup link, is on the phone. */
+    Function("hasAuthenticator") {
+      val packages = (appContext.reactContext ?: throw Exceptions.ReactContextLost()).packageManager
+      packages.getLaunchIntentForPackage("com.google.android.apps.authenticator2") != null ||
+        Intent(Intent.ACTION_VIEW, Uri.parse("otpauth://totp/check")).resolveActivity(packages) != null
+    }
+
     /** Opens the Google Authenticator app. False when it is not on the phone. */
     Function("openAuthenticator") {
       val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()

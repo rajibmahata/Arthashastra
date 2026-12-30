@@ -22,6 +22,15 @@ export async function linkAuthenticator(uri: string): Promise<boolean> {
   }
 }
 
+/** Whether a code app is on this phone. Null when that cannot be known. */
+export function hasAuthenticator(): boolean | null {
+  try {
+    return ArthashastraSms.hasAuthenticator();
+  } catch {
+    return null;
+  }
+}
+
 export const canOpenAuthenticator = true;
 
 export function openAuthenticator(): boolean {

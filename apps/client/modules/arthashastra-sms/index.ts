@@ -14,6 +14,8 @@ interface Native {
   setBankHeaders(headers: string[]): void;
   /** Copies a key or a code, hidden from the clipboard preview. */
   copySensitive(text: string): void;
+  /** True when an app that shows codes is on the phone. */
+  hasAuthenticator(): boolean;
   /** False when Google Authenticator is not on the phone. */
   openAuthenticator(): boolean;
 }

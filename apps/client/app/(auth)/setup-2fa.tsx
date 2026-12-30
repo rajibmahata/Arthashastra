@@ -2,6 +2,7 @@ import { Redirect, useRouter } from "expo-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { BackHandler, Linking, Platform, Pressable, View, useWindowDimensions } from "react-native";
 import {
+  AddToAuthenticator,
   Card,
   CodeField,
   CodeHelp,
@@ -18,7 +19,7 @@ import {
   PrimaryButton,
   PrivacyNote,
   QrCode,
-  Rupee,
+  SAMPLE_CODE,
   Screen,
   SecondaryButton,
   Text,
@@ -26,7 +27,8 @@ import {
 } from "../../components";
 import { useAuth } from "../../lib/auth-context";
 import { download } from "../../lib/files";
-import { authenticatorStore, linkAuthenticator } from "../../lib/phone";
+import { authenticatorStore, hasAuthenticator, linkAuthenticator } from "../../lib/phone";
+import { useOnReturn } from "../../lib/use-on-return";
 import { useSubmit } from "../../lib/use-submit";
 
 type Step = "get" | "link" | "hand" | "qr" | "code" | "save";
@@ -57,11 +59,23 @@ export default function Setup2fa() {
   const [noApp, setNoApp] = useState(false);
   const [saved, setSaved] = useState(false);
   const { busy, error, setError, run } = useSubmit();
-  const step: Step = at ?? (wide ? "qr" : "get");
+  // With a code app on the phone, adding the account is the next step: also after Android closed the app meanwhile.
+  const [installed, setInstalled] = useState(hasAuthenticator);
+  const step: Step = at ?? (wide ? "qr" : installed ? "link" : "get");
   const go = (to: Step): void => {
     setError(null);
     setAt(to);
   };
+  // Back from the store: a code app that is new here moves the page on to adding the account.
+  useOnReturn(() => {
+    const now = hasAuthenticator();
+    if (now === installed) return;
+    setInstalled(now);
+    if (now && step === "get") {
+      setNoApp(false);
+      go("link");
+    }
+  });
   useEffect(() => {
     const before = BEFORE[step];
     if (Platform.OS === "web" || !before) return;
@@ -84,6 +98,8 @@ export default function Setup2fa() {
       {children}
     </Screen>
   );
+  // The code in the picture is a sample. When it was typed, say so instead of only "not right".
+  const typedSample = error !== null && code === SAMPLE_CODE;
   const check = async (): Promise<void> => {
     if (await run(() => auth.confirmSetup(code, password))) go("save");
   };
@@ -96,11 +112,12 @@ export default function Setup2fa() {
         </>
       ) : null}
       <CodeField label="Code from the app" value={code} onChangeText={setCode} onSubmit={() => void check()} />
-      <FormError message={error} />
+      <FormError message={typedSample ? "That is the sample code from the picture. Open your authenticator app and type the code you see there." : error} />
       <PrimaryButton large label="Check my code" busyLabel="Checking your code" loading={busy} disabled={code.length < 6 || (again && !password)} onPress={() => void check()} />
     </View>
   );
 
+  const GetButton = installed ? SecondaryButton : PrimaryButton;
   if (step === "get")
     return page(1, "Get a code app", "A second lock for your money. Even with your password, nobody gets in without the code.", (
       <>
@@ -119,18 +136,19 @@ export default function Setup2fa() {
         </Card>
         <GuideStep n={1} title="Tap the button below" text="It opens the page of Google Authenticator in the app store." />
         <GuideStep n={2} title="Install it, then open it once" text="If it asks you to sign in, you can choose to use it without an account." />
-        <GuideStep n={3} title="Come back to Arthashastra" text="Your place here is kept." />
-        <PrimaryButton
+        <GuideStep n={3} title="Come back to Arthashastra" text="Then you add Arthashastra to it, with one tap." />
+        {installed ? <PrimaryButton large label="I already have it" onPress={() => go("link")} /> : null}
+        <GetButton
           large
           label="Get Google Authenticator"
           icon="download"
           onPress={() => {
             void Linking.openURL(authenticatorStore()).catch(() => undefined);
             setNoApp(false);
-            go("link");
+            if (installed === null) go("link"); // a browser cannot see when it is installed
           }}
         />
-        <SecondaryButton large label="I already have it" onPress={() => go("link")} />
+        {installed ? null : <SecondaryButton large label="I already have it" onPress={() => go("link")} />}
         <Text variant="body-sm" className="text-center text-on-surface-variant">
           Aegis, Microsoft Authenticator and other code apps work too.
         </Text>
@@ -141,23 +159,10 @@ export default function Setup2fa() {
   if (step === "link")
     return page(2, "Link it to Arthashastra", "One tap adds your account to the authenticator on this phone.", (
       <>
-        <View accessible accessibilityRole="image" accessibilityLabel="Arthashastra links to the authenticator app" className="flex-row items-center justify-center gap-4 rounded-lg bg-surface-container-high p-5">
-          <View className="h-16 w-16 items-center justify-center rounded-lg bg-primary-container">
-            <Rupee size={34} />
-          </View>
-          <Icon name="arrow_forward" size={36} tone="primary" />
-          <View className="h-16 w-16 items-center justify-center rounded-lg bg-surface-container-lowest">
-            <Icon name="shield_lock" size={34} tone="primary" />
-          </View>
-        </View>
-        <GuideStep n={1} title="Tap Add to my authenticator" text="The code app opens by itself." />
-        <GuideStep n={2} title="Add the account when it asks" text="You will then see Arthashastra with a 6 digit code." />
-        <GuideStep n={3} title="Come back here to type the code" />
-        <PrimaryButton
-          large
-          label="Add to my authenticator"
-          icon="open_in_new"
-          onPress={() =>
+        {again ? <InfoBanner text={`Welcome back. Your account ${email} still needs its authenticator.`} /> : null}
+        <AddToAuthenticator
+          installed={installed === true}
+          onAdd={() =>
             void linkAuthenticator(setup.otpauth_uri).then((ok) => {
               setNoApp(!ok);
               // In a browser nobody can tell whether an app opened, so this page stays, with the other ways on it.
@@ -166,6 +171,9 @@ export default function Setup2fa() {
             })
           }
         />
+        <GuideStep n={1} title="Tap the button above" text="The code app opens by itself." />
+        <GuideStep n={2} title="Add the account when it asks" text="You will then see Arthashastra with a 6 digit code." />
+        <GuideStep n={3} title="Remember that code and come back here" text="You type it on the next page." />
         {Platform.OS === "web" ? <SecondaryButton large label="I can see a code" onPress={() => go("code")} /> : null}
         <SecondaryButton large label="It did not open. Show me by hand" onPress={() => go("hand")} />
         <TextLink label="Show a QR code for another phone" onPress={() => go("qr")} />
@@ -230,12 +238,17 @@ export default function Setup2fa() {
     ));
 
   if (step === "code")
-    return page(3, "Type the 6 digit code", "Open the authenticator and find Arthashastra.", (
+    return page(3, "Type the 6 digit code", "The code is in your authenticator app, not on this page.", (
       <>
-        <CodePicture email={email} />
+        <GuideStep n={1} title="Open your authenticator app">
+          <OpenAuthenticator />
+        </GuideStep>
+        <GuideStep n={2} title="Find Arthashastra and remember its 6 digit code">
+          <CodePicture email={email} />
+        </GuideStep>
+        <GuideStep n={3} title="Come back and type that code here" />
         {codeForm}
         <PrivacyNote icon="schedule" text="The code changes every 30 seconds. If it is about to change, wait for the next one." />
-        <OpenAuthenticator />
         <CodeHelp />
         <TextLink label="Go back and link it again" onPress={() => go("link")} />
       </>

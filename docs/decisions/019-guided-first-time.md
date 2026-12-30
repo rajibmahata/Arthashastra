@@ -16,7 +16,7 @@ Linking the authenticator means leaving the app, and Android may close it. Befor
 - Accepted: someone who can already read the secure store of an unlocked phone could see the authenticator key of an account that has no data yet. They still need the password.
 
 ## No new library
-Copying a key (hidden from the clipboard preview on Android 13 and newer) and opening Google Authenticator are two functions in our own native module. The manifest names that one app under `queries`; no permission is added.
+Copying a key (hidden from the clipboard preview on Android 13 and newer) and opening Google Authenticator are two functions in our own native module. The manifest names that one app under `queries`, and any app that takes an `otpauth` link, so the steps know when a code app is installed (CR-076). No permission is added.
 
 ## Not known until tried on a real phone
 Whether the one tap link opens the code app on every phone. The by hand page is always one tap away.

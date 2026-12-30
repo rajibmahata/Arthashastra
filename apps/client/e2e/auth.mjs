@@ -372,9 +372,10 @@ async function signUpAndSetup(mail, mode) {
     await press("I can see a code");
     await fill("Password", PW);
     code(secret); // moves the clock of the server to now
-    await fill("Code from the app", "000000");
+    await text("Sample only");
+    await fill("Code from the app", "123456"); // the code in the picture
     await press("Check my code");
-    await page.getByRole("alert").filter({ hasText: /code/i }).first().waitFor();
+    await text("That is the sample code from the picture");
     await check("setup-3-again");
   }
   await fill("Code from the app", code(secret));
@@ -601,7 +602,7 @@ try {
         await check(`intro-${i + 1}-${scheme}`);
         if (i < 2) await press("Next");
       }
-      for (const show of ["ask", "reading", "refused", "none", "failed", "guide", "ready", "first", "add"]) {
+      for (const show of ["ask", "reading", "refused", "none", "failed", "guide", "ready", "first", "link", "add"]) {
         await page.goto(`${base}/gallery?show=${show}`, { waitUntil: "networkidle" });
         await page.getByRole("heading", { name: show, exact: true }).waitFor();
         await check(`first-${show}-${scheme}`);
