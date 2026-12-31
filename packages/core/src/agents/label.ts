@@ -222,8 +222,9 @@ export async function setLabel(
   source: string,
   status: string,
 ): Promise<void> {
-  // A new label never brings a marked duplicate back into the totals.
-  const copy = typeof env.engine.get("transactions", id)?.["duplicate_of"] === "string";
+  // A new label never brings a marked duplicate, or what is not a payment, back into the totals.
+  const now = env.engine.get("transactions", id);
+  const out = typeof now?.["duplicate_of"] === "string" || now?.["status"] === "excluded";
   await env.engine.upsert("transactions", {
     id,
     category_id: categoryId(categoryKey),
@@ -231,7 +232,7 @@ export async function setLabel(
     confidence,
     rule_id: ruleId,
     label_source: source,
-    status: copy ? "excluded" : status,
+    status: out ? "excluded" : status,
   });
 }
 

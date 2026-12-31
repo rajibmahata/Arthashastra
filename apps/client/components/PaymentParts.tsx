@@ -16,6 +16,8 @@ import { Sheet } from "./Chrome";
 import { Icon } from "./Icon";
 import { CountIn, useMonthMove } from "./MonthEnd";
 import { MoveSide } from "./MoveSide";
+import { NotPayment } from "./NotPayment";
+import { PayeeName } from "./PayeeName";
 import { SignedAmount, TickBox, TxnRow, type MonthTag } from "./Rows";
 import { DayHeader, IconTile } from "./ScreenParts";
 import { Card, InfoBanner } from "./Surfaces";
@@ -62,7 +64,7 @@ export function PaymentList({ rows, today, from, month }: { rows: readonly Activ
   const { error, move } = useMonthMove();
   if (rows.length === 0) return null;
   const tag = (t: ActivityItem): MonthTag | undefined => {
-    if (t.duplicate || selecting) return undefined;
+    if (t.duplicate || t.notPayment || selecting) return undefined;
     const own = t.day.slice(0, 7);
     if (t.countsIn !== null && t.countsIn === month) return { text: `From ${monthOnly(own).slice(0, 3)}`, label: `From ${monthOnly(own)}`, on: false };
     const next = monthOnly(shiftMonth(own, 1));
@@ -92,7 +94,7 @@ export function PaymentList({ rows, today, from, month }: { rows: readonly Activ
                   hideDay={d.movedFrom === null}
                   month={tag(t)}
                   onPress={() => setOpen(t.id)}
-                  tick={selecting || t.duplicate ? { on: t.duplicate, label: `${t.payee} at ${t.time} is a duplicate`, onToggle: () => toggle(t.id, !t.duplicate) } : undefined}
+                  tick={(selecting && !t.notPayment) || t.duplicate ? { on: t.duplicate, label: `${t.payee} at ${t.time} is a duplicate`, onToggle: () => toggle(t.id, !t.duplicate) } : undefined}
                   txn={{ ...t, accountLast4: t.accountLast4 ?? undefined, elsewhere: movedAway(t, month) && t.countsIn ? `Counted in ${monthOnly(t.countsIn)}` : undefined }}
                 />
                 {note?.id === t.id ? <InfoBanner text={note.text} /> : null}
@@ -150,7 +152,7 @@ export function PaymentSheet({ id, from, onClose }: { id: string | null; from: s
       <View className="flex-row items-center gap-3">
         <IconTile icon={look.icon} tone={look.tone} size={56} />
         <View className="flex-1">
-          <SignedAmount list={t.list} paise={t.amountPaise} struck={t.duplicateOf !== null} variant="display-lg-mobile" />
+          <SignedAmount list={t.list} paise={t.amountPaise} struck={t.duplicateOf !== null || t.notPayment} variant="display-lg-mobile" />
           <Text variant="body-sm" className="text-on-surface-variant">
             {formatDay(t.day, true)} at {t.time}
             {t.account ? ` · ${t.account}` : ""}
@@ -158,10 +160,11 @@ export function PaymentSheet({ id, from, onClose }: { id: string | null; from: s
         </View>
       </View>
       <Text variant="body-md" className="text-on-surface-variant">
-        {t.duplicateOf ? "A duplicate. It is not counted anywhere" : `${kind === "bill" ? billWords(t.list) : KINDS[t.list].words}${t.categoryName && kind !== "bill" ? ` · ${t.categoryName}` : ""}`}
+        {t.duplicateOf ? "A duplicate. It is not counted anywhere" : t.notPayment ? "Not a payment. It is not counted anywhere" : `${kind === "bill" ? billWords(t.list) : KINDS[t.list].words}${t.categoryName && kind !== "bill" ? ` · ${t.categoryName}` : ""}`}
       </Text>
+      <PayeeName key={`payee-${t.id}`} t={t} />
       <CountIn key={`month-${t.id}`} t={t} />
-      {t.duplicateOf ? null : (
+      {t.duplicateOf || t.notPayment ? null : (
         <View className="gap-2">
           <Text variant="label-lg">What is this payment?</Text>
           <View accessibilityRole="radiogroup" accessibilityLabel="What is this payment?" className="flex-row flex-wrap gap-2">
@@ -192,13 +195,14 @@ export function PaymentSheet({ id, from, onClose }: { id: string | null; from: s
           onAction={() => void run(async () => { if (env) await putBack(env, undo.before); setUndo(null); refresh(); })}
         />
       ) : null}
-      <MoveSide key={t.id} t={t} />
+      {t.notPayment ? null : <MoveSide key={t.id} t={t} />}
       {t.pairedWith && !t.duplicateOf ? (
         <Text variant="body-sm" className="text-on-surface-variant">
           {t.direction === "debit" ? "Received in" : "Sent from"} {t.pairedWith.account ?? "another account of yours"}, {formatDay(t.pairedWith.day)}
         </Text>
       ) : null}
-      <Pressable accessibilityRole="checkbox" aria-checked={t.duplicateOf !== null} onPress={() => { setUndo(null); toggle(t.id, t.duplicateOf === null); }} className="min-h-[56px] flex-row items-center gap-3 rounded-lg bg-surface-container-low px-4 py-2">
+      {t.duplicateOf ? null : <NotPayment key={`not-${t.id}`} id={t.id} on={t.notPayment} onChange={() => setUndo(null)} />}
+      {t.notPayment ? null : <Pressable accessibilityRole="checkbox" aria-checked={t.duplicateOf !== null} onPress={() => { setUndo(null); toggle(t.id, t.duplicateOf === null); }} className="min-h-[56px] flex-row items-center gap-3 rounded-lg bg-surface-container-low px-4 py-2">
         <TickBox on={t.duplicateOf !== null} />
         <View className="flex-1">
           <Text variant="title-md">This is a duplicate</Text>
@@ -206,7 +210,7 @@ export function PaymentSheet({ id, from, onClose }: { id: string | null; from: s
             {t.duplicateOf ? `A copy of ${t.duplicateOf.payee} on ${formatDay(t.duplicateOf.day)}` : "It stays in the log but is not counted"}
           </Text>
         </View>
-      </Pressable>
+      </Pressable>}
       {note?.id === t.id ? <InfoBanner text={note.text} /> : null}
       {(totals ?? []).map((x) => (
         <View key={x.month} className="rounded-lg bg-surface-container-low px-4 py-3">

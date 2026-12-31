@@ -15,9 +15,12 @@ import type { SyncEngine } from "../sync/engine";
 import { institutionName, isInstitution } from "./sms-headers";
 import type { ParsedTxn } from "./process-api";
 import { giveMonth } from "./month-choice";
+import { keepPayee, payeeChosen } from "./payee-choice";
 
 /** Payments read from your own list (an expense sheet), not from a bank. */
 export const LIST_SOURCE = "excel";
+/** You or the app said it is not a payment (agents/not-payment.ts): no report of a real payment is joined to it. */
+const A_PAYMENT = "(status != 'excluded' OR duplicate_of IS NOT NULL)";
 export const MERGE_WINDOW_MS = 3 * 60 * 1000;
 const PHONE_HANDLE = /^(?:\+?91)?\d{10}@\w+$/;
 
@@ -173,7 +176,7 @@ export async function recordParsed(
 
   if (ref !== null) {
     const same = ctx.db.all<TxnRow>(
-      `SELECT * FROM transactions WHERE deleted = 0 AND amount_paise = ? AND direction = ? AND ref_no = ?
+      `SELECT * FROM transactions WHERE deleted = 0 AND amount_paise = ? AND direction = ? AND ref_no = ? AND ${A_PAYMENT}
          AND (? IS NULL OR account_id = ? OR account_id IS NULL)
        ORDER BY account_id IS NULL, id LIMIT 1`,
       [p.amount_paise, p.direction, ref, accountId, accountId],
@@ -223,7 +226,7 @@ export async function refreshParsed(ctx: Ctx, transactionId: string, p: ParsedTx
   }
   const codes = mergeCodes(t["codes"] ?? null, p.codes);
   if (codes !== (t["codes"] ?? JSON.stringify([]))) patch["codes"] = codes;
-  const payee = await counterpartyFor(ctx, p.counterparty_raw);
+  const payee = payeeChosen(ctx.engine, transactionId) ? null : await counterpartyFor(ctx, p.counterparty_raw);
   if (payee !== null && payee !== t["counterparty_id"]) {
     patch["counterparty_id"] = payee;
     const paired = typeof t["paired_with"] === "string" && t["paired_with"] !== "-";
@@ -248,7 +251,7 @@ export async function mergeClose(ctx: Ctx, id: string): Promise<string> {
   const at = Date.parse(String(one["occurred_at"]));
   const near = ctx.db
     .all<TxnRow>(
-      `SELECT * FROM transactions WHERE deleted = 0 AND id != ? AND account_id = ? AND amount_paise = ? AND direction = ? AND source != 'mirror'`,
+      `SELECT * FROM transactions WHERE deleted = 0 AND id != ? AND account_id = ? AND amount_paise = ? AND direction = ? AND source != 'mirror' AND ${A_PAYMENT}`,
       [id, one["account_id"] ?? null, one["amount_paise"] ?? null, one["direction"] ?? null],
     )
     .filter((o) => Math.abs(Date.parse(String(o["occurred_at"])) - at) <= MERGE_WINDOW_MS);
@@ -282,7 +285,9 @@ async function absorb(ctx: Ctx, keep: TxnRow, drop: TxnRow): Promise<void> {
   // The month you chose for it (agents/month.ts) belongs to the payment, whichever record stands for it.
   await giveMonth(ctx.engine, drop.id, keep.id);
   const codes = typeof drop["codes"] === "string" && drop["codes"] ? (JSON.parse(drop["codes"]) as string[]) : [];
-  await ctx.engine.upsert("transactions", { ...filled(keep, drop, codes), ...carried(keep, drop) });
+  const named = payeeChosen(ctx.engine, drop.id) && !payeeChosen(ctx.engine, keep.id); // the payee you typed stays too
+  await ctx.engine.upsert("transactions", { ...filled(keep, drop, codes), ...carried(keep, drop), ...(named ? { counterparty_id: drop["counterparty_id"] ?? null } : {}) });
+  if (named) await keepPayee(ctx.engine, keep.id);
   // What pointed at the record that goes points at the one that stays: the other leg of a move, a marked copy.
   for (const column of ["paired_with", "duplicate_of"] as const) {
     for (const r of ctx.db.all<{ id: string }>(`SELECT id FROM transactions WHERE deleted = 0 AND ${column} = ?`, [drop.id])) {
@@ -309,7 +314,7 @@ function counterparts(ctx: Ctx, one: TxnRow, lines: boolean): TxnRow[] {
   const [from, to] = [dayShift(day, -1), dayShift(day, 1)];
   return ctx.db
     .all<TxnRow>(
-      `SELECT * FROM transactions WHERE deleted = 0 AND id != ? AND account_id = ? AND amount_paise = ? AND direction = ? AND source != 'mirror'`,
+      `SELECT * FROM transactions WHERE deleted = 0 AND id != ? AND account_id = ? AND amount_paise = ? AND direction = ? AND source != 'mirror' AND ${A_PAYMENT}`,
       [one.id, one["account_id"] ?? null, one["amount_paise"] ?? null, one["direction"] ?? null],
     )
     .filter((o) => {

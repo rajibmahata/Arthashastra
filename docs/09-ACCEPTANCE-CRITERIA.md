@@ -95,6 +95,12 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 - AC9.6 Food and shopping are not fixed costs. An entry goes when its payments are relabelled. [recurring.test.ts]
 - AC9.7 An entry can be added, changed, marked paid, stopped, followed again and removed, and the changes stay after the next run. A run without changes writes nothing. [recurring.test.ts]
 
+## Autopay alerts and payee names (CR-083, CR-084)
+- AC-N1 An autopay alert changes no total and no balance; the real deduction counts once. [test_sms_autopay_and_payee, autopay-and-payee.test.ts]
+- AC-N2 An alert saved before is crossed out in Activity, stays so after reading messages again, and comes back with its label when you say it is a payment. One that a statement also reported is left alone. [autopay-and-payee.test.ts]
+- AC-N3 "To 13250 Apollo Pharmacy" shows Apollo Pharmacy. A date, a time or a phone number is never a payee. [test_sms_autopay_and_payee]
+- AC-N4 A payee renamed for all shows on old and new payments; renamed for one, only there, and reading messages again does not undo it. [autopay-and-payee.test.ts]
+
 ## Month-end payments (CR-080)
 - AC-M1 A payment moved to the next month leaves every total of its month and enters every total of the next; the payments behind each total add up to it. [month-end.test.ts]
 - AC-M2 Its bank date and the account balance do not change. Moving it back restores both months. [month-end.test.ts]

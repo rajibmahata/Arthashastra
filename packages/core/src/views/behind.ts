@@ -94,6 +94,7 @@ export function totalBehind(db: SqlDb, q: TotalQuery): TotalBehind {
           { label: "Lent to people", paise: outside(LENT) },
           { label: "Refunds", paise: outside("t.status != 'excluded' AND t.flow_type = 'refund'") },
           { label: "Marked duplicates", paise: outside("t.duplicate_of IS NOT NULL AND t.direction = 'debit' AND COALESCE(t.flow_type, '') NOT IN ('own_move', 'refund')") },
+          { label: "Marked as not a payment", paise: outside("t.status = 'excluded' AND t.duplicate_of IS NULL AND t.direction = 'debit'") },
         ].filter((x) => x.paise > 0);
   return { totalPaise: q.of === "left" ? of("income") - expenses - invested + refunds : q.of === "lent" ? 2 * lentOut - of("lent") : add(items) - fees, items, parts, leftOut };
 }

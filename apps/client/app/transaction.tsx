@@ -9,7 +9,7 @@ import { unpairOwnMove } from "@arthashastra/core/src/agents/own-moves";
 import { duplicateCandidates, markDuplicate, unmarkDuplicate } from "@arthashastra/core/src/agents/duplicates";
 import { previewRemember } from "@arthashastra/core/src/agents/rules";
 import { categoryOptions, transactionDetail } from "@arthashastra/core/src/views/index";
-import { Card, CountBill, CountIn, EmptyState, FormError, Hero, HeroChip, IconTile, InfoBanner, MoveSide, PrimaryButton, SecondaryButton, SectionHeader, ShareRing, Sheet, Skeleton, SubScreen, Text, TextField, ToggleRow } from "../components";
+import { Card, CountBill, CountIn, EmptyState, FormError, Hero, HeroChip, IconTile, InfoBanner, MoveSide, NotPayment, PayeeName, PrimaryButton, SecondaryButton, SectionHeader, ShareRing, Sheet, Skeleton, SubScreen, Text, TextField, ToggleRow } from "../components";
 import { useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
 import { formatDay, formatINR } from "../lib/format";
@@ -97,8 +97,10 @@ export default function Transaction() {
       </Hero>
       {t.needsReview ? <InfoBanner tone="warning" text="The app is not sure about this one. Choose a category below" /> : null}
       {note ? <InfoBanner tone="success" text={note} /> : null}
+      {t.notPayment ? <InfoBanner tone="info" text="Not a payment. It is not counted anywhere" /> : null}
+      <PayeeName key={`payee-${t.id}`} t={t} />
       <CountIn key={t.id} t={t} />
-      {kindNow(t) === "bill" && !t.duplicateOf ? <CountBill spent={t.list === "expenses"} onChange={(spent) => void run(async () => { await countCardBill({ db: device.db!, engine: device.engine! }, t.id, spent); setNote(spent ? "The card bill is counted as spent" : "The card bill is not counted"); device.refresh(); })} /> : null}
+      {kindNow(t) === "bill" && !t.duplicateOf && !t.notPayment ? <CountBill spent={t.list === "expenses"} onChange={(spent) => void run(async () => { await countCardBill({ db: device.db!, engine: device.engine! }, t.id, spent); setNote(spent ? "The card bill is counted as spent" : "The card bill is not counted"); device.refresh(); })} /> : null}
       <SectionHeader title="How it was labelled" />
       <Card>
         <View className="flex-row items-center gap-4">
@@ -154,7 +156,8 @@ export default function Transaction() {
           ))}
         </Card>
       ) : null}
-      <MoveSide t={t} onDone={(name) => setNote(`Linked with ${name}`)} />
+      {t.duplicateOf ? null : <NotPayment id={t.id} on={t.notPayment} onChange={() => setNote(null)} />}
+      {t.notPayment ? null : <MoveSide t={t} onDone={(name) => setNote(`Linked with ${name}`)} />}
       {t.pairedWith ? (
         <Card>
           <Text variant="title-md">Moved between your own accounts</Text>
@@ -197,7 +200,7 @@ export default function Transaction() {
           ))}
         </Card>
       ) : null}
-      {!t.duplicateOf && maybeSame && maybeSame.length > 0 ? (
+      {!t.duplicateOf && !t.notPayment && maybeSame && maybeSame.length > 0 ? (
         <Card>
           <Text variant="title-md">Seen twice?</Text>
           <Text variant="body-md" className="mt-1 text-on-surface-variant">
@@ -216,7 +219,7 @@ export default function Transaction() {
           ))}
         </Card>
       ) : null}
-      <PrimaryButton label={t.categoryName ? "Change category" : "Choose a category"} onPress={() => setPick(true)} />
+      {t.notPayment ? null : <PrimaryButton label={t.categoryName ? "Change category" : "Choose a category"} onPress={() => setPick(true)} />}
       <FormError message={error} />
       <Card>
         <TextField label="Notes" value={notes ?? t.notes} onChangeText={setNotes} multiline placeholder="Add a note" />

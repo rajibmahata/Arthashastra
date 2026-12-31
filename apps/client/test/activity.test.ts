@@ -4,7 +4,7 @@ import { byDay, dayName } from "../lib/activity";
 import { amountOf } from "../lib/kind";
 import { activityHref, backTarget, paymentsHref, readTotal } from "../lib/nav";
 
-const row = (id: string, day: string, amountPaise: number, direction: "debit" | "credit", list: ActivityItem["list"] = direction === "credit" ? "income" : "expenses", duplicate = false): ActivityItem => ({ id, payee: "P", categoryLabel: "C", day, amountPaise, direction, accountLast4: null, flow: null, needsReview: false, list, time: "10:00", duplicate, countsIn: null, canMove: false });
+const row = (id: string, day: string, amountPaise: number, direction: "debit" | "credit", list: ActivityItem["list"] = direction === "credit" ? "income" : "expenses", duplicate = false): ActivityItem => ({ id, payee: "P", categoryLabel: "C", day, amountPaise, direction, accountLast4: null, flow: null, needsReview: false, list, time: "10:00", duplicate, notPayment: false, countsIn: null, canMove: false });
 
 describe("Activity days", () => {
   it("adds up each day and leaves own account moves out", () => {

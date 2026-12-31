@@ -74,10 +74,16 @@ _CREDIT = re.compile(
 _DECLINED = re.compile(r"\b(?:declined|failed|unsuccessful|could\s+not\s+be|not\s+processed)\b", _I)
 # Proof that money did move, even in a message about a failure.
 _MOVED = re.compile(r"\b(?:debited|deducted|credited|reversed|refunded)\b", _I)
-_NOT_YET = re.compile(r"\b(?:will|shall|to)\s+be\s+(?:auto[\s-]*)?\w+", _I)
+_NOT_YET = re.compile(
+    r"\b(?:will|shall|to)\s+be\s+(?:auto[\s-]*)?\w+|\b(?:will|shall|is|are)\s+gett?(?:ing)?\s+\w+",
+    _I,
+)
 _NOT_DONE = re.compile(
     r"\bif\b[^.,;]{0,40}?\b(?:debited|deducted)\b|\b(?:not|never)\s+(?:been\s+)?"
-    r"(?:debited|deducted|credited)\b|\b(?:could\s+not|failed\s+to)\s+be\s+\w+",
+    r"(?:debited|deducted|credited)\b|\b(?:could\s+not|failed\s+to)\s+be\s+\w+"
+    # "Ignore if paid" closes an autopay alert: it says nothing about money that moved (CR-083).
+    r"|\bif\b[^.,;]{0,40}?\b(?:paid|made|received|settled|cleared)\b"
+    r"|\bignore\b[^.;]{0,40}?\balready\s+paid\b",
     _I,
 )
 _PENDING = re.compile(r"\b(?:due|requested|requests?\s+money)\b", _I)
@@ -110,6 +116,8 @@ _ACCOUNT = re.compile(
     r"(?:(?:[x*]|\.{2,})(?:[x*.]|[ -](?=[x*\d]))*(\d{3,})|(\d{4,}))(?!\d)",
     _I,
 )
+# HDFC autopay: "debited from HDFC Bank XX1234", with no word for the account.
+_BANK_ACCOUNT = re.compile(r"\b(bank)\s+[x*]+(\d{3,})(?!\d)", _I)
 _YOUR_BEFORE = re.compile(r"\byour\s+$", _I)
 _FROM_BEFORE = re.compile(r"\bfrom\s+(?:\w+\s+){0,3}$", _I)
 _TO_BEFORE = re.compile(r"\b(?:to|in|into)\s+(?:(?:the|your|beneficiary|payee|bank)\s+){0,2}$", _I)
@@ -127,11 +135,22 @@ _REF = (
     ),
 )
 _VPA = re.compile(r"(?<![\w.-])([\w.-]{2,}@[a-z]{2,})\b(?!\.\w)", _I)
+_NO_NAME = r"(?:a/c|ac|acct|account|your|you|the|card|vpa|block|rs|inr|neft|imps|rtgs|upi)\b"
 _NAME = (
-    r"(?!(?:a/c|ac|acct|account|your|you|the|card|vpa|block|rs|inr|neft|imps|rtgs|upi)\b"
-    r"|(?:rs|inr)\.?\s*\d)"
-    r"(?:transfer\s+(?:from|to)\s+)?([A-Za-z][\w &'*./-]{1,40}?)"
+    rf"(?!{_NO_NAME}|(?:rs|inr)\.?\s*\d)(?:transfer\s+(?:from|to)\s+)?"
+    # A store number in front is not part of the name: "13250 Apollo Pharmacy" (CR-084).
+    rf"(?:\d{{4,9}}[ -]+(?!{_NO_NAME}|(?:hrs|hours|on|via|at|is|for|ref)\b))?"
+    # A short number is: "24 SEVEN", "1MG". Not a date, a time or a count.
+    r"((?:\d{1,3} ?(?!(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?"
+    r"|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?![a-z])"
+    r"|(?:am|pm|hrs?|hours?|mins?|minutes?|days?|months?|years?|st|nd|rd|th|lakhs?|lacs?|crores?)\b))?"
+    r"[A-Za-z][\w &'*./-]{1,40}?)"
 )
+# The payee alone on its line, whatever it is written with: "To THE BAKERY", "To CAFE @ PARK".
+_TO_LINE = re.compile(r"\n[ \t]*To[ \t]*:?[ \t]+([^\n]{2,41}?)[ \t]*\n", _I)
+_TO_LINE_ACCOUNT = re.compile(r"\b(?:a/?c|acct|account|card)\b[^\n]*\d{3}|[x*]{2,}\d", _I)
+_HAS_LETTER = re.compile("[A-Za-z\u0080-\uffff]")
+_STORE_NO = re.compile(r"^\d{4,9}[ -]+(?=[A-Za-z])")
 _NAME_END = (
     r"(?=\s+(?:on|via|ref|refno|upi|avl|avbl|bal|dt|at|for|to|towards|from|credited|debited|"
     r"is|has)\b|\s*[.;,(\n]|\s+\d{1,2}[-/]|\s*$)"
@@ -180,7 +199,9 @@ _UNNAMED = (
     (re.compile(r"\bRTGS\b", _I), "RTGS transfer"),
     (re.compile(r"\b(?:debit|credit)\s+by\s+transfer\b", _I), "Bank transfer"),
 )
-_NOT_A_NAME = re.compile(r"^(?:neft|imps|rtgs|upi|atm|pos|transfer)$|\batm\b|\brs\b|\d{6,}", _I)
+_NOT_A_NAME = re.compile(
+    r"^(?:neft|imps|rtgs|upi|atm|pos|transfer|dr|mr|mrs|ms|shri|smt)$|\batm\b|\brs\b|\d{6,}", _I
+)
 
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 _ISO_DATE = re.compile(r"(?<!\d)(20\d\d)-(\d\d)-(\d\d)(?!\d)")
@@ -276,6 +297,8 @@ def _account(text: str, direction: str) -> re.Match[str] | None:
             direction == "debit" and _YOUR_BEFORE.search(before)
         )
 
+    if not mentions:
+        return _BANK_ACCOUNT.search(text)
     return next((match for match, before in mentions if not other_side(before)), None)
 
 
@@ -310,7 +333,7 @@ def _card_type(text: str, kind: str) -> str | None:
 def _counterparty(text: str, direction: str) -> str | None:
     path = _PATH_NAME.search(text)
     if path:
-        return path[1].strip()
+        return _STORE_NO.sub("", path[1].strip())
     vpa = _VPA.search(text)
     if vpa:
         return vpa[1]
@@ -337,6 +360,11 @@ def _counterparty(text: str, direction: str) -> str | None:
             if len(name) > 1 and not _NOT_A_NAME.search(name):
                 return name
     if direction == "debit":
+        line = _TO_LINE.search(text)
+        if line and _HAS_LETTER.search(line[1]) and not _TO_LINE_ACCOUNT.search(line[1]):
+            name = _STORE_NO.sub("", " ".join(line[1].split())).strip(" .-/")
+            if len(name) > 1 and not _NOT_A_NAME.search(name):
+                return name
         tail = _TO_ACCOUNT.search(text)
         if tail:
             return f"Account ending {tail[1]}"

@@ -155,6 +155,8 @@ export interface ActivityItem {
   time: string;
   /** Marked as a copy of another payment: shown, but not counted anywhere. */
   duplicate: boolean;
+  /** Only a message about a payment: shown, but not counted anywhere. */
+  notPayment: boolean;
   /** The month you moved it to (CR-080), or null when it counts in the month of its day. */
   countsIn: string | null;
   /** A payment of the last two days of a month that counts somewhere, so it can be moved to the next one. */
@@ -178,8 +180,8 @@ const FILTER_SQL: Record<ActivityFilter, string> = {
 
 /** Newest first. The search matches the payee, the notes and the amount in rupees. */
 export function activityList(db: SqlDb, opts: { filter?: ActivityFilter; query?: string; month?: string; limit?: number } = {}): ActivityItem[] {
-  // "All" keeps marked duplicates in their place (crossed out), so a mark can be seen and taken back.
-  const live = (opts.filter ?? "all") === "all" ? "(t.status != 'excluded' OR t.duplicate_of IS NOT NULL)" : "t.status != 'excluded'";
+  // "All" keeps marked duplicates and what is not a payment in their place (crossed out), so a mark can be seen and taken back.
+  const live = (opts.filter ?? "all") === "all" ? "1 = 1" : "t.status != 'excluded'";
   const where = [`t.deleted = 0`, live, FILTER_SQL[opts.filter ?? "all"]];
   const params: (string | number)[] = [];
   // A month lists what counts in it, first the payments moved into it, and also what happened in it but was moved out.
@@ -229,6 +231,7 @@ export function activityRows(db: SqlDb, where: string, params: readonly SqlValue
     list: listOf(str(r["direction"]), str(r["flow_type"]) || null, str(r["label_source"]) || null, str(r["category_id"]) || null, str(r["rule_id"]) || null),
     time: istTime(str(r["occurred_at"])),
     duplicate: typeof r["duplicate_of"] === "string",
+    notPayment: r["status"] === "excluded" && typeof r["duplicate_of"] !== "string",
   }));
 }
 
@@ -601,6 +604,8 @@ export interface TransactionDetail {
   /** The other leg of a move between your own accounts, or null. */
   pairedWith: { id: string; account: string | null; day: string; /** You named the account; its bank has not reported it yet. */ named: boolean } | null;
   list: ListName;
+  /** Only a message about a payment, such as an autopay alert: it is not counted (agents/not-payment.ts). */
+  notPayment: boolean;
   /** Set when this is marked as a copy of another record: it is not counted. */
   duplicateOf: { id: string; payee: string; day: string } | null;
   /** Copies of this record that are hidden from the totals. */
@@ -655,6 +660,7 @@ export function transactionDetail(db: SqlDb, id: string): TransactionDetail | nu
     balancePaise: typeof t["balance_after_paise"] === "number" ? t["balance_after_paise"] : null,
     pairedWith: t["flow_type"] === "own_move" ? pairedLeg(db, t["paired_with"]) : null,
     list: listOf(str(t["direction"]), str(t["flow_type"]) || null, str(t["label_source"]) || null, str(t["category_id"]) || null, str(t["rule_id"]) || null),
+    notPayment: t["status"] === "excluded" && typeof t["duplicate_of"] !== "string",
     duplicateOf: duplicateLeg(db, t["duplicate_of"]),
     duplicates: duplicatesOf(db, id),
     countsIn: movedMonth(t["moved_to"], at),
