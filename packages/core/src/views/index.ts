@@ -8,7 +8,9 @@ import { openAlerts, textFor } from "../agents/alerts";
 import { cashInHand } from "../agents/cash";
 import { duplicatesOf } from "../agents/duplicates";
 import { accountBalance, owedOnCard, type BalanceBasis } from "../agents/balances";
+import { SYSTEM_CATEGORIES } from "../agents/categories";
 import { netWorth, type NetWorth } from "../agents/portfolio";
+import { loansOwed, owedNotOwned, type LoanOwed } from "../agents/liabilities";
 import { upcomingDues, type DueItem } from "./recurring";
 import { COUNTS_AT, EXPENSE, flowTotals, IN_RANGE, INVESTED, listOf, MONEY_IN, MOVED_TO, type ListName } from "./flow";
 import { isMonthEnd } from "./month-end";
@@ -93,9 +95,9 @@ function insightsFor(db: SqlDb, now: number, review: number, dues: DueItem[]): s
 export function homeView(db: SqlDb, month: string, now: number): HomeView {
   const { from, to } = monthRange(month);
   const rows = db.all<Row>(
-    `SELECT direction, flow_type, category_id, label_source, sum(amount_paise) AS n FROM transactions t
+    `SELECT direction, flow_type, category_id, label_source, rule_id, sum(amount_paise) AS n FROM transactions t
       WHERE deleted = 0 AND status != 'excluded' AND ${IN_RANGE}
-      GROUP BY direction, flow_type, category_id, label_source`,
+      GROUP BY direction, flow_type, category_id, label_source, rule_id`,
     [from, to],
   );
   const groups: Record<FlowGroup, number> = { fixed: 0, investments: 0, daily: 0, lifestyle: 0, transfers: 0, other: 0 };
@@ -105,7 +107,7 @@ export function homeView(db: SqlDb, month: string, now: number): HomeView {
     const flow = typeof r["flow_type"] === "string" ? r["flow_type"] : null;
     const n = num(r["n"]);
     // Any money in from outside is income, labelled or not (views/flow.ts MONEY_IN). Refunds and own moves are not.
-    const list = listOf(str(r["direction"]), flow, str(r["label_source"]) || null, str(r["category_id"]) || null);
+    const list = listOf(str(r["direction"]), flow, str(r["label_source"]) || null, str(r["category_id"]) || null, str(r["rule_id"]) || null);
     if (list === "income") incomePaise += n;
     if (list === "refund" && r["direction"] === "credit") refundedPaise += n;
     if (list !== "expenses" && list !== "investments") continue;
@@ -203,7 +205,7 @@ export function activityList(db: SqlDb, opts: { filter?: ActivityFilter; query?:
  * `movedFirst` come before the rest. */
 export function activityRows(db: SqlDb, where: string, params: readonly SqlValue[], limit = -1, movedFirst?: string): ActivityItem[] {
   const rows = db.all<Row>(
-    `SELECT t.id, t.occurred_at, t.amount_paise, t.direction, t.flow_type, t.label_source, t.duplicate_of, t.status, t.category_id, t.mode, t.source, ${MOVED_TO} AS moved_to,
+    `SELECT t.id, t.occurred_at, t.amount_paise, t.direction, t.flow_type, t.label_source, t.rule_id, t.duplicate_of, t.status, t.category_id, t.mode, t.source, ${MOVED_TO} AS moved_to,
             c.name AS cname, c.alias AS calias, a.last4 AS last4, cat.name AS catname
        FROM transactions t
        LEFT JOIN counterparties c ON c.id = t.counterparty_id
@@ -214,7 +216,7 @@ export function activityRows(db: SqlDb, where: string, params: readonly SqlValue
   );
   return rows.map((r) => ({
     countsIn: movedMonth(r["moved_to"], str(r["occurred_at"])),
-    canMove: movable(str(r["occurred_at"]), r["status"], r["source"], listOf(str(r["direction"]), str(r["flow_type"]) || null, str(r["label_source"]) || null, str(r["category_id"]) || null)),
+    canMove: movable(str(r["occurred_at"]), r["status"], r["source"], listOf(str(r["direction"]), str(r["flow_type"]) || null, str(r["label_source"]) || null, str(r["category_id"]) || null, str(r["rule_id"]) || null)),
     id: str(r["id"]),
     payee: payeeWords(r),
     categoryLabel: r["status"] === "needs_review" ? "Needs a label" : str(r["catname"]) || "Not labelled yet",
@@ -224,7 +226,7 @@ export function activityRows(db: SqlDb, where: string, params: readonly SqlValue
     accountLast4: typeof r["last4"] === "string" ? r["last4"] : null,
     flow: typeof r["flow_type"] === "string" ? r["flow_type"] : null,
     needsReview: r["status"] === "needs_review",
-    list: listOf(str(r["direction"]), str(r["flow_type"]) || null, str(r["label_source"]) || null, str(r["category_id"]) || null),
+    list: listOf(str(r["direction"]), str(r["flow_type"]) || null, str(r["label_source"]) || null, str(r["category_id"]) || null, str(r["rule_id"]) || null),
     time: istTime(str(r["occurred_at"])),
     duplicate: typeof r["duplicate_of"] === "string",
   }));
@@ -286,6 +288,8 @@ export interface WealthCard {
 export interface WealthView extends NetWorth {
   loansPaise: number;
   netPaise: number;
+  /** Every loan, and card dues only your tracker knows. Money you owe, never part of what you own (CR-082). */
+  loans: LoanOwed[];
   /** Your credit cards with what is owed on each. */
   cards: WealthCard[];
   items: HoldingItem[];
@@ -319,12 +323,13 @@ export function wealthView(db: SqlDb): WealthView {
     `SELECT h.id, h.value_paise, h.as_of, h.source, i.name, i.kind FROM holdings h
        JOIN instruments i ON i.id = h.instrument_id WHERE h.deleted = 0 AND h.value_paise IS NOT NULL ORDER BY h.value_paise DESC`,
   );
-  const others = db.all<Row>("SELECT id, kind, name, value_paise, maturity_on FROM other_assets WHERE deleted = 0 AND value_paise IS NOT NULL ORDER BY value_paise DESC");
+  const others = db.all<Row>("SELECT id, kind, name, value_paise, maturity_on FROM other_assets WHERE deleted = 0 AND value_paise IS NOT NULL ORDER BY value_paise DESC").filter((r) => !owedNotOwned(str(r["kind"]), str(r["name"])));
   const items: HoldingItem[] = [
     ...holdings.map((r) => ({ id: str(r["id"]), name: str(r["name"]), kind: str(r["kind"]), source: SOURCE_LABEL[str(r["source"])] ?? "Imported", asOf: str(r["as_of"]), valuePaise: num(r["value_paise"]) })),
     ...others.map((r) => ({ id: str(r["id"]), name: str(r["name"]), kind: str(r["kind"]), source: "Excel tracker", asOf: "", valuePaise: num(r["value_paise"]) })),
   ].sort((a, b) => b.valuePaise - a.valuePaise);
-  const loansPaise = db.all<{ n: number | null }>("SELECT sum(principal_paise) AS n FROM loans WHERE deleted = 0")[0]?.n ?? 0;
+  const loans = loansOwed(db);
+  const loansPaise = loans.reduce((a, l) => a + l.owedPaise, 0);
   const hand = cashInHand(db);
   const accounts: WealthAccount[] = db
     .all<Row>("SELECT id, display_name, institution, last4, kind, needs_review, source FROM accounts WHERE deleted = 0 AND is_own = 1 AND kind IN ('bank','wallet') ORDER BY institution, id")
@@ -357,7 +362,7 @@ export function wealthView(db: SqlDb): WealthView {
   ];
   const pct = percentSplit(parts.map((p) => p.paise));
   const mix = parts.map((p, i) => ({ ...p, pct: pct[i] ?? 0 })).filter((p) => p.paise > 0);
-  return { ...nw, loansPaise, netPaise: nw.totalPaise - loansPaise - nw.cardsOwedPaise, cards, items, accounts, mix, empty: items.length === 0 && accounts.length === 0 && cards.length === 0 };
+  return { ...nw, loans, loansPaise, netPaise: nw.totalPaise - loansPaise - nw.cardsOwedPaise, cards, items, accounts, mix, empty: items.length === 0 && accounts.length === 0 && cards.length === 0 && loans.length === 0 };
 }
 
 export interface HoldingGroup {
@@ -519,6 +524,15 @@ export function categoryOptions(db: SqlDb): CategoryOption[] {
     .map((r) => ({ key: str(r["key"]), name: str(r["name"]), group: str(r["grp"]) }));
 }
 
+/** Spending categories for one tap, the ones you use most first. The card bill has a choice of its own. */
+export function spendingCategories(db: SqlDb): { key: string; name: string }[] {
+  const used = new Map(db.all<{ c: string; n: number }>("SELECT category_id AS c, count(*) AS n FROM transactions WHERE deleted = 0 AND flow_type = 'spending' GROUP BY category_id").map((r) => [r.c, r.n]));
+  return SYSTEM_CATEGORIES.filter(([key, parent]) => parent === "spending" && key !== "spending.credit_card_bill")
+    .map(([key, , , name]) => ({ key, name, n: used.get(`cat:${key}`) ?? 0 }))
+    .sort((a, b) => b.n - a.n)
+    .map(({ key, name }) => ({ key, name }));
+}
+
 const MODE_WORDS: Record<string, string> = { upi: "UPI", neft: "NEFT", imps: "IMPS", rtgs: "RTGS", card: "Card", atm: "ATM cash", nach: "Auto-debit", cheque: "Cheque", other: "Other" };
 const SOURCE_WORDS: Record<string, string> = { mirror: "Named by you", move_fee: "Worked out from the two sides of a move", sms: "Bank message", statement: "Bank statement", manual: "Added by you", excel: "Your own list" };
 const LABEL_WORDS: Record<string, string> = {
@@ -640,11 +654,11 @@ export function transactionDetail(db: SqlDb, id: string): TransactionDetail | nu
     notes: str(t["notes"]),
     balancePaise: typeof t["balance_after_paise"] === "number" ? t["balance_after_paise"] : null,
     pairedWith: t["flow_type"] === "own_move" ? pairedLeg(db, t["paired_with"]) : null,
-    list: listOf(str(t["direction"]), str(t["flow_type"]) || null, str(t["label_source"]) || null, str(t["category_id"]) || null),
+    list: listOf(str(t["direction"]), str(t["flow_type"]) || null, str(t["label_source"]) || null, str(t["category_id"]) || null, str(t["rule_id"]) || null),
     duplicateOf: duplicateLeg(db, t["duplicate_of"]),
     duplicates: duplicatesOf(db, id),
     countsIn: movedMonth(t["moved_to"], at),
-    canMove: movable(at, t["status"], t["source"], listOf(str(t["direction"]), str(t["flow_type"]) || null, str(t["label_source"]) || null, str(t["category_id"]) || null)),
+    canMove: movable(at, t["status"], t["source"], listOf(str(t["direction"]), str(t["flow_type"]) || null, str(t["label_source"]) || null, str(t["category_id"]) || null, str(t["rule_id"]) || null)),
   };
 }
 

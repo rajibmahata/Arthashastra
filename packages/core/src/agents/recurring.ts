@@ -14,7 +14,7 @@
  */
 import type { SqlDb, SqlValue } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
-import { LENDING } from "../views/flow";
+import { CARD_BILL_SPENT, LENDING, READ_AS_RECEIVED } from "../views/flow";
 import { accountName, FEE_SOURCE } from "./own-moves";
 import { raiseAlert } from "./alerts";
 import { billedCard } from "./card-bills";
@@ -55,7 +55,7 @@ function kindOf(r: Row): RecurringKind | null {
   if (r["direction"] === "credit") return "income";
   const flow = String(r["flow_type"] ?? "");
   const category = String(r["category_id"] ?? "");
-  if (category === CARD_BILL) return "card";
+  if (category === CARD_BILL || category === CARD_BILL_SPENT) return "card";
   if (flow === "emi") return "emi";
   if (flow === "investment") return "sip";
   if (flow === "transfer_person") return "person";
@@ -68,7 +68,7 @@ function payments(db: SqlDb): Payment[] {
     .all<Row>(
       `SELECT t.id, t.occurred_at, t.amount_paise, t.direction, t.flow_type, t.category_id, t.counterparty_id, t.account_id, t.recurring_id, t.mode, c.normalized AS cname
          FROM transactions t LEFT JOIN counterparties c ON c.id = t.counterparty_id LEFT JOIN accounts a ON a.id = t.account_id
-        WHERE t.deleted = 0 AND t.status != 'excluded' AND COALESCE(t.flow_type, '') != 'refund' AND t.source != '${FEE_SOURCE}'
+        WHERE t.deleted = 0 AND t.status != 'excluded' AND COALESCE(t.flow_type, '') != 'refund' AND t.source != '${FEE_SOURCE}' AND NOT ${READ_AS_RECEIVED}
           AND (COALESCE(t.flow_type, '') != 'own_move' OR (t.direction = 'debit' AND t.category_id = '${CARD_BILL}' AND COALESCE(a.kind, 'bank') != 'card'))
           AND COALESCE(t.category_id, '') NOT IN ('${LENDING}', ${HABITS.map((h) => `'${h}'`).join(", ")})`,
     )

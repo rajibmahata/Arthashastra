@@ -1,6 +1,6 @@
 /** System categories. Generated from services/arthashastra/db/seed/categories.yaml; a server
  * test fails if they differ. Row id is `cat:<key>`, the same on every device. */
-export const CATEGORIES_VERSION = 2;
+export const CATEGORIES_VERSION = 3;
 export const SYSTEM_CATEGORIES: readonly (readonly [string, string | null, number, string, string, number])[] = [
   ["income", null, 1, "Income", "income", 0],
   ["income.salary", "income", 2, "Salary", "income", 0],
@@ -27,6 +27,7 @@ export const SYSTEM_CATEGORIES: readonly (readonly [string, string | null, numbe
   ["spending.personal_care", "spending", 2, "Personal care", "spending", 15],
   ["spending.gifts_and_donations", "spending", 2, "Gifts and donations", "spending", 16],
   ["spending.other", "spending", 2, "Other", "spending", 17],
+  ["spending.credit_card_bill", "spending", 2, "Credit card bill", "spending", 18],
   ["emi", null, 1, "EMI", "emi", 2],
   ["emi.home_loan", "emi", 2, "Home loan", "emi", 0],
   ["emi.car_loan", "emi", 2, "Car loan", "emi", 1],

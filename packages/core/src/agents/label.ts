@@ -13,7 +13,8 @@ import type { SqlDb, SqlValue } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 import { amountBucket, features, predictText, type Weights } from "../ml/index";
 import { LabelMemory, type MemoryGuess } from "../ml/memory";
-import { IN_RANGE, MONEY_OUT } from "../views/flow";
+import { CARD_BILL_SPENT, IN_RANGE, MONEY_OUT } from "../views/flow";
+import { cardBillCategory, hasCard } from "./card-bills";
 import { SYSTEM_CATEGORIES } from "./categories";
 import { clearOtherSide, linkMove, NOT_OWN, unpairOwnMove } from "./own-moves";
 import { recurringKindOf } from "./recurring";
@@ -251,21 +252,29 @@ export interface CorrectionResult {
   learned: number;
 }
 
+/** One category for you, two for the app: counted as spending, or not when the purchases on the card count (CR-081). */
+export const isCardBill = (key: string | null): boolean => key !== null && (categoryId(key) === CARD_BILL_SPENT || key === "own_move.credit_card_bill");
+/** A move takes its other side with it. A card bill only when a card is in the app: joined to the message of a card that
+ * is not, the payment from the bank would stop being spending and nothing would count. */
+export const joinsOtherSide = (db: SqlDb, key: string): boolean => flowOf(key) === "own_move" && (!isCardBill(key) || hasCard(db));
+
 /** Your label is final: it is never changed by a rule or the model (rule_id user.manual). It is also a
  * lesson: the payment moves to the list of its new category at once (its flow_type follows the category),
  * and the on-phone memory learns from it straight away. */
 export async function correctLabel(env: LabelEnv, transactionId: string, categoryKey: string, opts: Correction = {}): Promise<CorrectionResult> {
+  if (isCardBill(categoryKey)) categoryKey = cardBillCategory(env.db, transactionId);
   await releaseMove(env, transactionId, categoryKey);
   await setLabel(env, transactionId, categoryKey, MANUAL, 1, "user", "confirmed");
-  if (flowOf(categoryKey) === "own_move") await linkClear(env, transactionId);
+  if (joinsOtherSide(env.db, categoryKey)) await linkClear(env, transactionId);
   let relabelled = 0;
   if (opts.remember) {
     const t = env.engine.get("transactions", transactionId);
     const cp = counterpartyName(env.db, t?.["counterparty_id"] ?? null);
     if (cp.normalized) {
       const hash = env.hash(cp.normalized);
-      const ruleId = await upsertUserRule(env, hash, categoryKey);
-      relabelled = await reapplyRule(env, ruleId, hash, categoryKey);
+      const direction = String(t?.["direction"]);
+      const ruleId = await upsertUserRule(env, hash, categoryKey, direction);
+      relabelled = await reapplyRule(env, ruleId, hash, categoryKey, direction);
     }
   }
   return { relabelled, learned: await learnFromYou(env) };
@@ -329,13 +338,19 @@ export function suggestFromMemory(db: SqlDb, transactionId: string): MemoryGuess
   return LabelMemory.fromDb(db).guess(memoryInput({ db }, t));
 }
 
-async function upsertUserRule(env: LabelEnv, hash: string, categoryKey: string): Promise<string> {
-  const conditions = JSON.stringify({ all: [{ op: "eq", field: "counterparty_hmac", value: hash }] });
+/** A card bill is remembered for one direction only: an app that pays your bills can also send you money. */
+async function upsertUserRule(env: LabelEnv, hash: string, categoryKey: string, direction: string): Promise<string> {
+  const payee = { op: "eq", field: "counterparty_hmac", value: hash };
+  const oneWay = JSON.stringify({ all: [payee, { op: "direction", value: direction }] });
+  const bill = isCardBill(categoryKey);
+  const conditions = bill ? oneWay : JSON.stringify({ all: [payee] });
+  // The narrow rule goes first, so it must not outlive a newer choice for the same payee.
+  if (!bill) for (const r of env.db.all<{ id: string }>("SELECT id FROM rules WHERE deleted = 0 AND layer = 'user' AND created_by = 'user' AND conditions = ?", [oneWay])) await env.engine.remove("rules", r.id);
   const existing = env.db
     .all<{ id: string }>("SELECT id FROM rules WHERE deleted = 0 AND layer = 'user' AND created_by = 'user' AND conditions = ?", [conditions])[0];
   return env.engine.upsert("rules", {
     ...(existing ? { id: existing.id } : {}),
-    priority: 100,
+    priority: bill ? 90 : 100,
     layer: "user",
     conditions,
     action: JSON.stringify({ flow_type: flowOf(categoryKey), category_key: categoryKey }),
@@ -345,12 +360,13 @@ async function upsertUserRule(env: LabelEnv, hash: string, categoryKey: string):
 }
 
 /** Past transactions of the same payee get the rule label. Labels you set by hand stay. */
-async function reapplyRule(env: LabelEnv, ruleId: string, hash: string, categoryKey: string): Promise<number> {
+async function reapplyRule(env: LabelEnv, ruleId: string, hash: string, categoryKey: string, direction: string): Promise<number> {
   let n = 0;
   const rows = env.db.all<Row>("SELECT t.* FROM transactions t WHERE t.deleted = 0 AND t.counterparty_id IS NOT NULL AND (t.rule_id IS NULL OR t.rule_id != ?)", [MANUAL]);
   for (const t of rows) {
     const cp = counterpartyName(env.db, t["counterparty_id"] ?? null);
     if (!cp.normalized || env.hash(cp.normalized) !== hash) continue;
+    if (isCardBill(categoryKey) && t["direction"] !== direction) continue;
     if (t["category_id"] === categoryId(categoryKey) && t["rule_id"] === `user.${ruleId}`) continue;
     await releaseMove(env, String(t["id"]), categoryKey);
     await setLabel(env, String(t["id"]), categoryKey, `user.${ruleId}`, 1, "user", "auto");

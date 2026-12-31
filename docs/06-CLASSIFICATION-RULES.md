@@ -18,12 +18,14 @@ The side of a payment decides whether it counts; the category only explains it. 
 | Flow type | Level 2 categories |
 | --- | --- |
 | income | Salary, Interest, Cashback, Dividend, Other income |
-| spending | Food and dining, Groceries, Transport and fuel, Shopping, Bills and utilities, Rent and housing, Health, Education, Subscriptions, Travel, Entertainment, Insurance, Tax, Cash, Fees and charges, Personal care, Gifts and donations, Other |
+| spending | Food and dining, Groceries, Transport and fuel, Shopping, Bills and utilities, Rent and housing, Health, Education, Subscriptions, Travel, Entertainment, Insurance, Tax, Cash, Fees and charges, Personal care, Gifts and donations, Other, Credit card bill |
 | emi | Home loan, Car loan, Personal loan, Education loan, Card EMI, Other loan |
 | investment | Mutual funds, Stocks and ETFs, PPF, EPF, NPS, FD and RD, Gold, PLI (Postal Life Insurance), Other investment. Choosing Other investment on a payment lets you type a name (up to 40 characters); it is kept as your own investment category (`investment.own_*`, `is_system` 0, synced like any row) and can be picked again. The same name gives the same category |
 | transfer_person | Family, Friends, Rent to landlord, Lending, Other person |
 | own_move | Self transfer, Credit card bill, Wallet top-up |
 | refund | Refund, Reversal |
+
+**Credit card bill is one choice on screen and two categories inside (CR-081, decision 024).** `spending.credit_card_bill` counts as spending. `own_move.credit_card_bill` counts nowhere, because the purchases on the card do. `cardBillCategory` picks the one that fits, and the payment has a button to say otherwise. Neither is ever income. A credit you label by hand with a spending category is an expense: the app read the message the wrong way round.
 
 Level 3 = merchant or instrument, created automatically.
 
@@ -86,8 +88,8 @@ Confidence: layers 1 to 3 = 1.0; layer 4 = 0.95; layer 5 = 0.9; layer 6 = model 
 | Broker funding | debit to broker (directory kind=broker) | investment / Stocks and ETFs |
 | PPF / NPS / RD / FD | contains PPF, NPS, PRAN, RD, FD, TERM DEPOSIT | investment / matching category |
 | PLI | debit, not a card or ATM payment, payee not a person; contains PLI, RPLI or POSTAL LIFE (INSURANCE). Runs before the insurance premium rule (`sys.investment.pli`) | investment / PLI (Postal Life Insurance) |
-| Credit card bill | debit on a bank account whose name says it is a card bill (CRED, CREDIT CARD, CC PAYMENT). A bare CARD PAYMENT needs the last 4 digits or the bank of a card in the app, so a metro or gift card is not one. Only when a card is in the app; when it is deleted the bill is spending again | own_move / Credit card bill, rule id `own_move.card_bill_words`. Built: `labelCardBills` (CR-079) |
-| Card credit | credit on a credit card account: refund words or a shop name | refund / Refund, rule id `refund.card_credit`; a bill payment is own_move / Credit card bill, rule id `own_move.card_payment`. Cashback keeps its own rule. Built: `labelCardCredits` (CR-063) |
+| Credit card bill | debit on a bank account whose name says it is a card bill (CRED, CREDIT CARD, CC PAYMENT). A bare CARD PAYMENT needs the last 4 digits or the bank of a card in the app, so a metro or gift card is not one. Only when a card is in the app; otherwise the bill is spending / Credit card bill, rule id `spending.card_bill_words` (CR-081) | own_move / Credit card bill, rule id `own_move.card_bill_words`. Built: `labelCardBills` (CR-079) |
+| Card credit | credit on a credit card account: refund words or a shop name. Also a credit on no known account whose message says it went to your credit card (CR-081), but not a loan, reward or cashback | refund / Refund, rule id `refund.card_credit`; a bill payment is own_move / Credit card bill, rule id `own_move.card_payment`. Cashback keeps its own rule. Built: `labelCardCredits` (CR-063) |
 | Same reference | debit and credit on two own accounts, same amount and reference number, within 5 days | own_move / Self transfer, rule id `own_move.reference`, confidence 0.99 |
 | Category in an own list | the category word in an uploaded payment list | that category, rule id `import.category`, confidence 0.9, only when the payment has no label |
 | Self transfer | debit on own account A and credit on own account B, same amount, within 2 days (4 when a weekend lies between) | own_move / Self transfer (both legs). Built: `pairOwnMoves` (packages/core/src/agents/own-moves.ts), rule id `own_move.pair`, confidence 0.95. Equal moves on days near each other are matched in time order when both sides have the same number; otherwise they are asked about. A payment that names a shop or another person is not paired by amount. Cash, ATM and debit card payments are never one side. A label set by hand is never changed. A leg already labelled card bill or wallet top-up keeps that label and the other leg takes it. "Not my own account" writes `-` in `paired_with` on both legs and they are never paired again |

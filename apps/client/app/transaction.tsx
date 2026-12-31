@@ -3,20 +3,26 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { correctLabel, ensureInvestmentCategory, MAX_CATEGORY_NAME, OTHER_INVESTMENT, saveNote, suggestFromMemory } from "@arthashastra/core/src/agents/label";
 import { listOf } from "@arthashastra/core/src/views/flow";
+import { cardBillCategory } from "@arthashastra/core/src/agents/card-bills";
+import { countCardBill, kindNow } from "@arthashastra/core/src/agents/kind";
 import { unpairOwnMove } from "@arthashastra/core/src/agents/own-moves";
 import { duplicateCandidates, markDuplicate, unmarkDuplicate } from "@arthashastra/core/src/agents/duplicates";
 import { previewRemember } from "@arthashastra/core/src/agents/rules";
 import { categoryOptions, transactionDetail } from "@arthashastra/core/src/views/index";
-import { Card, CountIn, EmptyState, FormError, Hero, HeroChip, IconTile, InfoBanner, MoveSide, PrimaryButton, SecondaryButton, SectionHeader, ShareRing, Sheet, Skeleton, SubScreen, Text, TextField, ToggleRow } from "../components";
+import { Card, CountBill, CountIn, EmptyState, FormError, Hero, HeroChip, IconTile, InfoBanner, MoveSide, PrimaryButton, SecondaryButton, SectionHeader, ShareRing, Sheet, Skeleton, SubScreen, Text, TextField, ToggleRow } from "../components";
 import { useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
 import { formatDay, formatINR } from "../lib/format";
 import { categoryLook } from "../lib/categoryIcon";
-import { amountOf, KINDS } from "../lib/kind";
+import { amountOf, CHOICES } from "../lib/kind";
 import { backTarget } from "../lib/nav";
 
 const SOURCE_NAME: Record<string, string> = { sms: "bank message", statement: "statement", manual: "added by you", excel: "Excel tracker" };
 const LIST_WORDS = { expenses: "Expenses", investments: "Investments", income: "Income", own: "Own", lent: "All", refund: "All" } as const;
+
+/** Shown once, under Spending. Whether it counts is worked out when it is saved. */
+const BILL = "spending.credit_card_bill";
+const BILL_MOVE = "own_move.credit_card_bill";
 
 const Line = ({ label, value }: { label: string; value: string }) => (
   <View className="flex-row justify-between gap-4 py-1">
@@ -59,13 +65,14 @@ export default function Transaction() {
       if (!chosen) return;
       // Other investment with a name you typed becomes your own investment category, ready to pick next time
       const key = (typedName ? await ensureInvestmentCategory(device.env!, typedName) : null) ?? chosen;
+      const saved = key === BILL ? cardBillCategory(device.db!, t.id) : key;
       const r = await correctLabel(device.env!, t.id, key, { remember });
-      const list = LIST_WORDS[listOf(t.direction, key.split(".")[0]!, "user", `cat:${key}`)];
+      const list = LIST_WORDS[listOf(t.direction, saved.split(".")[0]!, "user", `cat:${saved}`, "user.manual")];
       setPick(false);
       setChosen(null);
       setOwnName("");
       device.refresh();
-      const parts = [`Saved as ${chosenName}. It now shows in ${list} in Activity`];
+      const parts = [`Saved as ${chosenName}. It now shows in ${list} in Activity${saved.startsWith("own_move.credit") ? " and is not counted as spent, because the purchases on the card are" : ""}`];
       if (remember && r.relabelled > 0) parts.push(`${r.relabelled} earlier ${r.relabelled === 1 ? "payment" : "payments"} to ${t.payee} ${r.relabelled === 1 ? "was" : "were"} labelled the same way`);
       if (r.learned > 0) parts.push(`the app learned from it and labelled ${r.learned} more waiting for a label`);
       setNote(parts.join(", "));
@@ -86,11 +93,12 @@ export default function Transaction() {
   return (
     <SubScreen title={t.payee} back={back}>
       <Hero label={t.categoryName ?? "Not labelled yet"} value={amountOf(t.list, t.amountPaise)} sub={`${formatDay(t.day, true)} at ${t.time}`} side={<IconTile icon={look.icon} tone={look.tone} size={56} />}>
-        {t.account ? <HeroChip text={`${KINDS[t.list].name} · ${t.mode} · ${t.account}`} /> : <HeroChip text={`${KINDS[t.list].name} · ${t.mode}`} />}
+        {t.account ? <HeroChip text={`${CHOICES[kindNow(t)].name} · ${t.mode} · ${t.account}`} /> : <HeroChip text={`${CHOICES[kindNow(t)].name} · ${t.mode}`} />}
       </Hero>
       {t.needsReview ? <InfoBanner tone="warning" text="The app is not sure about this one. Choose a category below" /> : null}
       {note ? <InfoBanner tone="success" text={note} /> : null}
       <CountIn key={t.id} t={t} />
+      {kindNow(t) === "bill" && !t.duplicateOf ? <CountBill spent={t.list === "expenses"} onChange={(spent) => void run(async () => { await countCardBill({ db: device.db!, engine: device.engine! }, t.id, spent); setNote(spent ? "The card bill is counted as spent" : "The card bill is not counted"); device.refresh(); })} /> : null}
       <SectionHeader title="How it was labelled" />
       <Card>
         <View className="flex-row items-center gap-4">
@@ -231,7 +239,7 @@ export default function Transaction() {
               {g}
             </Text>
             <View className="flex-row flex-wrap gap-2 py-1">
-              {options!.filter((o) => o.group === g).map((o) => (
+              {options!.filter((o) => o.group === g && o.key !== BILL_MOVE).map((o) => (
                 <Pressable key={o.key} accessibilityRole="button" accessibilityState={{ selected: chosen === o.key }} onPress={() => setChosen(o.key)} className={`min-h-[44px] justify-center rounded-full px-4 ${chosen === o.key ? "bg-primary-container" : "bg-surface-container-high"}`}>
                   <Text variant="label-lg" className="text-primary">
                     {o.name}

@@ -18,6 +18,7 @@ export * from "./TabScreen";
 export * from "./SubScreen";
 export * from "./SpendCharts";
 export * from "./WealthParts";
+export * from "./Tips";
 export * from "./KeyboardScroll";
 export * from "./HomeParts";
 export * from "./ScreenParts";

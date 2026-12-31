@@ -2,16 +2,15 @@ import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { duplicateCandidates, keepBoth, markDuplicate, unmarkDuplicate, type Suspect } from "@arthashastra/core/src/agents/duplicates";
-import { kindsFor, putBack, remember, setKind, type Before } from "@arthashastra/core/src/agents/kind";
-import type { ListName } from "@arthashastra/core/src/views/flow";
-import { flowTotals, monthRange, shiftMonth, transactionDetail, type ActivityItem } from "@arthashastra/core/src/views/index";
+import { countCardBill, kindNow, kindsFor, putBack, remember, setKind, setSpendingCategory, type Before, type Kind } from "@arthashastra/core/src/agents/kind";
+import { flowTotals, monthRange, shiftMonth, spendingCategories, transactionDetail, type ActivityItem } from "@arthashastra/core/src/views/index";
 import { totalBehind } from "@arthashastra/core/src/views/behind";
 import { useAction } from "../lib/account";
 import { byDay, dayName, movedAway } from "../lib/activity";
 import { categoryLook } from "../lib/categoryIcon";
 import { useDevice, useView } from "../lib/device";
 import { formatDay, formatINR, formatMonth, monthOnly } from "../lib/format";
-import { KINDS } from "../lib/kind";
+import { billWords, CHOICES, KINDS } from "../lib/kind";
 import { SecondaryButton } from "./Buttons";
 import { Sheet } from "./Chrome";
 import { Icon } from "./Icon";
@@ -21,6 +20,7 @@ import { SignedAmount, TickBox, TxnRow, type MonthTag } from "./Rows";
 import { DayHeader, IconTile } from "./ScreenParts";
 import { Card, InfoBanner } from "./Surfaces";
 import { Money, Text } from "./Text";
+import { Tip, useTips } from "./Tips";
 import { FormError } from "./Screen";
 
 function useEnv() {
@@ -113,6 +113,7 @@ export function PaymentSheet({ id, from, onClose }: { id: string | null; from: s
   const { error, run } = useAction();
   const { note, toggle } = useDuplicateTick();
   const [undo, setUndo] = useState<{ id: string; before: Before } | null>(null);
+  const tour = useTips("payment", [id !== null]);
   const { data: t } = useView((db) => (id ? transactionDetail(db, id) : null), [id]);
   const month = t?.day.slice(0, 7) ?? null;
   const countsIn = t?.countsIn ?? null;
@@ -129,13 +130,17 @@ export function PaymentSheet({ id, from, onClose }: { id: string | null; from: s
   if (!t) return null;
   const look = categoryLook(t.categoryName ?? "", t.direction === "credit");
   const message = t.origins.find((o) => o.message)?.message;
-  const pick = (kind: ListName) =>
+  const kind = kindNow(t);
+  const change = (act: (e: NonNullable<typeof env>) => Promise<Before>) =>
     void run(async () => {
-      if (!env || kind === t.list) return;
-      const before = await setKind(env, t.id, kind);
+      if (!env) return;
+      const before = await act(env);
       setUndo((u) => (u?.id === t.id ? u : { id: t.id, before })); // after several taps, undo goes back to how it was
       refresh();
     });
+  const pick = (k: Kind): void => {
+    if (k !== kind) change((e) => setKind(e, t.id, k));
+  };
   const close = (): void => {
     setUndo(null);
     onClose();
@@ -153,7 +158,7 @@ export function PaymentSheet({ id, from, onClose }: { id: string | null; from: s
         </View>
       </View>
       <Text variant="body-md" className="text-on-surface-variant">
-        {t.duplicateOf ? "A duplicate. It is not counted anywhere" : `${KINDS[t.list].words}${t.categoryName ? ` · ${t.categoryName}` : ""}`}
+        {t.duplicateOf ? "A duplicate. It is not counted anywhere" : `${kind === "bill" ? billWords(t.list) : KINDS[t.list].words}${t.categoryName && kind !== "bill" ? ` · ${t.categoryName}` : ""}`}
       </Text>
       <CountIn key={`month-${t.id}`} t={t} />
       {t.duplicateOf ? null : (
@@ -161,8 +166,8 @@ export function PaymentSheet({ id, from, onClose }: { id: string | null; from: s
           <Text variant="label-lg">What is this payment?</Text>
           <View accessibilityRole="radiogroup" accessibilityLabel="What is this payment?" className="flex-row flex-wrap gap-2">
             {kindsFor(t.direction).map((k) => {
-              const on = t.list === k;
-              const { icon, name, sign } = KINDS[k];
+              const on = kind === k;
+              const { icon, name, sign } = CHOICES[k];
               return (
                 <Pressable key={k} accessibilityRole="radio" aria-checked={on} onPress={() => pick(k)} className={`min-h-[44px] flex-row items-center gap-1.5 rounded-full px-4 ${on ? "bg-primary" : "bg-surface-container-high"}`}>
                   {icon ? <Icon name={icon} size={16} tone={on ? "on-primary" : "on-surface"} /> : null}
@@ -174,12 +179,15 @@ export function PaymentSheet({ id, from, onClose }: { id: string | null; from: s
               );
             })}
           </View>
+          <Tip tour={tour} n={0} />
+          {kind === "expenses" ? <SpentOn selected={t.categoryKey} onPick={(key) => change((e) => setSpendingCategory(e, t.id, key))} /> : null}
+          {kind === "bill" ? <CountBill spent={t.list === "expenses"} onChange={(spent) => change((e) => countCardBill(e, t.id, spent))} /> : null}
         </View>
       )}
       {undo?.id === t.id ? (
         <InfoBanner
           tone="success"
-          text={`Saved as ${KINDS[t.list].name}`}
+          text={`Saved as ${kind === "expenses" && t.categoryName ? `${KINDS.expenses.name}, ${t.categoryName}` : CHOICES[kind].name}`}
           actionLabel="Undo"
           onAction={() => void run(async () => { if (env) await putBack(env, undo.before); setUndo(null); refresh(); })}
         />
@@ -229,6 +237,53 @@ export function PaymentSheet({ id, from, onClose }: { id: string | null; from: s
         }}
       />
     </Sheet>
+  );
+}
+
+const FIRST = 6;
+
+/** What an expense was for, in one tap. The categories you use most come first. */
+function SpentOn({ selected, onPick }: { selected: string | null; onPick: (key: string) => void }) {
+  const { data } = useView((db) => spendingCategories(db));
+  const [all, setAll] = useState(false);
+  const [order, setOrder] = useState<readonly { key: string; name: string }[] | null>(null);
+  if (!order && data) setOrder(data); // the order is kept while the popup is open, so nothing moves under the finger
+  const list = order ?? [];
+  const shown = all ? list : list.filter((c, i) => i < FIRST || c.key === selected);
+  return (
+    <View className="gap-2 pt-1">
+      <Text variant="label-lg">What was it for?</Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel="What was it for?" className="flex-row flex-wrap gap-2">
+        {shown.map((c) => {
+          const on = c.key === selected;
+          return (
+            <Pressable key={c.key} accessibilityRole="radio" aria-checked={on} onPress={() => (on ? undefined : onPick(c.key))} className={`min-h-[44px] justify-center rounded-full px-4 ${on ? "bg-primary" : "bg-surface-container-high"}`}>
+              <Text variant="label-lg" className={on ? "text-on-primary" : "text-on-surface"}>
+                {c.name}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {list.length > shown.length ? (
+        <Pressable accessibilityRole="button" onPress={() => setAll(true)} className="min-h-[44px] justify-center self-start px-1">
+          <Text variant="label-lg" className="text-primary">
+            More categories
+          </Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** The app decides whether a card bill counts, so that nothing counts twice. This is how you say otherwise. */
+export function CountBill({ spent, onChange }: { spent: boolean; onChange: (spent: boolean) => void }) {
+  return (
+    <InfoBanner
+      text={spent ? "Counted as spent. If the purchases on this card are in the app too, do not count the bill" : "Not counted, so that your purchases on the card do not count twice. If they are not in the app, count the bill"}
+      actionLabel={spent ? "Do not count it" : "Count as spent"}
+      onAction={() => onChange(!spent)}
+    />
   );
 }
 

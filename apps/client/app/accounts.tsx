@@ -61,7 +61,7 @@ function Balances({ a }: { a: AccountItem }) {
     <>
       {a.owedPaise !== null ? (
         <Text variant="body-sm" className="mt-1 text-on-surface-variant">
-          Owed {formatINR(a.owedPaise)}, worked out from {a.balanceDay ? `the figure you set on ${formatDay(a.balanceDay)} and the payments after it` : "the payments the app knows"}
+          Owed {formatINR(0 - a.owedPaise)}, worked out from {a.balanceDay ? `the figure you set on ${formatDay(a.balanceDay)} and the payments after it` : "the payments the app knows"}
         </Text>
       ) : a.balancePaise !== null && a.balanceDay ? (
         <Text variant="body-sm" className="mt-1 text-on-surface-variant">
@@ -150,7 +150,7 @@ function AccountEditor({ account, onClose }: { account: AccountItem; onClose: ()
       <Card>
         <Text variant="title-md">{card ? "Owed on this card" : "Balance"}</Text>
         <Text variant="body-sm" className="text-on-surface-variant">
-          {card ? `Now ${formatINR(account.owedPaise ?? 0)}.` : account.balancePaise !== null && account.balanceDay ? `Now ${formatINR(account.balancePaise)}, worked out ${balanceSource(account)}.` : "No balance yet."} Type what your {card ? "card app shows as owed" : "bank app shows"} now. Every payment after it is added or taken away
+          {card ? `Now ${formatINR(0 - (account.owedPaise ?? 0))}.` : account.balancePaise !== null && account.balanceDay ? `Now ${formatINR(account.balancePaise)}, worked out ${balanceSource(account)}.` : "No balance yet."} Type what your {card ? "card app shows as owed" : "bank app shows"} now. Every payment after it is added or taken away
         </Text>
         <View className="mt-2 gap-3">
           <TextField label={card ? "Owed now in rupees" : "Balance now in rupees"} value={balance} onChangeText={setBalance} keyboardType="decimal-pad" placeholder="12500.50" />
