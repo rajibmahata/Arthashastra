@@ -66,6 +66,8 @@ A schema test fails if any server table gains a column for amounts, merchants, t
 
 `transactions.paired_with` (text, synced): the id of the other leg of a move between two own accounts, or `-` when the owner said it is not an own move. Own moves never count in spending or income (V4). Two kinds of helper rows have fixed ids: `mirror:<id>` (`source` `mirror`) is the side of a move on the account you named, until the bank reports it and the real record takes its place; `fee:<id>` (`source` `move_fee`, no account) is the fee inside a transfer. `recurring_series` ids: `rec:<first payment id>` for one found from payments, `card-bill:<account id>`, `loan-emi:<loan id>`, `premium:<asset id>`, so every device makes the same row. `recurring_series.kind`: emi, subscription, bill, person, sip, card, income; `interval`: weekly, monthly, quarterly, halfyearly, yearly.
 
+Not a payment (CR-083): `status = 'excluded'` with `duplicate_of` null. Settings rows with a fixed id hold two choices of the owner: `payment.real:<id>` (it is a payment, do not mark it again) and `payee:<id>` (the payee was typed, reading the message again keeps it). A payee renamed for all payments is `counterparties.alias`.
+
 `transactions.duplicate_of` (text, synced, device schema v7): the id of the record this one is a copy of, or null. A duplicate keeps `status = 'excluded'`, so spending, income and investment totals count the payment once, and it stays linked to its message so reading messages again does not recreate it. Set automatically only for identical twin messages (same sender, same text, within 10 minutes, same account and amount) and by hand from the payment details; "Not a duplicate" clears it. A copy of a copy points at the original.
 
 ## Device migration 5 (CR-025 step 2)

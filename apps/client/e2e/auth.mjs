@@ -611,6 +611,35 @@ try {
     await press("Done");
     await tab("Home", "Home");
   });
+  await step("not a payment, and a payee name you can change (CR-083, CR-084)", async () => {
+    if (!demo) return;
+    const popup = page.getByRole("dialog");
+    await tab("Activity", "Activity");
+    await page.getByRole("button", { name: /^Cafe Mira/ }).first().click();
+    await popup.getByRole("checkbox", { name: "Not a payment", exact: true }).click();
+    await popup.getByText("Not a payment. It is not counted anywhere").waitFor();
+    if (await popup.getByText("What is this payment?").count()) throw new Error("a message that is not a payment still asks what it is");
+    await page.waitForTimeout(400); // the popup has finished sliding in
+    await check("not-payment-popup");
+    await popup.getByRole("button", { name: "Close" }).last().click();
+    await text("Not a payment, not counted");
+    await check("not-payment-list");
+    await page.getByRole("button", { name: /^Cafe Mira.*Not a payment/ }).first().click();
+    await popup.getByRole("checkbox", { name: "Not a payment", exact: true }).click();
+    await popup.getByText("What is this payment?").waitFor();
+    await popup.getByRole("button", { name: "Change the name", exact: true }).click();
+    await popup.getByLabel("Name of the payee", { exact: true }).fill("Mira Coffee House");
+    await check("payee-name-popup");
+    await popup.getByRole("button", { name: "Save name", exact: true }).click();
+    await popup.getByRole("heading", { name: "Mira Coffee House" }).waitFor();
+    await popup.getByRole("button", { name: "Change the name", exact: true }).click();
+    await popup.getByLabel("Name of the payee", { exact: true }).fill("Cafe Mira");
+    await popup.getByRole("button", { name: "Save name", exact: true }).click();
+    await popup.getByRole("heading", { name: "Cafe Mira" }).waitFor();
+    await popup.getByRole("button", { name: "Close" }).last().click();
+    await page.getByText("Not a payment, not counted").waitFor({ state: "detached" });
+    await tab("Home", "Home");
+  });
   await step("a payment of the month end counts in the next month (CR-080)", async () => {
     if (!demo) return;
     const popup = page.getByRole("dialog");

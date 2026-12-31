@@ -134,6 +134,14 @@
   }
  },
  {
+  "body": "AutoPay Alert!\nYour HDFC Bank Credit Card 4321 bill\nTotal Amt: Rs.750\nwill be deducted from your A/C 8765 on 05/JAN/2027. Ignore if paid",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "ignored",
+   "reason": "upcoming"
+  }
+ },
+ {
   "body": "Autopay of Rs 199 for JIO executed successfully from A/c XX1234 on 15-12-26",
   "received_at": "2026-12-15T10:15:30+05:30",
   "expected": {
@@ -304,6 +312,14 @@
   }
  },
  {
+  "body": "Dear Customer, your EMI of Rs 8,500 is due on 05-01-27. Please keep sufficient balance in A/c XX8765. Kindly ignore, already paid",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "ignored",
+   "reason": "upcoming"
+  }
+ },
+ {
   "body": "Dear SBI UPI User, ur A/cX1234 credited by Rs500 on 14Dec26 by (Ref no 634812345683)",
   "received_at": "2026-12-14T18:30:00+05:30",
   "expected": {
@@ -361,6 +377,14 @@
     "UPI"
    ],
    "card_type": null
+  }
+ },
+ {
+  "body": "E-Mandate! Rs.649.00 will be deducted on 05/01/27 For NETFLIX mandate UMN abc123@okhdfc Maintain balance -HDFC Bank",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "ignored",
+   "reason": "upcoming"
   }
  },
  {
@@ -585,6 +609,27 @@
    "occurred_at": "2026-11-30T10:15:30+05:30",
    "codes": [
     "POS"
+   ],
+   "card_type": null
+  }
+ },
+ {
+  "body": "INR 120 debited A/c no. XX8765 15-12-26 UPI/P2M/634812345678/13250 Apollo Pharmacy",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 12000,
+   "direction": "debit",
+   "mode": "upi",
+   "account_last4": "8765",
+   "account_kind": "bank",
+   "counterparty_raw": "Apollo Pharmacy",
+   "ref_no": "634812345678",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "UPI",
+    "UPI/P2M"
    ],
    "card_type": null
   }
@@ -918,6 +963,60 @@
   }
  },
  {
+  "body": "Rs 120 debited from A/c XX8765 at 10 pm on 15-12-26. Ref 634812345678",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 12000,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "8765",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": "634812345678",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [],
+   "card_type": null
+  }
+ },
+ {
+  "body": "Rs 120 debited from A/c XX8765 at 1030 hrs on 15-12-26. Ref 634812345678",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 12000,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "8765",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": "634812345678",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [],
+   "card_type": null
+  }
+ },
+ {
+  "body": "Rs 120 spent on HDFC Bank Card x4321 at 13250 APOLLO PHARMACY on 2026-12-15:10:00:00",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 12000,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "4321",
+   "account_kind": "card",
+   "counterparty_raw": "APOLLO PHARMACY",
+   "ref_no": null,
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [],
+   "card_type": null
+  }
+ },
+ {
   "body": "Rs 15,234.00 debited from a/c **1234 on 01-12-26 towards NACH DR BAJAJ FINANCE LTD EMI. Avbl bal Rs 40,000.00",
   "received_at": "2026-12-01T10:15:30+05:30",
   "expected": {
@@ -1182,8 +1281,36 @@
   }
  },
  {
+  "body": "Rs 649 debited from A/c XX8765 on 15-12-26 for NETFLIX autopay. Next payment will be debited on 15-01-27",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 64900,
+   "direction": "debit",
+   "mode": "nach",
+   "account_last4": "8765",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": null,
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "AUTOPAY"
+   ],
+   "card_type": null
+  }
+ },
+ {
   "body": "Rs 649.00 will be debited from A/c XX1234 on 05-12-26 towards NETFLIX",
   "received_at": "2026-12-01T10:15:30+05:30",
+  "expected": {
+   "status": "ignored",
+   "reason": "upcoming"
+  }
+ },
+ {
+  "body": "Rs 750 due on Card XX4321. If payment is already received please ignore",
+  "received_at": "2026-12-15T10:15:30+05:30",
   "expected": {
    "status": "ignored",
    "reason": "upcoming"
@@ -1314,6 +1441,14 @@
   }
  },
  {
+  "body": "Rs.500 is getting deducted from A/c XX8765 on 05-01-27 for SIP HDFC MF",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "ignored",
+   "reason": "upcoming"
+  }
+ },
+ {
   "body": "Rs.500.00 Credited to A/c ...1234 thru UPI/634812345695 by ramesh@okaxis. Total Bal:Rs.1500.00CR. Avlbl Amt:Rs.1500.00(14-12-2026 10:22:33) - Bank of Baroda",
   "received_at": "2026-12-14T18:30:00+05:30",
   "expected": {
@@ -1351,6 +1486,260 @@
     "NEFT",
     "SALARY"
    ],
+   "card_type": null
+  }
+ },
+ {
+  "body": "Rs.750.00 debited from A/c XX8765 on 15-12-26 towards NACH-HDFC CARD. Ref 634912340099. Ignore if already paid elsewhere",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 75000,
+   "direction": "debit",
+   "mode": "nach",
+   "account_last4": "8765",
+   "account_kind": "bank",
+   "counterparty_raw": "NACH-HDFC CARD",
+   "ref_no": "634912340099",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "NACH DR"
+   ],
+   "card_type": null
+  }
+ },
+ {
+  "body": "Sent Rs.25.50\nFrom HDFC Bank A/C *8765\nTo 13250 Apollo Pharmacy\nOn 15/12/26\nRef 634812345678\nNot You?\nCall 18002586161/SMS BLOCK UPI to 7308080808",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 2550,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "8765",
+   "account_kind": "bank",
+   "counterparty_raw": "Apollo Pharmacy",
+   "ref_no": "634812345678",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [],
+   "card_type": null
+  }
+ },
+ {
+  "body": "Sent Rs.25.50\nFrom HDFC Bank A/C *8765\nTo 13250-Apollo Pharmacy\nOn 15/12/26\nRef 634812345678\nNot You?\nCall 18002586161/SMS BLOCK UPI to 7308080808",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 2550,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "8765",
+   "account_kind": "bank",
+   "counterparty_raw": "Apollo Pharmacy",
+   "ref_no": "634812345678",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [],
+   "card_type": null
+  }
+ },
+ {
+  "body": "Sent Rs.25.50\nFrom HDFC Bank A/C *8765\nTo 1MG\nOn 15/12/26\nRef 634812345678\nNot You?\nCall 18002586161/SMS BLOCK UPI to 7308080808",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 2550,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "8765",
+   "account_kind": "bank",
+   "counterparty_raw": "1MG",
+   "ref_no": "634812345678",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [],
+   "card_type": null
+  }
+ },
+ {
+  "body": "Sent Rs.25.50\nFrom HDFC Bank A/C *8765\nTo 24 MARKET STREET\nOn 15/12/26\nRef 634812345678\nNot You?\nCall 18002586161/SMS BLOCK UPI to 7308080808",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 2550,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "8765",
+   "account_kind": "bank",
+   "counterparty_raw": "24 MARKET STREET",
+   "ref_no": "634812345678",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [],
+   "card_type": null
+  }
+ },
+ {
+  "body": "Sent Rs.25.50\nFrom HDFC Bank A/C *8765\nTo 24 SEVEN STORE\nOn 15/12/26\nRef 634812345678\nNot You?\nCall 18002586161/SMS BLOCK UPI to 7308080808",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 2550,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "8765",
+   "account_kind": "bank",
+   "counterparty_raw": "24 SEVEN STORE",
+   "ref_no": "634812345678",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [],
+   "card_type": null
+  }
+ },
+ {
+  "body": "Sent Rs.25.50\nFrom HDFC Bank A/C *8765\nTo 9876543210\nOn 15/12/26\nRef 634812345678\nNot You?\nCall 18002586161/SMS BLOCK UPI to 7308080808",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 2550,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "8765",
+   "account_kind": "bank",
+   "counterparty_raw": null,
+   "ref_no": "634812345678",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [],
+   "card_type": null
+  }
+ },
+ {
+  "body": "Sent Rs.25.50\nFrom HDFC Bank A/C *8765\nTo A/C *4321\nOn 15/12/26\nRef 634812345678\nNot You?\nCall 18002586161/SMS BLOCK UPI to 7308080808",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 2550,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "8765",
+   "account_kind": "bank",
+   "counterparty_raw": "Account ending 4321",
+   "ref_no": "634812345678",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [],
+   "card_type": null
+  }
+ },
+ {
+  "body": "Sent Rs.25.50\nFrom HDFC Bank A/C *8765\nTo CAFE @ PARK\nOn 15/12/26\nRef 634812345678\nNot You?\nCall 18002586161/SMS BLOCK UPI to 7308080808",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 2550,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "8765",
+   "account_kind": "bank",
+   "counterparty_raw": "CAFE @ PARK",
+   "ref_no": "634812345678",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [],
+   "card_type": null
+  }
+ },
+ {
+  "body": "Sent Rs.25.50\nFrom HDFC Bank A/C *8765\nTo Dr. Lal PathLabs\nOn 15/12/26\nRef 634812345678\nNot You?\nCall 18002586161/SMS BLOCK UPI to 7308080808",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 2550,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "8765",
+   "account_kind": "bank",
+   "counterparty_raw": "Dr. Lal PathLabs",
+   "ref_no": "634812345678",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [],
+   "card_type": null
+  }
+ },
+ {
+  "body": "Sent Rs.25.50\nFrom HDFC Bank A/C *8765\nTo MCDONALDS (CP)\nOn 15/12/26\nRef 634812345678\nNot You?\nCall 18002586161/SMS BLOCK UPI to 7308080808",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 2550,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "8765",
+   "account_kind": "bank",
+   "counterparty_raw": "MCDONALDS",
+   "ref_no": "634812345678",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [],
+   "card_type": null
+  }
+ },
+ {
+  "body": "Sent Rs.25.50\nFrom HDFC Bank A/C *8765\nTo THE BAKERY\nOn 15/12/26\nRef 634812345678\nNot You?\nCall 18002586161/SMS BLOCK UPI to 7308080808",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 2550,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "8765",
+   "account_kind": "bank",
+   "counterparty_raw": "THE BAKERY",
+   "ref_no": "634812345678",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [],
+   "card_type": null
+  }
+ },
+ {
+  "body": "Sent Rs.25.50\nFrom HDFC Bank A/C *8765\nTo YOUR KIRANA\nOn 15/12/26\nRef 634812345678\nNot You?\nCall 18002586161/SMS BLOCK UPI to 7308080808",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 2550,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "8765",
+   "account_kind": "bank",
+   "counterparty_raw": "YOUR KIRANA",
+   "ref_no": "634812345678",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [],
+   "card_type": null
+  }
+ },
+ {
+  "body": "Sent Rs.25.50\nFrom HDFC Bank A/C *8765\nTo राम स्टोर\nOn 15/12/26\nRef 634812345678\nNot You?\nCall 18002586161/SMS BLOCK UPI to 7308080808",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 2550,
+   "direction": "debit",
+   "mode": "other",
+   "account_last4": "8765",
+   "account_kind": "bank",
+   "counterparty_raw": "राम स्टोर",
+   "ref_no": "634812345678",
+   "balance_after_paise": null,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [],
    "card_type": null
   }
  },
@@ -1585,6 +1974,26 @@
   }
  },
  {
+  "body": "UPDATE: INR 750.00 debited from HDFC Bank XX8765 on 15-DEC-26. Info: CC AUTOPAY 4321. Avl bal:INR 10,000.00",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "parsed",
+   "amount_paise": 75000,
+   "direction": "debit",
+   "mode": "nach",
+   "account_last4": "8765",
+   "account_kind": "bank",
+   "counterparty_raw": "CC AUTOPAY 4321",
+   "ref_no": null,
+   "balance_after_paise": 1000000,
+   "occurred_at": "2026-12-15T10:15:30+05:30",
+   "codes": [
+    "AUTOPAY"
+   ],
+   "card_type": null
+  }
+ },
+ {
   "body": "UPI mandate created for Rs 499.00 for NETFLIX on A/c XX1234",
   "received_at": "2026-12-15T10:15:30+05:30",
   "expected": {
@@ -1753,6 +2162,14 @@
   }
  },
  {
+  "body": "Your HDFC Bank Credit Card XX4321 bill of Rs.750 is due on 05-01-2027. Please ignore if already paid.",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "ignored",
+   "reason": "upcoming"
+  }
+ },
+ {
   "body": "Your IMPS txn of Rs 5000 from A/c XX1234 is credited to beneficiary A/c XX9876. Ref 634912340020",
   "received_at": "2026-12-15T10:15:30+05:30",
   "expected": {
@@ -1798,6 +2215,14 @@
     "IMPS"
    ],
    "card_type": null
+  }
+ },
+ {
+  "body": "Your card XX4321 will get charged Rs 199 on 05-01-27 for GOOGLE PLAY autopay",
+  "received_at": "2026-12-15T10:15:30+05:30",
+  "expected": {
+   "status": "ignored",
+   "reason": "upcoming"
   }
  },
  {

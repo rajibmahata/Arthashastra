@@ -11,6 +11,7 @@ import type { SqlDb } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 import { accountFor, recordParsed, refreshParsed } from "./ledger";
 import { noteBalance } from "./balances";
+import { markIfAlert } from "./not-payment";
 import { readBalance } from "../sms/parse";
 import { SMS_BATCH, type ProcessApi, type SmsResult } from "./process-api";
 import { bankHeader, headerCode, isOtp, isScam } from "./sms-filter";
@@ -236,7 +237,8 @@ export async function rereadSms(env: CaptureEnv, messages: SmsMessage[], handled
     for (const [i, item] of chunk.entries()) {
       const r = byIndex.get(i);
       const id = transactionOf(env.db, item.hash);
-      if (r?.status === "parsed" && r.transaction && id !== null && (await refreshParsed(env, id, r.transaction, item.header))) report.updated += 1;
+      if (r?.status === "ignored" && id !== null && (await markIfAlert(env, id))) report.updated += 1; // saved by an older reader
+      else if (r?.status === "parsed" && r.transaction && id !== null && (await refreshParsed(env, id, r.transaction, item.header))) report.updated += 1;
       else report.known += 1;
     }
   }

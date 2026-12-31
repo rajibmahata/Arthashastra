@@ -25,6 +25,8 @@ export * from "./ScreenParts";
 export * from "./PaymentParts";
 export * from "./Duplicates";
 export * from "./MoveSide";
+export * from "./NotPayment";
+export * from "./PayeeName";
 export * from "./MonthEnd";
 export * from "./IntroArt";
 export * from "./SetupParts";

@@ -35,6 +35,7 @@ export interface TxnView {
   time?: string;
   /** Crossed out: kept in the log, counted nowhere. */
   duplicate?: boolean;
+  notPayment?: boolean;
   /** Said in place of the category: the payment counts in another month. */
   elsewhere?: string;
 }
@@ -95,13 +96,13 @@ export function TxnRow({ txn, onPress, quickChips, onChip, hideDay = false, tick
             {txn.payee}
           </Text>
           <Text variant="body-sm" className="text-on-surface-variant" numberOfLines={1}>
-            {txn.duplicate ? "Duplicate, not counted" : (txn.elsewhere ?? txn.categoryLabel)}
+            {txn.duplicate ? "Duplicate, not counted" : txn.notPayment ? "Not a payment, not counted" : (txn.elsewhere ?? txn.categoryLabel)}
             {txn.elsewhere ? "" : hideDay ? (txn.time ? ` · ${txn.time}` : "") : ` · ${formatDay(txn.day)}`}
             {txn.accountLast4 && !txn.elsewhere ? ` · ${maskLast4(txn.accountLast4)}` : ""}
           </Text>
         </View>
         <View className="items-end">
-          <SignedAmount list={txn.list ?? (credit ? "income" : "expenses")} paise={txn.amountPaise} struck={txn.duplicate} muted={txn.elsewhere !== undefined} />
+          <SignedAmount list={txn.list ?? (credit ? "income" : "expenses")} paise={txn.amountPaise} struck={txn.duplicate || txn.notPayment} muted={txn.elsewhere !== undefined} />
           {txn.needsReview ? <StatusChip text="Review" tone="warn" /> : null}
         </View>
       </Tappable>

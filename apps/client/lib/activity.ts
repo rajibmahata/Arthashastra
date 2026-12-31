@@ -7,7 +7,7 @@ export interface ActivityDay {
   day: string;
   /** Set for the group of payments moved into the month shown: the month they came from. */
   movedFrom: string | null;
-  /** Money in minus expenses. Investments, lent money, moves between your own accounts and duplicates are neither.
+  /** Money in minus expenses. Investments, lent money, moves between your own accounts, duplicates and what is not a payment are neither.
    * Null when the day has nothing else. */
   netPaise: number | null;
   items: ActivityItem[];
@@ -25,7 +25,7 @@ export function byDay(rows: readonly ActivityItem[], month?: string): ActivityDa
     const key = movedFrom ? "moved" : t.day;
     const d = days.get(key) ?? { day: t.day, movedFrom, netPaise: null, items: [] };
     d.items.push(t);
-    if (!t.duplicate && !movedAway(t, month) && t.list !== "own" && t.list !== "lent" && t.list !== "investments") d.netPaise = (d.netPaise ?? 0) + (t.list === "expenses" ? -t.amountPaise : t.amountPaise);
+    if (!t.duplicate && !t.notPayment && !movedAway(t, month) && t.list !== "own" && t.list !== "lent" && t.list !== "investments") d.netPaise = (d.netPaise ?? 0) + (t.list === "expenses" ? -t.amountPaise : t.amountPaise);
     days.set(key, d);
   }
   return [...days.values()].sort((a, b) => Number(b.movedFrom !== null) - Number(a.movedFrom !== null));
