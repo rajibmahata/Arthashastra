@@ -9,7 +9,8 @@
 import { sha256Hex } from "../crypto/index";
 import type { SqlDb } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
-import { ensureCategories, setLabel } from "./label";
+import { cardBillCategory } from "./card-bills";
+import { ensureCategories, setLabel, isCardBill } from "./label";
 import { counterpartyFor, istDay, LIST_SOURCE, onlyListed, samePayments } from "./ledger";
 import type { FileRequest, PaymentLineIn, ProcessApi } from "./process-api";
 
@@ -73,7 +74,7 @@ export async function importPaymentList(env: PaymentListEnv, req: FileRequest): 
       }));
     used.add(id);
     await env.engine.upsert("transaction_sources", { transaction_id: id, source: LIST_SOURCE, source_hash: hash });
-    if (line.category_key !== null && (!same || same["category_id"] === null)) await setLabel(env, id, line.category_key, LIST_RULE, 0.9, "rule", "auto");
+    if (line.category_key !== null && (!same || same["category_id"] === null)) await setLabel(env, id, isCardBill(line.category_key) ? cardBillCategory(env.db, id) : line.category_key, LIST_RULE, 0.9, "rule", "auto");
     if (same) report.matched += 1;
     else report.created += 1;
   }

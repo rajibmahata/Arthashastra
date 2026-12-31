@@ -556,6 +556,15 @@ try {
     await check("popup-invested");
     await page.getByRole("radio", { name: "Expense" }).click();
     await text("−₹15,000");
+    await text("What was it for?");
+    await page.getByRole("radio", { name: "Shopping", exact: true }).click();
+    await text("Saved as Expense, Shopping");
+    await check("popup-expense");
+    await page.getByRole("radio", { name: "Credit card bill" }).click();
+    await text("Saved as Credit card bill");
+    await check("popup-card-bill");
+    await page.getByRole("button", { name: /^(Count as spent|Do not count it)$/ }).click();
+    await page.getByRole("radio", { name: "Credit card bill", checked: true }).waitFor({ timeout: 5000 });
     await page.getByRole("radio", { name: "Own account" }).click();
     await text("Saved as Own account");
     await check("popup-own");
@@ -632,7 +641,7 @@ try {
     await heading("Accounts and UPI IDs");
     await addAccount("Bank account", "Second Bank", "5678", "Balance now in rupees (optional)", "20000");
     await addAccount("Credit card", "Demo Card", "9999", "Owed now in rupees (optional)", "12000");
-    await text("Owed ₹12,000");
+    await text("Owed −₹12,000");
     await page.getByRole("button", { name: "Change or delete", exact: true }).nth(1).click();
     await text("Owed on this card");
     await page.waitForTimeout(400); // the popup has finished sliding in
@@ -668,9 +677,27 @@ try {
     await back();
     await home();
     await tab("Wealth", "Wealth");
-    await text("Owed on cards");
+    await text("Liabilities");
+    await text("Demo Bank home loan");
     await text("₹20,000"); // the move was before the balance was typed, so it is already in it
     await check("wealth-cards");
+    // the first visit explains the page, one tip at a time (CR-082)
+    await text("Tip 1 of 3");
+    await check("wealth-tip-1");
+    await press("Next");
+    await text("Own and owe, side by side");
+    await page.waitForTimeout(400);
+    await check("wealth-tip-2");
+    await press("Next");
+    await text("Tip 3 of 3");
+    await page.waitForTimeout(400);
+    await check("wealth-tip-3");
+    await press("Got it");
+    await text("Total you owe");
+    await tab("Home", "Home");
+    await tab("Wealth", "Wealth");
+    await text("Total in bank and cash");
+    if (await page.getByText("Tip 1 of 3").count()) throw new Error("the tips came back");
 
     await tab("Recurring", "Recurring radar");
     await text("Rent, family and help");

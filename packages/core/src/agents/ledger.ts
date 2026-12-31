@@ -9,6 +9,7 @@
  *
  * Every write goes through the sync engine, so it reaches the other devices.
  */
+import { isCardName } from "./liabilities";
 import type { SqlDb, SqlValue } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 import { institutionName, isInstitution } from "./sms-headers";
@@ -54,6 +55,8 @@ async function debitCardAccount(ctx: Ctx, p: ParsedTxn, header: string | null): 
 
 export async function accountFor(ctx: Ctx, p: ParsedTxn, header: string | null): Promise<string | null> {
   if (p.account_last4 === null) return null;
+  // A card company has no bank accounts, whatever words its message uses.
+  if (header !== null && isCardName(institutionName(header))) p = { ...p, account_kind: "card" };
   if (p.account_kind === "card" && p.card_type === "debit") return debitCardAccount(ctx, p, header);
   const kinds = p.account_kind === "card" ? ["card"] : ["bank", "wallet"];
   // ICICI prints three digits (XX234): they match an account whose last 4 end with them.

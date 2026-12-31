@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
-import { Keyboard, Platform, ScrollView, type ScrollViewProps } from "react-native";
+import { Dimensions, Keyboard, Platform, ScrollView, type ScrollViewProps } from "react-native";
 
 /** Anything on screen that can say where it is (a View). */
 export interface Measurable {
@@ -8,6 +8,9 @@ export interface Measurable {
 
 /** Tells the scroll area which field has the focus, so it can bring that field above the keyboard. */
 const Focus = createContext<((field: Measurable | null) => void) | null>(null);
+/** Scrolls until this part of the page is in view. Null outside a scroll area. */
+const Reveal = createContext<((part: Measurable | null) => void) | null>(null);
+export const useReveal = (): ((part: Measurable | null) => void) | null => useContext(Reveal);
 export const useFieldFocus = (): ((field: Measurable | null) => void) | null => useContext(Focus);
 
 /**
@@ -59,7 +62,15 @@ export function KeyboardScroll({ children, contentContainerStyle, onScroll, ...r
     [reveal],
   );
 
+  const show = useCallback((part: Measurable | null) => {
+    part?.measureInWindow((_x: number, y: number, _w: number, h: number) => {
+      const over = y + h - Dimensions.get("window").height * 0.7;
+      if (y < 80 || over > 0) scroll.current?.scrollTo({ y: Math.max(0, offset.current + (over > 0 ? over : y - 160)), animated: true });
+    });
+  }, []);
+
   return (
+    <Reveal.Provider value={show}>
     <Focus.Provider value={onFocus}>
       <ScrollView
         ref={scroll}
@@ -75,5 +86,6 @@ export function KeyboardScroll({ children, contentContainerStyle, onScroll, ...r
         {children}
       </ScrollView>
     </Focus.Provider>
+    </Reveal.Provider>
   );
 }

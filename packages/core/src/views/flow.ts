@@ -23,10 +23,18 @@ const NOT_COUNTED = `COALESCE(t.flow_type, '') NOT IN ('own_move', 'refund') AND
 /** You said a debit is really income (CR-060): the message was read the wrong way round. Only your own label can say so,
  * a rule or the model never turns money out into money in. The bank direction stays as it was read. */
 const YOU_SAID_INCOME = "(t.flow_type = 'income' AND t.label_source = 'user')";
+/** A credit card bill that counts as spending, because the purchases on the card are not in the app (CR-081). When they
+ * are, the bill is the category own_move.credit_card_bill and counts nowhere. */
+export const CARD_BILL_SPENT = "cat:spending.credit_card_bill";
+/** The other way round (CR-081): you said money the app read as received is spending. Only the label you gave this very
+ * payment says so, so a rule for a shop never turns its refund into an expense. The bill category is only given to a credit
+ * from what you said about a credit, so it always counts. */
+const YOU_SAID_SPENT = `(t.direction = 'credit' AND t.flow_type = 'spending' AND (t.category_id = '${CARD_BILL_SPENT}' OR (t.label_source = 'user' AND t.rule_id = 'user.manual')))`;
+export const READ_AS_RECEIVED = `COALESCE(${YOU_SAID_SPENT}, 0)`;
 /** A credit from outside your own money, or a debit you marked as income: income. */
-export const MONEY_IN = `${LIVE} AND (t.direction = 'credit' OR COALESCE(${YOU_SAID_INCOME}, 0)) AND ${NOT_COUNTED}`;
-/** A debit to outside your own money: spend. */
-export const MONEY_OUT = `${LIVE} AND t.direction = 'debit' AND NOT COALESCE(${YOU_SAID_INCOME}, 0) AND ${NOT_COUNTED}`;
+export const MONEY_IN = `${LIVE} AND ((t.direction = 'credit' AND NOT ${READ_AS_RECEIVED}) OR COALESCE(${YOU_SAID_INCOME}, 0)) AND ${NOT_COUNTED}`;
+/** A debit to outside your own money, or a credit you marked as spending: spend. */
+export const MONEY_OUT = `${LIVE} AND (t.direction = 'debit' OR ${READ_AS_RECEIVED}) AND NOT COALESCE(${YOU_SAID_INCOME}, 0) AND ${NOT_COUNTED}`;
 /** Spend split for the lists (CR-050): investments count inside spend but have their own list. */
 /** Money out that is not an investment: the Expenses list. Unlabelled debits are here until you label them. */
 export const EXPENSE = `${MONEY_OUT} AND COALESCE(t.flow_type, '') != 'investment'`;
@@ -58,10 +66,11 @@ export const IN_RANGE = `datetime(${COUNTS_AT}) BETWEEN datetime(?) AND datetime
 
 /** Which Activity list a payment shows in. The same clauses as above. */
 export type ListName = "expenses" | "investments" | "income" | "own" | "refund" | "lent";
-export function listOf(direction: string, flow: string | null, labelSource: string | null = null, categoryId: string | null = null): ListName {
+export function listOf(direction: string, flow: string | null, labelSource: string | null = null, categoryId: string | null = null, ruleId: string | null = null): ListName {
   if (flow === "own_move") return "own";
   if (flow === "refund") return "refund";
   if (categoryId === LENDING) return "lent";
+  if (direction === "credit" && flow === "spending" && (categoryId === CARD_BILL_SPENT || (labelSource === "user" && ruleId === "user.manual"))) return "expenses";
   if (direction === "credit" || (flow === "income" && labelSource === "user")) return "income";
   return flow === "investment" ? "investments" : "expenses";
 }

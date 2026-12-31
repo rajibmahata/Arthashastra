@@ -146,8 +146,8 @@ describe("what a payment is", () => {
   });
   it("offers only what fits money that came in", async () => {
     const id = await pay(0, 500, { direction: "credit" });
-    expect(kindsFor("credit")).toEqual(["income", "refund", "own", "lent"]);
-    await expect(setKind(env, id, "expenses")).rejects.toThrow(/came in/);
+    expect(kindsFor("credit")).toEqual(["income", "expenses", "bill", "refund", "own", "lent"]);
+    await expect(setKind(env, id, "investments")).rejects.toThrow(/came in/);
   });
   it("frees the other leg when a move was not a move, and undo pairs them again", async () => {
     const a = await pay(0, 1000, label("own_move.self_transfer"));

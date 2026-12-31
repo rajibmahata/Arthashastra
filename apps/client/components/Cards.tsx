@@ -12,7 +12,7 @@ export function NetWorthCard({ netPaise, assetsPaise, owedPaise, children }: { n
     <Hero label="Net worth" value={formatINR(netPaise, { compact: true })} sub="What you own, minus what you owe">
       <View className="flex-row gap-2">
         <HeroStat label="You own" paise={assetsPaise} />
-        <HeroStat label="You owe" paise={owedPaise} />
+        <HeroStat label="You owe" paise={0 - owedPaise} />
       </View>
       {children}
     </Hero>

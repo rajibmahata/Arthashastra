@@ -7,6 +7,7 @@ import { labelCardBills } from "./card-bills";
 import { applyCashTracking, cashTracking } from "./cash";
 import { markTwinMessages } from "./duplicates";
 import { notifyDue, raiseDueAlerts, type Notifier } from "./alerts";
+import { fixCardAccounts } from "./liabilities";
 import { mergeMirrors, pairOwnMoves, repairMoves } from "./own-moves";
 import { labelOwnNameMoves } from "./own-name";
 import { confirmSips } from "./portfolio";
@@ -25,6 +26,7 @@ export interface PipelineReport {
 }
 
 export async function runPipeline(env: LabelEnv, notifier: Notifier, now: number): Promise<PipelineReport> {
+  await fixCardAccounts(env); // a credit card is owed, never money in the bank
   await repairMoves(env); // a side whose other side is something else now
   await mergeMirrors(env); // a side you named that its bank has reported since
   await labelOwnNameMoves(env); // money from or to your own name: a move between your accounts, before any other label

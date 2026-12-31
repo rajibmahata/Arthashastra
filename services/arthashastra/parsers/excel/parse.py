@@ -53,9 +53,28 @@ _HINTS: dict[str, tuple[str, ...]] = {
     "premium_due_on": ("premium due", "next premium", "due date", "next due"),
 }
 _KIND_WORDS = (
-    # Money lent to someone is owned, not owed.
+    # Money lent to someone is owned, not owed. A credit card is owed, like a loan.
     ("other", ("loan given", "lent", "loan to")),
-    ("loan", ("loan", "loans", "mortgage", "liability", "borrowed", "borrowing", "overdraft")),
+    (
+        "loan",
+        (
+            "loan",
+            "loans",
+            "mortgage",
+            "liability",
+            "liabilities",
+            "borrowed",
+            "borrowing",
+            "overdraft",
+            "credit card",
+            "credit cards",
+            "creditcard",
+            "card dues",
+            "card due",
+            "card outstanding",
+            "card bill",
+        ),
+    ),
     ("fd", ("fd", "fixed deposit", "term deposit")),
     ("rd", ("rd", "recurring deposit")),
     ("ppf", ("ppf", "public provident")),

@@ -7,6 +7,7 @@ export interface CategoryLook {
 }
 
 const RULES: { match: RegExp; look: CategoryLook }[] = [
+  { match: /credit card bill/i, look: { icon: "credit_card", tone: "alert" } },
   { match: /food|dining|restaurant|swiggy|zomato|eat/i, look: { icon: "restaurant", tone: "warning" } },
   { match: /grocer|supermarket|vegetable/i, look: { icon: "shopping_cart", tone: "warning" } },
   { match: /transport|fuel|cab|petrol|travel|flight|train/i, look: { icon: "directions_car", tone: "teal" } },

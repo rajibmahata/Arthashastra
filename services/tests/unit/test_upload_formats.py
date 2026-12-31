@@ -362,6 +362,7 @@ def test_a_payment_list_is_read_from_every_sheet() -> None:
         ("Home Loan EMI", "debit", "emi.home_loan"),
         ("Mutual Fund SIP", "debit", "investment.mutual_funds"),
         ("Salary", "credit", "income.salary"),
+        ("Credit card bill", "debit", "spending.credit_card_bill"),
         ("Petrol", "credit", None),
         ("Something", "debit", None),
         (None, "debit", None),
@@ -434,6 +435,31 @@ def test_a_tracker_keeps_loans_apart_and_reads_every_sheet() -> None:
         ("Demo Bank", "loan", 57000000, 1850000),
     ]
     assert out.unread_sheets == ["Notes"]
+
+
+def test_a_credit_card_in_a_tracker_is_owed_like_a_loan() -> None:
+    document = opened(
+        book(
+            {
+                "All": [
+                    ["Name", "Amount", "Maturity Date"],
+                    ["PPF", 100000, None],
+                    ["HDFC Credit Card", -25000, None],
+                    ["Card dues ICICI", 4000, None],
+                    ["Loan given to Ravi", 7000, None],
+                ]
+            }
+        )
+    )
+    p = propose(document)
+    assert p.sheet is not None and p.header_row is not None
+    out = read_assets(document, sheet=p.sheet, header_row=p.header_row, columns=p.columns)
+    assert [(a.name, a.kind, a.value_paise) for a in out.assets] == [
+        ("PPF", "ppf", 10000000),
+        ("HDFC Credit Card", "loan", 2500000),
+        ("Card dues ICICI", "loan", 400000),
+        ("Loan given to Ravi", "other", 700000),
+    ]
 
 
 def test_one_share_in_two_demat_accounts_is_counted_in_full() -> None:

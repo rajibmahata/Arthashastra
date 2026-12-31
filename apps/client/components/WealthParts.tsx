@@ -1,39 +1,76 @@
 import { View } from "react-native";
-import { COLORS } from "../design/tokens";
 import { formatDay, formatINR, maskLast4 } from "../lib/format";
 import { IconTile } from "./ScreenParts";
+import { TotalLine } from "./PaymentParts";
 import { Tappable } from "./Rows";
+import { Card } from "./Surfaces";
 import { Money, Text } from "./Text";
 
-// The bar sits on the teal hero, which is dark in both themes, so it uses the colours made for dark surfaces.
-const TONE: Record<string, string> = { cash: COLORS.dark.primary, investments: COLORS.dark.success, other: COLORS.dark.secondary };
-const toneOf = (key: string): string => TONE[key] ?? COLORS.dark.outline;
+export interface WorthBar {
+  key: string;
+  label: string;
+  /** Below zero for money you owe. */
+  paise: number;
+}
 
-/** What you own, split into bank and cash, investments and other assets, as one bar with a legend. */
-export function MixBar({ mix }: { mix: { key: string; label: string; paise: number; pct: number }[] }) {
-  if (mix.length === 0) return null;
+/** What you own to the right of one line and what you owe to the left, on one scale (CR-082). The figure and its sign
+ * stand beside every bar, so nothing depends on the colour. */
+export function OwnOweChart({ bars, ownPaise, owePaise }: { bars: readonly WorthBar[]; ownPaise: number; owePaise: number }) {
+  const right = Math.max(0, ...bars.map((b) => b.paise));
+  const left = Math.max(0, ...bars.map((b) => 0 - b.paise));
+  const scale = right + left;
+  if (scale === 0) return null;
+  const pct = (paise: number): `${number}%` => `${(Math.abs(paise) * 100) / scale}%`;
   return (
-    <View className="mt-4">
-      <View
-        accessibilityRole="image"
-        accessibilityLabel={mix.map((m) => `${m.label} ${m.pct} percent`).join(", ")}
-        className="h-3 flex-row overflow-hidden rounded-full bg-on-primary-container/15"
-      >
-        {mix.map((m) => (
-          <View key={m.key} style={{ flex: m.pct, backgroundColor: toneOf(m.key) }} />
-        ))}
-      </View>
-      <View className="mt-3 gap-2">
-        {mix.map((m) => (
-          <View key={m.key} className="flex-row items-center gap-2">
-            <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: toneOf(m.key) }} />
-            <Text variant="body-sm" className="flex-1 text-on-primary-container">
-              {m.label} {m.pct}%
-            </Text>
-            <Money text={formatINR(m.paise, { compact: true })} variant="body-sm" className="text-on-primary-container" />
+    <Card>
+      <View className="gap-3">
+        <View className="flex-row flex-wrap gap-x-5 gap-y-1">
+          {[
+            { key: "own", label: "You own", dot: "bg-primary", on: right > 0 },
+            { key: "owe", label: "You owe", dot: "bg-error", on: left > 0 },
+          ]
+            .filter((l) => l.on)
+            .map((l) => (
+              <View key={l.key} className="flex-row items-center gap-2">
+                <View className={`h-2.5 w-2.5 rounded-full ${l.dot}`} />
+                <Text variant="label-md" className="text-on-surface-variant">
+                  {l.label}
+                </Text>
+              </View>
+            ))}
+        </View>
+        {bars.map((b) => (
+          <View key={b.key} accessible accessibilityLabel={`${b.label}, ${formatINR(b.paise)}`} className="gap-1">
+            <View className="flex-row items-baseline justify-between gap-3">
+              <Text variant="body-md" className="flex-1">
+                {b.label}
+              </Text>
+              <Money text={formatINR(b.paise, { compact: true })} variant="label-lg" />
+            </View>
+            <View className="h-3 flex-row">
+              <View style={{ width: pct(left) }} className="items-end">
+                {b.paise < 0 ? <View style={{ width: `${(Math.abs(b.paise) * 100) / left}%`, minWidth: 3, borderTopLeftRadius: 4, borderBottomLeftRadius: 4 }} className="h-3 bg-error" /> : null}
+              </View>
+              <View className="w-px self-stretch bg-outline" />
+              <View className="flex-1">{b.paise > 0 ? <View style={{ width: `${(b.paise * 100) / right}%`, minWidth: 3, borderTopRightRadius: 4, borderBottomRightRadius: 4 }} className="h-3 bg-primary" /> : null}</View>
+            </View>
           </View>
         ))}
+        <View className="border-t border-outline-variant pt-1">
+          <TotalLine label="Total you own" paise={ownPaise} />
+          <TotalLine label="Total you owe" paise={0 - owePaise} />
+          <TotalLine strong label="Net worth" paise={ownPaise - owePaise} />
+        </View>
       </View>
+    </Card>
+  );
+}
+
+/** The last line of a section: what its rows add up to. */
+export function SectionTotal({ label, paise }: { label: string; paise: number }) {
+  return (
+    <View className="mt-1 border-t border-outline-variant pt-2">
+      <TotalLine strong label={label} paise={paise} />
     </View>
   );
 }
@@ -82,20 +119,20 @@ export function AccountBalanceRow({
   );
 }
 
-/** What is owed on one credit card. */
-export function CardOwedRow({ name, last4, owedPaise, setDay, onPress }: { name: string; last4: string | null; owedPaise: number; setDay: string | null; onPress?: () => void }) {
+/** One credit card or loan: money you owe, always with a minus (CR-082). */
+export function OwedRow({ kind, name, sub, owedPaise, onPress }: { kind: "card" | "loan"; name: string; sub: string; owedPaise: number; onPress?: () => void }) {
   return (
     <Tappable onPress={onPress} className="min-h-[60px] flex-row items-center gap-3 py-2">
-      <IconTile icon="credit_card" tone="alert" />
+      <IconTile icon={kind === "card" ? "credit_card" : "real_estate_agent"} tone="alert" />
       <View className="flex-1">
         <Text variant="title-md" numberOfLines={1}>
           {name}
         </Text>
         <Text variant="body-sm" className="text-on-surface-variant" numberOfLines={1}>
-          {[last4 ? maskLast4(last4) : null, setDay ? `set by you on ${formatDay(setDay)}` : "from your payments"].filter(Boolean).join(" · ")}
+          {sub}
         </Text>
       </View>
-      <Money text={formatINR(owedPaise, { compact: true })} />
+      <Money text={formatINR(0 - owedPaise, { compact: true })} className={owedPaise > 0 ? "text-error" : undefined} />
     </Tappable>
   );
 }

@@ -3,13 +3,17 @@
  * income or a refund. It is your own label (rule user.manual), so nothing changes it later, and it can be undone.
  *
  * The bank direction is never rewritten: a statement of the same payment must still find it. A debit you mark as
- * income counts as income because you said so (views/flow.ts). Money that arrived cannot be an expense or an
- * investment, so those two are not offered for a credit.
+ * income counts as income because you said so, and money the app read as received that you mark as an expense counts as
+ * spending (CR-081, views/flow.ts). Money that arrived cannot be an investment, so that one is not offered for a credit.
+ *
+ * A credit card bill is a choice of its own (CR-081): it is spending, or it is not counted when the purchases on the card
+ * are (card-bills.ts cardBillCategory). You can say otherwise with countCardBill.
  */
 import type { SqlDb, SqlValue } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 import { listOf, type ListName } from "../views/flow";
-import { categoryId, setLabel, suggestFromMemory } from "./label";
+import { cardBillCategory } from "./card-bills";
+import { categoryId, isCardBill, joinsOtherSide, setLabel, suggestFromMemory } from "./label";
 import { clearLabel } from "./label-clear";
 import { giveMonth, monthChoice } from "./month-choice";
 import { clearOtherSide, FEE_SOURCE, linkMove, NOT_OWN, repairMoves, unpairOwnMove } from "./own-moves";
@@ -18,6 +22,9 @@ export interface KindEnv {
   db: SqlDb;
   engine: SyncEngine;
 }
+
+/** What you can say a payment is: a list it goes to, or the bill of a credit card. */
+export type Kind = ListName | "bill";
 
 /** The category a kind gets when nothing better is known. You can pick a finer one afterwards. */
 const PLAIN: Record<ListName, string> = {
@@ -29,7 +36,10 @@ const PLAIN: Record<ListName, string> = {
   lent: "transfer_person.lending",
 };
 
-export const kindsFor = (direction: string): ListName[] => (direction === "credit" ? ["income", "refund", "own", "lent"] : ["expenses", "investments", "own", "lent", "income", "refund"]);
+export const kindsFor = (direction: string): Kind[] => (direction === "credit" ? ["income", "expenses", "bill", "refund", "own", "lent"] : ["expenses", "bill", "investments", "own", "lent", "income", "refund"]);
+
+/** What a payment is now, from its list and its category key. */
+export const kindNow = (t: { list: ListName; categoryKey: string | null }): Kind => (isCardBill(t.categoryKey) ? "bill" : t.list);
 
 const FIELDS = ["flow_type", "category_id", "subcategory_id", "rule_id", "confidence", "label_source", "status", "paired_with", "duplicate_of"] as const;
 export type Before = { id: string; values: Record<string, SqlValue>; /** It had a chosen month (agents/month.ts). */ moved: boolean }[];
@@ -59,26 +69,54 @@ export async function putBack(env: KindEnv, before: Before): Promise<void> {
 }
 
 /** Make this payment a `kind`. Returns what undoes it. */
-export async function setKind(env: KindEnv, id: string, kind: ListName): Promise<Before> {
+export async function setKind(env: KindEnv, id: string, kind: Kind): Promise<Before> {
   const t = env.engine.get("transactions", id);
   if (!t || t["deleted"] === 1) throw new Error("That payment was not found");
   const direction = String(t["direction"]);
-  if (!kindsFor(direction).includes(kind)) throw new Error("Money that came in cannot be an expense or an investment");
+  if (!kindsFor(direction).includes(kind)) throw new Error("Money that came in cannot be an investment");
   const before = remember(env, id);
-  const now = listOf(direction, typeof t["flow_type"] === "string" ? t["flow_type"] : null, typeof t["label_source"] === "string" ? t["label_source"] : null, typeof t["category_id"] === "string" ? t["category_id"] : null);
-  if (now === kind && t["category_id"] !== null) return before;
-  const guess = suggestFromMemory(env.db, id)?.category;
-  const known = guess && env.db.all("SELECT id FROM categories WHERE id = ? AND deleted = 0", [categoryId(guess)]).length > 0;
-  const fits = known && listOf("debit", guess.split(".")[0]!, "user", categoryId(guess)) === kind;
-  // A move has two legs. When this one is not a move after all, the other is an ordinary payment again.
-  if (now === "own" && kind !== "own" && typeof t["paired_with"] === "string" && t["paired_with"] !== NOT_OWN) await unpairOwnMove(env, id);
-  await setLabel(env, id, fits ? guess : PLAIN[kind], "user.manual", 1, "user", "confirmed");
-  if (kind === "own" && typeof env.engine.get("transactions", id)?.["paired_with"] !== "string") {
-    const other = clearOtherSide(env.db, id); // both sides change together
-    if (other) {
-      before.push(...remember(env, other));
-      await linkMove(env, id, other);
-    }
+  const now = listOf(direction, typeof t["flow_type"] === "string" ? t["flow_type"] : null, typeof t["label_source"] === "string" ? t["label_source"] : null, typeof t["category_id"] === "string" ? t["category_id"] : null, typeof t["rule_id"] === "string" ? t["rule_id"] : null);
+  if (kindNow({ list: now, categoryKey: typeof t["category_id"] === "string" ? t["category_id"].replace(/^cat:/, "") : null }) === kind && t["category_id"] !== null) return before;
+  let category: string;
+  if (kind === "bill") category = cardBillCategory(env.db, id);
+  else {
+    const guess = suggestFromMemory(env.db, id)?.category;
+    const known = guess && !isCardBill(guess) && env.db.all("SELECT id FROM categories WHERE id = ? AND deleted = 0", [categoryId(guess)]).length > 0;
+    category = known && listOf("debit", guess.split(".")[0]!, "user", categoryId(guess)) === kind ? guess : PLAIN[kind];
+    // Money read as received is spending only with a spending category, not with an EMI or a transfer.
+    if (kind === "expenses" && direction === "credit" && !category.startsWith("spending.")) category = PLAIN.expenses;
   }
+  await write(env, id, category, before);
   return before;
 }
+
+/** Give the payment a category you chose. A move takes its other side with it, and frees it when it is one no more. */
+async function write(env: KindEnv, id: string, category: string, before: Before): Promise<void> {
+  const paired = (): boolean => typeof env.engine.get("transactions", id)?.["paired_with"] === "string";
+  const move = category.startsWith("own_move.");
+  if (!move && env.engine.get("transactions", id)?.["flow_type"] === "own_move" && paired() && env.engine.get("transactions", id)?.["paired_with"] !== NOT_OWN) await unpairOwnMove(env, id);
+  await setLabel(env, id, category, "user.manual", 1, "user", "confirmed");
+  if (!joinsOtherSide(env.db, category) || paired()) return;
+  const other = clearOtherSide(env.db, id); // both sides change together
+  if (other) {
+    before.push(...remember(env, other));
+    await linkMove(env, id, other);
+  }
+}
+
+/** One tap on a spending category in the popup. Returns what undoes it. */
+export async function setSpendingCategory(env: KindEnv, id: string, key: string): Promise<Before> {
+  const t = env.engine.get("transactions", id);
+  if (!t || t["deleted"] === 1) throw new Error("That payment was not found");
+  if (!key.startsWith("spending.")) throw new Error("Choose what the money was spent on");
+  const before = remember(env, id);
+  await write(env, id, key, before);
+  return before;
+}
+
+/** "Count this card bill as spent", or "do not count it": your word over what the app worked out. */
+export const countCardBill = async (env: KindEnv, id: string, spent: boolean): Promise<Before> => {
+  const before = remember(env, id);
+  await write(env, id, spent ? "spending.credit_card_bill" : "own_move.credit_card_bill", before);
+  return before;
+};

@@ -1,5 +1,9 @@
+import { useState } from "react";
 import { View } from "react-native";
-import { Card, DayHeader, SubScreen, Text, TxnRow } from "../components";
+import { useAuth } from "../lib/auth-context";
+import { kv } from "../lib/kv";
+import { TIPS, tipsKey, type TipPage } from "../lib/tips";
+import { Card, DayHeader, InfoBanner, SecondaryButton, SubScreen, Text, TxnRow } from "../components";
 
 /** What a moved payment looks like, drawn with the rows of Activity and made up payments. */
 const MonthEndPicture = () => {
@@ -53,7 +57,8 @@ const SECTIONS: { title: string; steps: string[] }[] = [
       "Home shows what came in, what went out and what is left this month.",
       "Activity lists every transaction. Tap one to see what it is and change it. Every label says how it was decided.",
       "Recurring shows EMIs, rent, bills, subscriptions and SIPs that repeat, and what is due soon. Tap one to change it or to say you paid it, or add one yourself.",
-      "Wealth shows what you own and what you owe.",
+      "Wealth shows what you own and what you owe, with a total for each part and a graph of both. Credit cards and loans are liabilities: they have a minus and are taken away from your net worth.",
+      "In Activity, tap a payment and say what it is in one tap: Expense and what it was for, Credit card bill, Income, Own account and more. A credit card bill is never income. When the purchases on the card are in the app, the bill is not counted a second time. You can change that on the payment.",
       "Ask answers plain questions, such as how much did I spend on food in November. Every number comes from your own transactions.",
       "Paid or received on the last two days of a month, but meant for the next one? In Activity tap the small button under the amount, such as Move to Jan, or open the payment and choose the month under Count it in. At the month end a card lets you tick several and move them together. The bank date and your balances stay the same.",
       "Monthly report on Home explains the month in a few sentences.",
@@ -93,11 +98,19 @@ const SECTIONS: { title: string; steps: string[] }[] = [
 
 /** S14: the whole app in plain words, in the order a new person meets it. */
 export default function HowItWorks() {
+  const { vault } = useAuth();
+  const [again, setAgain] = useState(false);
+  const showAgain = async (): Promise<void> => {
+    if (!vault) return;
+    for (const page of Object.keys(TIPS) as TipPage[]) await kv.set(tipsKey(vault.email, page), "").catch(() => undefined);
+    setAgain(true);
+  };
   return (
     <SubScreen title="How this app works">
       <Text variant="body-md" className="text-on-surface-variant">
         Arthashastra keeps track of your money on your own phone. Follow these steps in order.
       </Text>
+      {again ? <InfoBanner tone="success" text="The tips show again in Wealth and when you open a payment" /> : <View className="self-start"><SecondaryButton label="Show the tips again" onPress={() => void showAgain()} /></View>}
       {SECTIONS.map((s) => (
         <View key={s.title} className="gap-2">
           <Text variant="title-lg" accessibilityRole="header">

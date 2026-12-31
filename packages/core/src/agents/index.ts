@@ -27,4 +27,5 @@ export * from "./portfolio";
 export * from "./payment-list";
 export * from "./card-credits";
 export * from "./card-bills";
+export * from "./liabilities";
 export * from "./returns";

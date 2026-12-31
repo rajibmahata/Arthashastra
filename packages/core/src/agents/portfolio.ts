@@ -281,6 +281,7 @@ export interface NetWorth {
 
 import { owedOnCard } from "./balances";
 import { cashInHand } from "./cash";
+import { owedNotOwned } from "./liabilities";
 
 const sum = (db: SqlDb, sql: string): number => db.all<{ n: number | null }>(sql)[0]?.n ?? 0;
 
@@ -288,7 +289,10 @@ const sum = (db: SqlDb, sql: string): number => db.all<{ n: number | null }>(sql
  * account. Loans are not in here: the Wealth view takes them away (wealthView netPaise). */
 export function netWorth(db: SqlDb): NetWorth {
   const holdingsPaise = sum(db, "SELECT sum(value_paise) AS n FROM holdings WHERE deleted = 0");
-  const otherAssetsPaise = sum(db, "SELECT sum(value_paise) AS n FROM other_assets WHERE deleted = 0");
+  const otherAssetsPaise = db
+    .all<{ kind: string; name: string; n: number }>("SELECT kind, name, value_paise AS n FROM other_assets WHERE deleted = 0 AND value_paise IS NOT NULL")
+    .filter((r) => !owedNotOwned(r.kind, r.name))
+    .reduce((a, r) => a + r.n, 0);
   let cashPaise = 0;
   for (const a of db.all<{ id: string }>("SELECT id FROM accounts WHERE deleted = 0 AND is_own = 1 AND kind IN ('bank','wallet') AND NOT (institution = 'Cash' AND source = 'manual')")) {
     cashPaise += lastBalance(db, a.id) ?? 0;

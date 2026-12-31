@@ -1,7 +1,7 @@
 # System taxonomy (docs/06-CLASSIFICATION-RULES.md). Level 1 = flow type, level 2 below it.
 # Keys are permanent: the row id is derived from the key. Bump version when anything changes.
 # A removed entry is deactivated, never deleted.
-version: 2
+version: 3
 flows:
   - key: income
     name: Income
@@ -32,6 +32,7 @@ flows:
       - [personal_care, Personal care]
       - [gifts_and_donations, Gifts and donations]
       - [other, Other]
+      - [credit_card_bill, Credit card bill]
   - key: emi
     name: EMI
     categories:

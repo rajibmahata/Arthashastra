@@ -6,6 +6,7 @@ import re
 
 # First match wins, so the narrow words stand above the wide ones. Keys are in categories.yaml.
 _WORDS: tuple[tuple[str, str], ...] = (
+    ("spending.credit_card_bill", r"(credit ?cards?|cc) (bills?|payments?|dues?)"),
     ("investment.mutual_funds", r"mutual funds?|sip|mf"),
     ("investment.stocks_and_etfs", r"stocks?|shares?|etfs?|ipo|demat"),
     ("investment.ppf", r"ppf"),

@@ -1,23 +1,43 @@
 import { useRouter } from "expo-router";
 import { groupHoldings, wealthView } from "@arthashastra/core/src/views/index";
 import { View } from "react-native";
-import { AccountBalanceRow, Card, CardOwedRow, EmptyState, HoldingRow, InfoBanner, MixBar, NetWorthCard, SectionHeader, SecondaryButton, StatGridTile, TabScreen, Text } from "../../components";
+import { AccountBalanceRow, Card, EmptyState, HoldingRow, NetWorthCard, OwedRow, OwnOweChart, SectionHeader, SectionTotal, SecondaryButton, StatGridTile, TabScreen, Text, Tip, useTips, type WorthBar } from "../../components";
 import { useView } from "../../lib/device";
-import { formatINR } from "../../lib/format";
+import { formatDay, formatINR, maskLast4 } from "../../lib/format";
+
+const count = (n: number, one: string): string => `${n} ${n === 1 ? one : `${one}s`}`;
 
 export default function Wealth() {
   const router = useRouter();
   const { data: w } = useView((db) => wealthView(db));
   const missing = w ? w.accounts.filter((a) => a.balancePaise === null && !a.isCash).length : 0;
+  const owed = w ? w.cards.length + w.loans.length : 0;
+  const trackerCards = w?.loans.filter((l) => l.kind === "card").reduce((a, l) => a + l.owedPaise, 0) ?? 0;
+  const bars: WorthBar[] = w
+    ? [
+        { key: "cash", label: "Bank and cash", paise: w.cashPaise },
+        { key: "investments", label: "Investments", paise: w.holdingsPaise },
+        { key: "other", label: "Other assets", paise: w.otherAssetsPaise },
+        { key: "cards", label: "Credit cards", paise: 0 - w.cardsOwedPaise - trackerCards },
+        { key: "loans", label: "Loans", paise: trackerCards - w.loansPaise },
+      ].filter((b) => b.paise !== 0)
+    : [];
+  const tour = useTips("wealth", [w !== null && !w.empty, bars.length > 0, owed > 0]);
   return (
     <TabScreen title="Wealth">
       {w?.empty ? (
         <EmptyState icon="trending_up" title="Nothing here yet" text="Upload a bank statement, add a CAS statement or your Excel tracker, or let the app read your bank messages. Your balances and holdings will appear here." />
       ) : w ? (
         <>
-          <NetWorthCard netPaise={w.netPaise} assetsPaise={w.totalPaise} owedPaise={w.loansPaise + w.cardsOwedPaise}>
-            <MixBar mix={w.mix} />
-          </NetWorthCard>
+          <NetWorthCard netPaise={w.netPaise} assetsPaise={w.totalPaise} owedPaise={w.loansPaise + w.cardsOwedPaise} />
+          <Tip tour={tour} n={0} />
+          {bars.length > 0 ? (
+            <View className="gap-2">
+              <SectionHeader title="Own and owe" />
+              <OwnOweChart bars={bars} ownPaise={w.totalPaise} owePaise={w.loansPaise + w.cardsOwedPaise} />
+              <Tip tour={tour} n={1} />
+            </View>
+          ) : null}
           {w.mix.length > 1 ? (
             <View className="gap-3">
               <SectionHeader title="Where it sits" />
@@ -28,15 +48,15 @@ export default function Wealth() {
               </View>
             </View>
           ) : null}
-          {w.loansPaise > 0 ? <InfoBanner tone="info" text="Loans show the amount sanctioned, not what is left to pay." /> : null}
 
           {w.accounts.length > 0 ? (
             <View className="gap-2">
-              <SectionHeader title="Bank and cash" trailing={formatINR(w.cashPaise, { compact: true })} />
+              <SectionHeader title="Bank and cash" trailing={count(w.accounts.length, "account")} />
               <Card>
                 {w.accounts.map((a) => (
                   <AccountBalanceRow key={a.id} name={a.name} last4={a.last4} balancePaise={a.balancePaise} balanceDay={a.balanceDay} needsReview={a.needsReview} cash={a.isCash} onPress={() => router.push(a.isCash ? "/cash" : "/accounts")} />
                 ))}
+                <SectionTotal label="Total in bank and cash" paise={w.cashPaise} />
               </Card>
               <Text variant="body-sm" className="text-on-surface-variant">
                 Each balance is the latest one your bank messages or statements gave, with the day it was given. It is not a live bank balance.
@@ -49,30 +69,36 @@ export default function Wealth() {
             </View>
           ) : null}
 
-          {w.cards.length > 0 ? (
-            <View className="gap-2">
-              <SectionHeader title="Owed on cards" trailing={formatINR(w.cardsOwedPaise, { compact: true })} />
-              <Card>
-                {w.cards.map((c) => (
-                  <CardOwedRow key={c.id} name={c.name} last4={c.last4} owedPaise={c.owedPaise} setDay={c.setDay} onPress={() => router.push("/accounts")} />
-                ))}
-              </Card>
-              <Text variant="body-sm" className="text-on-surface-variant">
-                Purchases less refunds and bill payments the app knows of. Tap a card to type what your bank shows, and it is counted from there.
-              </Text>
-            </View>
-          ) : null}
-
           {groupHoldings(w.items).map((g) => (
             <View key={g.key} className="gap-2">
-              <SectionHeader title={g.title} trailing={`${g.items.length > 1 ? `${g.items.length} holdings, ` : ""}${formatINR(g.totalPaise, { compact: true })}`} />
+              <SectionHeader title={g.title} trailing={count(g.items.length, "holding")} />
               <Card>
                 {g.items.map((i) => (
                   <HoldingRow key={i.id} name={i.name} source={i.source} asOf={i.asOf} valuePaise={i.valuePaise} />
                 ))}
+                <SectionTotal label={`Total in ${g.title.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())}`} paise={g.totalPaise} />
               </Card>
             </View>
           ))}
+          {w.cards.length + w.loans.length > 0 ? (
+            <View className="gap-2">
+              <SectionHeader title="Liabilities" trailing={count(owed, "item")} />
+              <Card>
+                {w.cards.map((c) => (
+                  <OwedRow key={c.id} kind="card" name={c.name} sub={[c.last4 ? maskLast4(c.last4) : null, c.setDay ? `set by you on ${formatDay(c.setDay)}` : "from your payments"].filter(Boolean).join(" · ")} owedPaise={c.owedPaise} onPress={() => router.push("/accounts")} />
+                ))}
+                {w.loans.map((l) => (
+                  <OwedRow key={l.id} kind={l.kind} name={l.name} sub={l.kind === "card" ? "Credit card · from your tracker" : "Loan"} owedPaise={l.owedPaise} />
+                ))}
+                <SectionTotal label="Total you owe" paise={0 - w.loansPaise - w.cardsOwedPaise} />
+              </Card>
+              <Tip tour={tour} n={2} />
+              <Text variant="body-sm" className="text-on-surface-variant">
+                Money you owe. It is taken away from what you own.{w.cards.length > 0 ? " Card dues are purchases less refunds and bill payments the app knows of. Tap a card to type what your bank shows." : ""}
+                {w.loans.some((l) => l.kind === "loan") ? " A loan shows the amount in your records, which can be more than what is left to pay." : ""}
+              </Text>
+            </View>
+          ) : null}
           <Text variant="body-sm" className="text-on-surface-variant">
             This is a record of what you have, not a suggestion to buy or sell.
           </Text>

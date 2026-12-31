@@ -3,7 +3,8 @@
  * A rule is made when you fix a label and choose to remember it (label.ts); here you look after them.
  */
 import type { SqlDb, SqlValue } from "../db/types";
-import { categoryId, flowOf, type LabelEnv } from "./label";
+import { cardBillCategory } from "./card-bills";
+import { categoryId, flowOf, isCardBill, type LabelEnv } from "./label";
 
 type Row = Record<string, SqlValue>;
 const MANUAL = "user.manual";
@@ -46,14 +47,17 @@ export interface RulePreview {
 
 /** What "remember for this payee" would do, before it is saved. */
 export function previewRemember(env: Pick<LabelEnv, "db" | "hash">, transactionId: string, categoryKey: string): RulePreview {
-  const t = env.db.all<Row>("SELECT counterparty_id FROM transactions WHERE id = ?", [transactionId])[0];
+  const t = env.db.all<Row>("SELECT counterparty_id, direction FROM transactions WHERE id = ?", [transactionId])[0];
   const cp = typeof t?.["counterparty_id"] === "string" ? env.db.all<{ name: string; normalized: string }>("SELECT name, normalized FROM counterparties WHERE id = ?", [t["counterparty_id"]])[0] : undefined;
   if (!cp || !cp.normalized) return { payee: cp?.name ?? null, willChange: 0, stay: 0 };
   const hash = env.hash(cp.normalized);
+  const bill = isCardBill(categoryKey);
+  if (bill) categoryKey = cardBillCategory(env.db, transactionId);
   let willChange = 0;
   let stay = 0;
-  for (const r of env.db.all<Row>("SELECT t.id, t.category_id, t.rule_id, c.normalized FROM transactions t JOIN counterparties c ON c.id = t.counterparty_id WHERE t.deleted = 0")) {
+  for (const r of env.db.all<Row>("SELECT t.id, t.direction, t.category_id, t.rule_id, c.normalized FROM transactions t JOIN counterparties c ON c.id = t.counterparty_id WHERE t.deleted = 0")) {
     if (!r["normalized"] || env.hash(String(r["normalized"])) !== hash || r["id"] === transactionId) continue;
+    if (bill && r["direction"] !== t?.["direction"]) continue; // a bill is remembered for one direction
     if (r["rule_id"] === MANUAL) stay += 1;
     else if (r["category_id"] !== categoryId(categoryKey)) willChange += 1;
   }
