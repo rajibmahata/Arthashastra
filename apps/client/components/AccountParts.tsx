@@ -81,12 +81,12 @@ export function BalanceWays({ bank, readsReply, onAsk, onType }: { bank: BankCon
   const { error, setError, run } = useAction();
   const open = (way: BalanceWay): void =>
     void run(async () => {
-      if (way.kind !== "voice") onAsk();
       try {
         await Linking.openURL(wayLink(way));
       } catch {
-        setError(`This device cannot open it. Use ${way.number} on your phone`);
+        return void setError(`This device cannot open it. Use ${way.number} on your phone`);
       }
+      if (way.kind !== "voice") onAsk();
     });
   const byMessage = bank?.ways.some((w) => w.kind !== "voice") ?? false;
   return (

@@ -313,7 +313,7 @@ export function readBalance(body: string): { last4: string; paise: number } | nu
 export function readBalances(body: string): { last4: string; paise: number }[] {
   const at: { index: number; last4?: string; paise?: number }[] = [];
   for (const m of body.matchAll(g(ACCOUNT))) {
-    if (accountKind(body, m as RegExpExecArray) === "card") return [];
+    if (accountKind(body, m as RegExpExecArray) === "card") continue; // "Not you? Block card ending 5678"
     at.push({ index: m.index, last4: (m[2] ?? m[3]!).slice(-4) });
   }
   for (const m of body.matchAll(g(BALANCE))) {
@@ -331,9 +331,12 @@ export function readBalances(body: string): { last4: string; paise: number }[] {
   return one ? [one] : [];
 }
 
-/** The balance of a message that names no account at all, or null. */
+const ACCOUNT_BALANCE = re(String.raw`\b(?:avl|avbl|avail|available|account|a/c|clear|clr)\.?\s*bal(?:ance)?\b[^\n!]{0,40}?${CURRENCY}\d`);
+const OTHER_BALANCE = re(String.raw`\b(?:min(?:imum)?|maintain|points?|rewards?|fastag|wallet|loan|outstanding|due|card|limit)\b`);
+
+/** The balance of a message that names no account at all, or null. Only plain words for what an account holds. */
 export function balanceWithoutAccount(body: string): number | null {
-  return ACCOUNT.test(body) ? null : balance(body).value;
+  return ACCOUNT.test(body) || !ACCOUNT_BALANCE.test(body) || OTHER_BALANCE.test(body) ? null : balance(body).value;
 }
 
 /** receivedAt: anything Date can read (the phone passes an ISO string). */

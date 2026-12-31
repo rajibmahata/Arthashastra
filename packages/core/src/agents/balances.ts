@@ -15,7 +15,8 @@ import type { SqlDb } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 
 import { cardOwed, type CardOwed } from "./card-bills";
-import { isInstitution } from "./sms-headers";
+import { bankContact } from "../banks";
+import { institutionName } from "./sms-headers";
 
 export interface BalanceEnv {
   db: SqlDb;
@@ -104,15 +105,15 @@ export function balanceCheck(db: SqlDb, accountId: string, now: number): "waitin
   return b.basis === "bank" ? "answered" : null;
 }
 
-/** The account a reply without an account number is about: just asked for, and the only one of that bank in the app. */
+/** The account a reply without an account number is about: just asked for, not answered yet, and the only one of that
+ * bank in the app. */
 export function askedAccount(db: SqlDb, header: string, at: string): string | null {
+  const bank = bankContact(institutionName(header) ?? "");
+  if (bank === null) return null;
   const mine = db
     .all<{ id: string; institution: string }>("SELECT id, institution FROM accounts WHERE deleted = 0 AND is_own = 1 AND kind = 'bank'")
-    .filter((a) => isInstitution(header, a.institution));
-  const asked = mine.length === 1 ? balanceAskedAt(db, mine[0]!.id) : null;
-  if (asked === null) return null;
-  const waited = time(at) - time(asked);
-  return waited >= 0 && waited <= ASK_MINUTES * 60_000 ? mine[0]!.id : null;
+    .filter((a) => bankContact(a.institution) === bank);
+  return mine.length === 1 && balanceCheck(db, mine[0]!.id, time(at)) === "waiting" ? mine[0]!.id : null;
 }
 
 /** What is owed on a credit card: from the figure you set, or worked out from the payments the app knows (CR-079). The

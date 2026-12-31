@@ -86,10 +86,20 @@ describe("the reply of the bank", () => {
     expect(now(sbi)).toBeNull(); // another bank
     await sms("VM-SBIBNK-S", bare, 7);
     expect(now(sbi)).toBe(5_400_00);
+    await sms("VM-SBIBNK-S", bare.replace("5,400", "7,700"), 8);
+    expect(now(sbi)).toBe(5_400_00); // one reply for one check
+    askBalance(env.db, sbi, at(9));
+    for (const other of ["Minimum available balance of Rs 10,000 must be kept to avoid charges", "Your reward points balance is 2500", "Your FASTag available balance is Rs 300"]) await sms("VM-SBIBNK-S", other, 9.5);
+    expect(now(sbi)).toBe(5_400_00); // not what the account holds
     await env.engine.upsert("accounts", { kind: "bank", institution: "SBI", last4: "5678", is_own: 1 });
     askBalance(env.db, sbi, at(10));
     await sms("VM-SBIBNK-S", bare.replace("5,400", "9,900"), 11);
     expect(now(sbi)).toBe(5_400_00); // it could be either account
+  });
+
+  it("reads the balance although the text also names a card to block", async () => {
+    await sms("VM-SBIBNK-S", "Avl Bal in A/c XX1234 is Rs 1,000.00. Not you? Block card ending 5678", 1);
+    expect(now(sbi)).toBe(1_000_00);
   });
 
   it("does not take a balance from a sender that is not a bank", async () => {
