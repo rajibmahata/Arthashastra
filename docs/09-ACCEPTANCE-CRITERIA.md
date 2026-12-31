@@ -77,6 +77,7 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 ## F7 Classification
 - AC7.1 Accuracy >= 95% overall, >= 99% own_move and emi. [make accuracy]
 - AC7.2 A user correction with "remember" re-labels matching past and future transactions on all devices. [test_user_rule_reapply_synced]
+  - For an automatic debit without a name (CR-087) it re-labels only the same account and amount. [nameless-autopay.test.ts]
 - AC7.3 Card bills and self-transfers never count as spending. [test_no_double_counting]
 - AC7.4 With LLM off, everything works; unsure items go to review. [test_llm_disabled]
 - AC7.5 With LLM on, prompts contain no account numbers, UPI IDs, names, phone numbers or PAN (checked on device and server). [test_llm_masking]

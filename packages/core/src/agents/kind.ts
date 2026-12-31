@@ -12,6 +12,7 @@
 import type { SqlDb, SqlValue } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 import { listOf, type ListName } from "../views/flow";
+import { isNamelessAutopay } from "./autopay-key";
 import { cardBillCategory } from "./card-bills";
 import { categoryId, isCardBill, joinsOtherSide, setLabel, suggestFromMemory } from "./label";
 import { clearLabel } from "./label-clear";
@@ -83,6 +84,8 @@ export async function setKind(env: KindEnv, id: string, kind: Kind): Promise<Bef
     const guess = suggestFromMemory(env.db, id)?.category;
     const known = guess && !isCardBill(guess) && env.db.all("SELECT id FROM categories WHERE id = ? AND deleted = 0", [categoryId(guess)]).length > 0;
     category = known && listOf("debit", guess.split(".")[0]!, "user", categoryId(guess)) === kind ? guess : PLAIN[kind];
+    // An automatic debit without a name that you call an investment is most often a mutual fund SIP (CR-087).
+    if (category === PLAIN.investments && isNamelessAutopay(String(env.engine.get("counterparties", String(t["counterparty_id"]))?.["normalized"] ?? ""))) category = "investment.mutual_funds";
     // Money read as received is spending only with a spending category, not with an EMI or a transfer.
     if (kind === "expenses" && direction === "credit" && !category.startsWith("spending.")) category = PLAIN.expenses;
   }
