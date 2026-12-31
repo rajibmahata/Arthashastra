@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { dueWords, formatDay, formatINR, maskLast4 } from "../lib/format";
+import { amountWords } from "../lib/recurring";
 import { categoryLook } from "../lib/categoryIcon";
 import { Icon, type IconName } from "./Icon";
 import { IconTile, StatusChip, type TileTone } from "./ScreenParts";
@@ -54,8 +55,8 @@ export function TickBox({ on }: { on: boolean }) {
 }
 
 /** A button only when it does something. Its name is its visible text, so it always matches what is on screen. */
-export function Tappable({ onPress, className, children }: { onPress: (() => void) | undefined; className: string; children: ReactNode }) {
-  if (!onPress) return <View className={className}>{children}</View>;
+export function Tappable({ onPress, className, children, label }: { onPress: (() => void) | undefined; className: string; children: ReactNode; /** Read as one line by a screen reader when it is not a button (a button reads its own text). */ label?: string }) {
+  if (!onPress) return <View accessible={label !== undefined} accessibilityLabel={label} className={className}>{children}</View>;
   return (
     <Pressable accessibilityRole="button" onPress={onPress} className={className}>
       {children}
@@ -107,10 +108,10 @@ export function TxnRow({ txn, onPress, quickChips, onChip, hideDay = false, tick
   );
 }
 
-export function DueRow({ name, sub, amountPaise, daysUntil, tone = "neutral", icon = "event_repeat", whenText }: { name: string; sub?: string; amountPaise: number; daysUntil: number; whenText?: string; tone?: "good" | "warn" | "bad" | "neutral"; icon?: IconName }) {
+export function DueRow({ name, sub, amountPaise, daysUntil, tone = "neutral", icon = "event_repeat", whenText, onPress }: { onPress?: () => void; name: string; sub?: string; amountPaise: number; daysUntil: number; whenText?: string; tone?: "good" | "warn" | "bad" | "neutral"; icon?: IconName }) {
   const when = whenText ?? dueWords(daysUntil);
   return (
-    <View accessible accessibilityLabel={`${name}, ${formatINR(amountPaise)}, ${when}`} className="min-h-[56px] flex-row items-center gap-3 py-2">
+    <Tappable onPress={onPress} label={`${name}, ${amountWords(amountPaise)}, ${when}`} className="min-h-[56px] flex-row items-center gap-3 py-2">
       <IconTile icon={icon} tone={daysUntil < 0 ? "alert" : "teal"} />
       <View className="flex-1">
         <Text variant="title-md" numberOfLines={1}>
@@ -121,8 +122,8 @@ export function DueRow({ name, sub, amountPaise, daysUntil, tone = "neutral", ic
           {when}
         </Text>
       </View>
-      <Money text={formatINR(amountPaise)} className={TONE_TEXT[tone]} />
-    </View>
+      {amountPaise > 0 ? <Money text={formatINR(amountPaise)} className={TONE_TEXT[tone]} /> : <Text variant="body-sm" className="text-on-surface-variant">{amountWords(0)}</Text>}
+    </Tappable>
   );
 }
 

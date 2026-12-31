@@ -15,6 +15,7 @@ import { amountBucket, features, predictText, type Weights } from "../ml/index";
 import { LabelMemory, type MemoryGuess } from "../ml/memory";
 import { IN_RANGE, MONEY_OUT } from "../views/flow";
 import { SYSTEM_CATEGORIES } from "./categories";
+import { clearOtherSide, linkMove, NOT_OWN, unpairOwnMove } from "./own-moves";
 import { recurringKindOf } from "./recurring";
 import type { ClassifyItem, ProcessApi, TrainExample, UserRuleSnapshot } from "./process-api";
 
@@ -254,7 +255,9 @@ export interface CorrectionResult {
  * lesson: the payment moves to the list of its new category at once (its flow_type follows the category),
  * and the on-phone memory learns from it straight away. */
 export async function correctLabel(env: LabelEnv, transactionId: string, categoryKey: string, opts: Correction = {}): Promise<CorrectionResult> {
+  await releaseMove(env, transactionId, categoryKey);
   await setLabel(env, transactionId, categoryKey, MANUAL, 1, "user", "confirmed");
+  if (flowOf(categoryKey) === "own_move") await linkClear(env, transactionId);
   let relabelled = 0;
   if (opts.remember) {
     const t = env.engine.get("transactions", transactionId);
@@ -266,6 +269,19 @@ export async function correctLabel(env: LabelEnv, transactionId: string, categor
     }
   }
   return { relabelled, learned: await learnFromYou(env) };
+}
+
+/** A move has two sides. When this one becomes something else, the other is an ordinary payment again. */
+async function releaseMove(env: Pick<LabelEnv, "db" | "engine">, id: string, categoryKey: string): Promise<void> {
+  const other = env.engine.get("transactions", id)?.["paired_with"];
+  if (typeof other === "string" && other !== NOT_OWN && flowOf(categoryKey) !== "own_move") await unpairOwnMove(env, id);
+}
+
+/** You said this is a move between your accounts: when it is clear what the other side is, both change together. */
+async function linkClear(env: Pick<LabelEnv, "db" | "engine">, id: string): Promise<void> {
+  if (typeof env.engine.get("transactions", id)?.["paired_with"] === "string") return;
+  const other = clearOtherSide(env.db, id);
+  if (other) await linkMove(env, id, other);
 }
 
 /** Label what waits in the review queue from your notes and corrections. On the phone only, no server call. */
@@ -336,6 +352,7 @@ async function reapplyRule(env: LabelEnv, ruleId: string, hash: string, category
     const cp = counterpartyName(env.db, t["counterparty_id"] ?? null);
     if (!cp.normalized || env.hash(cp.normalized) !== hash) continue;
     if (t["category_id"] === categoryId(categoryKey) && t["rule_id"] === `user.${ruleId}`) continue;
+    await releaseMove(env, String(t["id"]), categoryKey);
     await setLabel(env, String(t["id"]), categoryKey, `user.${ruleId}`, 1, "user", "auto");
     n += 1;
   }

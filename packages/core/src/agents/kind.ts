@@ -10,7 +10,8 @@ import type { SqlDb, SqlValue } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 import { listOf, type ListName } from "../views/flow";
 import { categoryId, setLabel, suggestFromMemory } from "./label";
-import { NOT_OWN, unpairOwnMove } from "./own-moves";
+import { clearLabel } from "./label-clear";
+import { clearOtherSide, FEE_SOURCE, linkMove, NOT_OWN, repairMoves, unpairOwnMove } from "./own-moves";
 
 export interface KindEnv {
   db: SqlDb;
@@ -24,9 +25,10 @@ const PLAIN: Record<ListName, string> = {
   own: "own_move.self_transfer",
   income: "income.other_income",
   refund: "refund.refund",
+  lent: "transfer_person.lending",
 };
 
-export const kindsFor = (direction: string): ListName[] => (direction === "credit" ? ["income", "refund", "own"] : ["expenses", "investments", "own", "income", "refund"]);
+export const kindsFor = (direction: string): ListName[] => (direction === "credit" ? ["income", "refund", "own", "lent"] : ["expenses", "investments", "own", "lent", "income", "refund"]);
 
 const FIELDS = ["flow_type", "category_id", "subcategory_id", "rule_id", "confidence", "label_source", "status", "paired_with", "duplicate_of"] as const;
 export type Before = { id: string; values: Record<string, SqlValue> }[];
@@ -37,14 +39,19 @@ export function remember(env: KindEnv, id: string): Before {
   if (!t) return [];
   const other = typeof t["paired_with"] === "string" && t["paired_with"] !== NOT_OWN ? [t["paired_with"]] : [];
   const copies = env.db.all<{ id: string }>("SELECT id FROM transactions WHERE deleted = 0 AND duplicate_of = ?", [id]).map((r) => r.id);
-  return [id, ...other, ...copies].flatMap((x) => {
+  const fees = env.db.all<{ id: string }>(`SELECT id FROM transactions WHERE deleted = 0 AND source = '${FEE_SOURCE}' AND paired_with IN (?, ?)`, [id, other[0] ?? id]).map((r) => r.id);
+  return [id, ...other, ...copies, ...fees].flatMap((x) => {
     const r = env.engine.get("transactions", x);
     return r ? [{ id: x, values: Object.fromEntries(FIELDS.map((f) => [f, r[f] ?? null])) }] : [];
   });
 }
 
 export async function putBack(env: KindEnv, before: Before): Promise<void> {
-  for (const b of before) await env.engine.upsert("transactions", { id: b.id, ...b.values });
+  for (const b of before) {
+    if (b.values["label_source"] === "user") await env.engine.upsert("transactions", { id: b.id, ...b.values });
+    else await clearLabel(env.engine, b.id, b.values);
+  }
+  await repairMoves(env); // a fee row made with the link goes with it
 }
 
 /** Make this payment a `kind`. Returns what undoes it. */
@@ -54,13 +61,20 @@ export async function setKind(env: KindEnv, id: string, kind: ListName): Promise
   const direction = String(t["direction"]);
   if (!kindsFor(direction).includes(kind)) throw new Error("Money that came in cannot be an expense or an investment");
   const before = remember(env, id);
-  const now = listOf(direction, typeof t["flow_type"] === "string" ? t["flow_type"] : null, typeof t["label_source"] === "string" ? t["label_source"] : null);
+  const now = listOf(direction, typeof t["flow_type"] === "string" ? t["flow_type"] : null, typeof t["label_source"] === "string" ? t["label_source"] : null, typeof t["category_id"] === "string" ? t["category_id"] : null);
   if (now === kind && t["category_id"] !== null) return before;
   const guess = suggestFromMemory(env.db, id)?.category;
   const known = guess && env.db.all("SELECT id FROM categories WHERE id = ? AND deleted = 0", [categoryId(guess)]).length > 0;
-  const fits = known && listOf("debit", guess.split(".")[0]!, "user") === kind;
+  const fits = known && listOf("debit", guess.split(".")[0]!, "user", categoryId(guess)) === kind;
   // A move has two legs. When this one is not a move after all, the other is an ordinary payment again.
   if (now === "own" && kind !== "own" && typeof t["paired_with"] === "string" && t["paired_with"] !== NOT_OWN) await unpairOwnMove(env, id);
   await setLabel(env, id, fits ? guess : PLAIN[kind], "user.manual", 1, "user", "confirmed");
+  if (kind === "own" && typeof env.engine.get("transactions", id)?.["paired_with"] !== "string") {
+    const other = clearOtherSide(env.db, id); // both sides change together
+    if (other) {
+      before.push(...remember(env, other));
+      await linkMove(env, id, other);
+    }
+  }
   return before;
 }

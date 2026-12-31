@@ -10,9 +10,10 @@ The side of a payment decides whether it counts; the category only explains it. 
 
 | Side | Rule | Counts as |
 | --- | --- | --- |
-| Money in | credit, flow not `own_move` or `refund` (labelled or not) | Income of the month it arrived |
-| Money out | debit, flow not `own_move` or `refund` (labelled or not), including `emi` and `investment` | Spend |
-| Moved | flow `own_move` (pairing, own name, card bill, wallet top up, own UPI ID) | Neither; shown once, on the sending side |
+| Money in | credit, flow not `own_move` or `refund` (labelled or not) and not Lending | Income of the month it arrived |
+| Money out | debit, flow not `own_move` or `refund` (labelled or not) and not Lending, including `emi` and `investment` | Spend |
+| Moved | flow `own_move` (pairing, own name, card bill, wallet top up, own UPI ID, an account you named) | Neither; each move counts once, on the sending side, or on the receiving side when only that one is known |
+| Lent | category Lending, both ways | Neither; its own line on Home (CR-079) |
 
 | Flow type | Level 2 categories |
 | --- | --- |
@@ -85,11 +86,16 @@ Confidence: layers 1 to 3 = 1.0; layer 4 = 0.95; layer 5 = 0.9; layer 6 = model 
 | Broker funding | debit to broker (directory kind=broker) | investment / Stocks and ETFs |
 | PPF / NPS / RD / FD | contains PPF, NPS, PRAN, RD, FD, TERM DEPOSIT | investment / matching category |
 | PLI | debit, not a card or ATM payment, payee not a person; contains PLI, RPLI or POSTAL LIFE (INSURANCE). Runs before the insurance premium rule (`sys.investment.pli`) | investment / PLI (Postal Life Insurance) |
-| Credit card bill | debit; payee is own card (payment_ids) OR text contains CC/CARD PAYMENT AND amount equals last card statement due | own_move / Credit card bill |
+| Credit card bill | debit on a bank account whose name says it is a card bill (CRED, CREDIT CARD, CC PAYMENT). A bare CARD PAYMENT needs the last 4 digits or the bank of a card in the app, so a metro or gift card is not one. Only when a card is in the app; when it is deleted the bill is spending again | own_move / Credit card bill, rule id `own_move.card_bill_words`. Built: `labelCardBills` (CR-079) |
 | Card credit | credit on a credit card account: refund words or a shop name | refund / Refund, rule id `refund.card_credit`; a bill payment is own_move / Credit card bill, rule id `own_move.card_payment`. Cashback keeps its own rule. Built: `labelCardCredits` (CR-063) |
 | Same reference | debit and credit on two own accounts, same amount and reference number, within 5 days | own_move / Self transfer, rule id `own_move.reference`, confidence 0.99 |
 | Category in an own list | the category word in an uploaded payment list | that category, rule id `import.category`, confidence 0.9, only when the payment has no label |
-| Self transfer | debit on own account A and credit on own account B, same amount, within 2 days (4 when a weekend lies between) | own_move / Self transfer (both legs). Built: `pairOwnMoves` (packages/core/src/agents/own-moves.ts), rule id `own_move.pair`, confidence 0.95. A debit with more than one possible credit (or the reverse) is not paired. A label set by hand is never changed. A leg already labelled card bill or wallet top-up keeps that label and the other leg takes it. "Not my own account" writes `-` in `paired_with` on both legs and they are never paired again |
+| Self transfer | debit on own account A and credit on own account B, same amount, within 2 days (4 when a weekend lies between) | own_move / Self transfer (both legs). Built: `pairOwnMoves` (packages/core/src/agents/own-moves.ts), rule id `own_move.pair`, confidence 0.95. Equal moves on days near each other are matched in time order when both sides have the same number; otherwise they are asked about. A payment that names a shop or another person is not paired by amount. Cash, ATM and debit card payments are never one side. A label set by hand is never changed. A leg already labelled card bill or wallet top-up keeps that label and the other leg takes it. "Not my own account" writes `-` in `paired_with` on both legs and they are never paired again |
+| Transfer with a fee | the credit is lower by a small bank fee, and the debit is a bank transfer (NEFT, IMPS, RTGS) or a known move | both sides own_move, rule id `own_move.pair_less_fee`; the fee is a row of its own, spending / Charges, rule id `own_move.fee` |
+| You named it | you chose the other payment or the other account | own_move, rule id `own_move.you`, label_source user |
+| Cash deposit | cash paid into a bank account while cash is tracked | own_move / Self transfer, rule id `own_move.cash_deposit` |
+| Payment came back | credit of the same amount from the same payee on the same account within 3 days of the debit | refund, rule id `refund.returned` |
+| Lent money came back | credit from a person you lent to, up to what is still out | transfer_person / Lending, rule id `transfer_person.lent_back` |
 | Transfer to person | debit; mode in (upi, imps, neft); counterparty kind = person; no directory match | transfer_person / Other person; if monthly repeat -> ask Rent or Family |
 | Subscription | MANDATE/AUTOPAY OR recurring merchant same amount monthly/yearly | spending / Subscriptions, recurring |
 | Insurance | payee kind insurer OR contains PREMIUM | spending / Insurance |
@@ -98,7 +104,7 @@ Confidence: layers 1 to 3 = 1.0; layer 4 = 0.95; layer 5 = 0.9; layer 6 = model 
 | Fees | contains CHRG, FEE, GST ON, SMS CHGS AND payee = own bank AND amount < INR 5,000 | spending / Fees and charges |
 | Refund | credit; contains REV/REFUND/REVERSAL OR matches earlier debit same counterparty and amount within 60 days | refund, linked to original |
 | Interest / cashback | credit; contains INT.PD, INT CR, CASHBACK | income / Interest or Cashback |
-| Wallet top-up | debit to own wallet (payment_ids kind=wallet) | own_move / Wallet top-up |
+| Wallet top-up | debit to a wallet that is in the app | own_move / Wallet top-up, rule id `own_move.wallet_words` |
 
 Ambiguity rule: `AMC` = asset management company if debit >= INR 500 to a fund house; annual maintenance charge if small debit by own bank.
 

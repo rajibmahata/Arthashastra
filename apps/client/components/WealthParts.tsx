@@ -81,3 +81,21 @@ export function AccountBalanceRow({
     </Tappable>
   );
 }
+
+/** What is owed on one credit card. */
+export function CardOwedRow({ name, last4, owedPaise, setDay, onPress }: { name: string; last4: string | null; owedPaise: number; setDay: string | null; onPress?: () => void }) {
+  return (
+    <Tappable onPress={onPress} className="min-h-[60px] flex-row items-center gap-3 py-2">
+      <IconTile icon="credit_card" tone="alert" />
+      <View className="flex-1">
+        <Text variant="title-md" numberOfLines={1}>
+          {name}
+        </Text>
+        <Text variant="body-sm" className="text-on-surface-variant" numberOfLines={1}>
+          {[last4 ? maskLast4(last4) : null, setDay ? `set by you on ${formatDay(setDay)}` : "from your payments"].filter(Boolean).join(" · ")}
+        </Text>
+      </View>
+      <Money text={formatINR(owedPaise, { compact: true })} />
+    </Tappable>
+  );
+}

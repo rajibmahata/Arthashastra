@@ -275,8 +275,11 @@ export interface NetWorth {
   otherAssetsPaise: number;
   cashPaise: number;
   totalPaise: number;
+  /** Owed on your credit cards. Not in totalPaise: the Wealth view takes it away, like loans. */
+  cardsOwedPaise: number;
 }
 
+import { owedOnCard } from "./balances";
 import { cashInHand } from "./cash";
 
 const sum = (db: SqlDb, sql: string): number => db.all<{ n: number | null }>(sql)[0]?.n ?? 0;
@@ -287,11 +290,12 @@ export function netWorth(db: SqlDb): NetWorth {
   const holdingsPaise = sum(db, "SELECT sum(value_paise) AS n FROM holdings WHERE deleted = 0");
   const otherAssetsPaise = sum(db, "SELECT sum(value_paise) AS n FROM other_assets WHERE deleted = 0");
   let cashPaise = 0;
-  for (const a of db.all<{ id: string }>("SELECT id FROM accounts WHERE deleted = 0 AND kind IN ('bank','wallet') AND NOT (institution = 'Cash' AND source = 'manual')")) {
+  for (const a of db.all<{ id: string }>("SELECT id FROM accounts WHERE deleted = 0 AND is_own = 1 AND kind IN ('bank','wallet') AND NOT (institution = 'Cash' AND source = 'manual')")) {
     cashPaise += lastBalance(db, a.id) ?? 0;
   }
   // Cash in hand counts only when you track it, and never below zero.
   const hand = cashInHand(db);
   if (hand.tracking) cashPaise += Math.max(0, hand.inHandPaise);
-  return { holdingsPaise, otherAssetsPaise, cashPaise, totalPaise: holdingsPaise + otherAssetsPaise + cashPaise };
+  const cardsOwedPaise = db.all<{ id: string }>("SELECT id FROM accounts WHERE deleted = 0 AND is_own = 1 AND kind = 'card'").reduce((a, c) => a + owedOnCard(db, c.id).owedPaise, 0);
+  return { holdingsPaise, otherAssetsPaise, cashPaise, cardsOwedPaise, totalPaise: holdingsPaise + otherAssetsPaise + cashPaise };
 }

@@ -49,7 +49,7 @@ function entityClause(e: Entity | undefined): { sql: string; params: string[] } 
   return { sql: " AND (t.category_id = ? OR t.category_id IN (SELECT id FROM categories WHERE parent_id = ? AND deleted = 0))", params: [e.id, e.id] };
 }
 
-const TXN_SELECT = `SELECT t.id, t.occurred_at, t.amount_paise, t.direction, t.mode, c.name AS cname, c.alias AS calias, cat.name AS catname
+const TXN_SELECT = `SELECT t.id, t.occurred_at, t.amount_paise, t.direction, t.mode, t.source, c.name AS cname, c.alias AS calias, cat.name AS catname
   FROM transactions t LEFT JOIN counterparties c ON c.id = t.counterparty_id LEFT JOIN categories cat ON cat.id = t.category_id`;
 
 const toRef = (r: Row): TxnRef => ({
@@ -135,7 +135,7 @@ export function dues(db: SqlDb, today: string, withinDays = 30): ToolResult {
 
 export function netWorthNow(db: SqlDb): ToolResult {
   const w = wealthView(db);
-  return { tool: "net_worth", params: {}, facts: { total: paise(w.totalPaise), loans: paise(w.loansPaise), net: paise(w.netPaise) }, rows: [], transactions: [] };
+  return { tool: "net_worth", params: {}, facts: { total: paise(w.totalPaise), loans: paise(w.loansPaise + w.cardsOwedPaise), net: paise(w.netPaise) }, rows: [], transactions: [] };
 }
 
 export function compareSpend(db: SqlDb, a: Range, b: Range): ToolResult {

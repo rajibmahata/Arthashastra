@@ -85,8 +85,9 @@ describe("recurring", () => {
     expect(g["subscriptions"]?.count).toBe(5);
     expect(g["bills"]).toMatchObject({ count: 4, monthlyPaise: 800_000 });
     expect(g["sips"]).toMatchObject({ count: 1, monthlyPaise: 1_500_000 });
+    expect(g["people"]).toMatchObject({ count: 1, monthlyPaise: 1_080_000 }); // rent to the landlord
     expect(g["income"]?.count).toBe(1);
-    expect(r.fixedCostsPaise).toBe(g["emis"]!.monthlyPaise + g["subscriptions"]!.monthlyPaise + g["bills"]!.monthlyPaise);
+    expect(r.fixedCostsPaise).toBe(g["emis"]!.monthlyPaise + g["subscriptions"]!.monthlyPaise + g["bills"]!.monthlyPaise + g["people"]!.monthlyPaise);
   });
   it("raises a radar card for the price change", () => {
     expect(r.radar.some((a) => a.text.includes("Video Streaming"))).toBe(true);

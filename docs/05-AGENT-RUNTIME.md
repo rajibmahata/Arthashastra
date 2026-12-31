@@ -11,7 +11,7 @@ Agents now run in two places. Server agents are stateless functions inside API r
 | 3 | label | After dedup | Applies device ML inference when the server label confidence < 0.80; else keeps server label; low confidence -> needs_review | No |
 | 4 | validate | After label, per account in time order | Balance continuity, sanity checks, salary expected, EMI cross-check | No |
 | 5 | reconcile | Statement processed | Matches statement rows with local transactions, lists gaps | No |
-| 6 | recurring | After validate + daily | Detects series, next due dates, price changes, duplicates | No |
+| 6 | recurring | After validate + daily | Finds chains of payments a steady interval apart (`streams.ts`), several for one payee, with one missed period allowed; loan EMIs and premium dates from the tracker; entries you added. Next due dates, price changes. Your changes win. Writes only what changed | No |
 | 7 | portfolio | CAS / Excel processed + daily | Holdings, net worth, SIP matching (same amount within 7 days) | No |
 | 8 | alerts | Android background task daily 08:00 IST and on events; PWA on open | Creates alerts and shows local notifications | No |
 | 9 | insights | 1st of month (or on open after it) | Monthly report numbers; optional LLM narrative via /llm/proxy with masked numbers | Optional |

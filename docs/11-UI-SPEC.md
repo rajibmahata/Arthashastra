@@ -37,7 +37,7 @@ Adopt `design/stitch/kosh_design_system.md` exactly.
 | reset_password.html | app/(auth)/reset-password.tsx | Change needed | Send code by email only (own SMTP). SMS codes need a third-party SMS gateway, which breaks the library-only rule; change copy to "registered email". Step 2 missing (A4: enter code + new password); also allow recovery code |
 | home_money_flow.html | app/(tabs)/index.tsx | Ready with fixes | Money bar has an unlabelled grey segment (legend sums to 91%): add "Transfers 9%"; rename "SIP" to "Investments"; top-right `tune` icon becomes Alerts bell with badge (opens S3); add labels to month chevrons; agent card actions open Review actions sheet |
 | activity_transactions.html | app/(tabs)/activity.tsx | Ready with fixes | Add filter chips "Income" and "Own" (own-account moves); use a true minus sign (−) not hyphen; row tap opens Transaction detail (S2, missing); review banner opens Review queue (S1, missing); quick chips (Rent, Loan to friend, Family) map to transfer_person categories and create a rule on tap |
-| recurring_radar.html | app/(tabs)/recurring.tsx | Fix data | Fixed costs ₹38,250 equals EMIs + Subscriptions + Bills and excludes SIPs (₹15,000): label it "Fixed costs (excl. SIPs)" or show SIPs in a separate block; Calendar view not designed (S4) |
+| recurring_radar.html | app/(tabs)/recurring.tsx | Fix data | Fixed costs ₹38,250 equals EMIs + Subscriptions + Bills and excludes SIPs (₹15,000): label it "Fixed costs (excl. SIPs)" or show SIPs in a separate block. Since CR-079 rent, family and help are in it too, and card bills are listed but not in it |
 | wealth_net_worth.html | app/(tabs)/wealth.tsx | Ready | Numbers are consistent (24.1L − 5.7L = 18.4L; holdings sum to 24.1L). Add as-of date per source, a Gold / Other row when present, and make rows tappable for holding detail (phase 2) |
 | ask_agent_chat.html | app/(tabs)/ask.tsx | Phase 2 (M12) | Add empty state with 3 suggested questions, streaming/thinking state, error state; until M12 the fifth tab shows Alerts (S3) |
 | sources_security.html | app/sources.tsx (opened from avatar) | Ready with fixes | Export formats must say CSV / XLSX (not JSON/CSV); add rows: Devices and sync status, Backup file, Accounts and UPI IDs (S8), Notifications (S10), Categories and rules (S9), Security: 2FA, passkeys, sessions (S11), AI fallback on/off (LLM_ENABLED per user); APK button opens install sheet (S12) |
@@ -110,6 +110,8 @@ Design these in Stitch with the same Arthashastra system (preferred), or Claude 
 | S2 | Transaction detail | Decoded bank codes in plain words, sources (SMS, statement), rule that labelled it, audit history, split, notes | 1 |
 | S3 | Alerts | Upcoming and past alerts, dismiss, snooze | 1 |
 | S4 | Recurring calendar | Month grid of due dates | 1 |
+| S4b | Repeating payment | One entry: next due, last paid, its payments, I paid this, change, stop or remove. The same page without an id adds one | 1 |
+| S2b | Which account did it go to? | On a move with one known side, in the payment popup and on its page: the payments that fit, or your other accounts | 1 |
 | S5 | Upload flow | File pick, password sheet (never saved), progress, result (parsed count, errors, reconciliation summary) | 1 |
 | S6 | Excel mapping | Detected columns mapped to fields, preview rows | 1 |
 | S7 | Validation status | Balance gaps, unreconciled lines, last CAS date | 1 |

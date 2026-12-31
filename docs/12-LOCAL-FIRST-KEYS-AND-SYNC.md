@@ -83,7 +83,7 @@ The same schema (docs/03-DATA-MODEL.md, device section) is used on both, via `pa
 - **Change record:** `{id, table, row_id, op: upsert|delete, row, hlc, device_id}` encrypted with DK (XChaCha20-Poly1305, AD = user_id + device_id + seq_hint).
 - **Push:** `POST /sync/push {records:[ciphertext...], idempotency_key}` -> server assigns increasing `seq` per user.
 - **Pull:** `GET /sync/pull?since=seq&limit=500`.
-- **Conflict rule:** last writer wins per row using Hybrid Logical Clock (HLC) timestamps; deletes are tombstones; user labels (category changes) beat automatic labels regardless of time.
+- **Conflict rule:** last writer wins per row using Hybrid Logical Clock (HLC) timestamps; deletes are tombstones; user labels (category changes) beat automatic labels regardless of time, except a label you took back yourself, which goes first as a user label without a category (decision 022).
 - **Snapshots:** each month, or after 5,000 records, a device uploads an encrypted full snapshot; server deletes records older than the snapshot. New devices download snapshot + later records.
 - **Offline:** devices queue changes and push when online.
 - **Server view:** user_id, seq, size, timestamps. No content.

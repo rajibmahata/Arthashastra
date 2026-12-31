@@ -8,8 +8,8 @@ import { useDevice, useView } from "../lib/device";
 import { formatDay, formatINR, formatMonth } from "../lib/format";
 import { activityHref, backTarget, paymentsHref, readTotal, type TotalParams } from "../lib/nav";
 
-const NAMES = { left: "Left to spend", spent: "Spent", expenses: "Expenses", invested: "Invested", income: "Income", moved: "Moved between accounts", refunds: "Refunds", wants: "Wants" } as const;
-const ACTIVITY = { left: "all", spent: "all", expenses: "spending", invested: "investments", income: "income", moved: "own", refunds: "all", wants: "spending" } as const;
+const NAMES = { left: "Left to spend", spent: "Spent", expenses: "Expenses", invested: "Invested", income: "Income", moved: "Moved between accounts", refunds: "Refunds", lent: "Lent to people", wants: "Wants" } as const;
+const ACTIVITY = { left: "all", spent: "all", expenses: "spending", invested: "investments", income: "income", moved: "own", refunds: "all", lent: "all", wants: "spending" } as const;
 
 /** The payments behind one total (CR-060): tap an amount anywhere and see exactly what adds up to it. */
 export default function Payments() {
@@ -27,7 +27,7 @@ export default function Payments() {
     <SubScreen title={title} back={back}>
       {t ? (
         <>
-          <Hero label={q.of === "left" && over ? "Spent more than income by" : title} value={formatINR(Math.abs(t.totalPaise))} sub={`${t.items.length} ${t.items.length === 1 ? "payment" : "payments"}, ${when}`} />
+          <Hero label={q.of === "left" && over ? "Spent more than income by" : q.of === "lent" && over ? "More came back than you lent" : title} value={formatINR(Math.abs(t.totalPaise))} sub={`${t.items.length} ${t.items.length === 1 ? "payment" : "payments"}, ${when}`} />
           {t.parts.length > 0 ? (
             <Card>
               <Text variant="title-md" accessibilityRole="header">

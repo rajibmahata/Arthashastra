@@ -15,6 +15,7 @@ import { KINDS } from "../lib/kind";
 import { SecondaryButton } from "./Buttons";
 import { Sheet } from "./Chrome";
 import { Icon } from "./Icon";
+import { MoveSide } from "./MoveSide";
 import { SignedAmount, TickBox, TxnRow } from "./Rows";
 import { DayHeader, IconTile } from "./ScreenParts";
 import { Card, InfoBanner } from "./Surfaces";
@@ -164,6 +165,12 @@ export function PaymentSheet({ id, from, onClose }: { id: string | null; from: s
           actionLabel="Undo"
           onAction={() => void run(async () => { if (env) await putBack(env, undo.before); setUndo(null); refresh(); })}
         />
+      ) : null}
+      <MoveSide key={t.id} t={t} />
+      {t.pairedWith && !t.duplicateOf ? (
+        <Text variant="body-sm" className="text-on-surface-variant">
+          {t.direction === "debit" ? "Received in" : "Sent from"} {t.pairedWith.account ?? "another account of yours"}, {formatDay(t.pairedWith.day)}
+        </Text>
       ) : null}
       <Pressable accessibilityRole="checkbox" aria-checked={t.duplicateOf !== null} onPress={() => { setUndo(null); toggle(t.id, t.duplicateOf === null); }} className="min-h-[56px] flex-row items-center gap-3 rounded-lg bg-surface-container-low px-4 py-2">
         <TickBox on={t.duplicateOf !== null} />

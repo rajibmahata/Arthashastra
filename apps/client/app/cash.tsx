@@ -102,6 +102,7 @@ export default function Cash() {
           <View className="mt-3 gap-1">
             <Text variant="body-md">Withdrawn {formatINR(hand.withdrawnPaise, { paise: true })}</Text>
             <Text variant="body-md">Spent {formatINR(hand.spentPaise, { paise: true })}</Text>
+            {hand.depositedPaise > 0 ? <Text variant="body-md">Put back in the bank {formatINR(hand.depositedPaise, { paise: true })}</Text> : null}
             <Text variant="title-md">{hand.inHandPaise >= 0 ? `Cash in hand ${formatINR(hand.inHandPaise, { paise: true })}` : `You spent ${formatINR(-hand.inHandPaise, { paise: true })} more cash than the withdrawals the app knows of`}</Text>
           </View>
         ) : null}

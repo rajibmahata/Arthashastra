@@ -1,16 +1,16 @@
 // Read models for the tab screens: pure queries over the device database. Nothing here writes.
 // Money is integer paise. Months are IST calendar months (docs/05 agent 11).
 import type { Row, SqlDb, SqlValue } from "../db/types";
-import { addDays, addMonths, dayDiff } from "../agents/days";
 import { istDay } from "../agents/ledger";
 import { institutionName } from "../agents/sms-headers";
 import { payeeWords } from "./payee";
 import { openAlerts, textFor } from "../agents/alerts";
 import { cashInHand } from "../agents/cash";
 import { duplicatesOf } from "../agents/duplicates";
-import { accountBalance, type BalanceBasis } from "../agents/balances";
+import { accountBalance, owedOnCard, type BalanceBasis } from "../agents/balances";
 import { netWorth, type NetWorth } from "../agents/portfolio";
-import { EXPENSE, INVESTED, listOf, MONEY_IN, type ListName } from "./flow";
+import { upcomingDues, type DueItem } from "./recurring";
+import { EXPENSE, flowTotals, INVESTED, listOf, MONEY_IN, type ListName } from "./flow";
 
 export const MODULE = "views" as const;
 
@@ -57,16 +57,6 @@ export function groupOf(flow: string | null, categoryId: string | null): FlowGro
   return "other";
 }
 
-export interface DueItem {
-  id: string;
-  name: string;
-  kind: string;
-  amountPaise: number;
-  dueOn: string;
-  daysUntil: number;
-  accountLast4: string | null;
-}
-
 export interface HomeView {
   month: string;
   incomePaise: number;
@@ -77,6 +67,9 @@ export interface HomeView {
   leftPaise: number;
   /** Money moved between your own accounts this month. Not spending and not income. */
   movedPaise: number;
+  /** Money you labelled as lent this month, and lent money that came back. Not spending and not income. */
+  lentPaise: number;
+  lentBackPaise: number;
   groups: Record<FlowGroup, number>;
   needsReview: number;
   dues: DueItem[];
@@ -96,27 +89,6 @@ function insightsFor(db: SqlDb, now: number, review: number, dues: DueItem[]): s
   return out;
 }
 
-export function upcomingDues(db: SqlDb, today: string, withinDays = 30): DueItem[] {
-  const rows = db.all<Row>(
-    `SELECT s.id, s.kind, s.amount_typical_paise AS amount, s.next_due_on AS due, c.name AS name, c.alias AS alias,
-            (SELECT a.last4 FROM transactions t JOIN accounts a ON a.id = t.account_id
-              WHERE t.recurring_id = s.id AND t.deleted = 0 ORDER BY t.occurred_at DESC LIMIT 1) AS last4
-       FROM recurring_series s LEFT JOIN counterparties c ON c.id = s.counterparty_id
-      WHERE s.deleted = 0 AND s.active = 1 AND s.kind != 'income' AND s.next_due_on IS NOT NULL AND s.next_due_on <= ?
-      ORDER BY s.next_due_on, s.id`,
-    [addDays(today, withinDays)],
-  );
-  return rows.map((r) => ({
-    id: str(r["id"]),
-    name: str(r["alias"]) || str(r["name"]) || "Recurring payment",
-    kind: str(r["kind"]),
-    amountPaise: num(r["amount"]),
-    dueOn: str(r["due"]),
-    daysUntil: dayDiff(str(r["due"]), today),
-    accountLast4: typeof r["last4"] === "string" ? r["last4"] : null,
-  }));
-}
-
 export function homeView(db: SqlDb, month: string, now: number): HomeView {
   const { from, to } = monthRange(month);
   const rows = db.all<Row>(
@@ -127,20 +99,19 @@ export function homeView(db: SqlDb, month: string, now: number): HomeView {
   );
   const groups: Record<FlowGroup, number> = { fixed: 0, investments: 0, daily: 0, lifestyle: 0, transfers: 0, other: 0 };
   let incomePaise = 0;
-  let movedPaise = 0;
   let refundedPaise = 0;
   for (const r of rows) {
     const flow = typeof r["flow_type"] === "string" ? r["flow_type"] : null;
     const n = num(r["n"]);
-    if (flow === "own_move" && r["direction"] === "debit") movedPaise += n; // count each move once, on the sending side
     // Any money in from outside is income, labelled or not (views/flow.ts MONEY_IN). Refunds and own moves are not.
-    const list = listOf(str(r["direction"]), flow, str(r["label_source"]) || null);
+    const list = listOf(str(r["direction"]), flow, str(r["label_source"]) || null, str(r["category_id"]) || null);
     if (list === "income") incomePaise += n;
     if (list === "refund" && r["direction"] === "credit") refundedPaise += n;
     if (list !== "expenses" && list !== "investments") continue;
     groups[groupOf(flow, typeof r["category_id"] === "string" ? r["category_id"] : null)] += n;
   }
   const spentPaise = Object.values(groups).reduce((a, b) => a + b, 0);
+  const totals = flowTotals(db, from, to);
   const review = reviewCount(db);
   const today = istDay(new Date(now).toISOString());
   const dues = upcomingDues(db, today, 14);
@@ -151,7 +122,9 @@ export function homeView(db: SqlDb, month: string, now: number): HomeView {
     spentPaise,
     refundedPaise,
     leftPaise: incomePaise - spentPaise + refundedPaise,
-    movedPaise,
+    movedPaise: totals.movedPaise,
+    lentPaise: totals.lentPaise,
+    lentBackPaise: totals.lentBackPaise,
     groups,
     needsReview: review,
     dues: dues.slice(0, 5),
@@ -216,7 +189,7 @@ export function activityList(db: SqlDb, opts: { filter?: ActivityFilter; query?:
 /** Payments matching a clause over `t` (and `c` for the payee), newest first. */
 export function activityRows(db: SqlDb, where: string, params: readonly SqlValue[], limit = -1): ActivityItem[] {
   const rows = db.all<Row>(
-    `SELECT t.id, t.occurred_at, t.amount_paise, t.direction, t.flow_type, t.label_source, t.duplicate_of, t.status, t.category_id, t.mode,
+    `SELECT t.id, t.occurred_at, t.amount_paise, t.direction, t.flow_type, t.label_source, t.duplicate_of, t.status, t.category_id, t.mode, t.source,
             c.name AS cname, c.alias AS calias, a.last4 AS last4, cat.name AS catname
        FROM transactions t
        LEFT JOIN counterparties c ON c.id = t.counterparty_id
@@ -235,7 +208,7 @@ export function activityRows(db: SqlDb, where: string, params: readonly SqlValue
     accountLast4: typeof r["last4"] === "string" ? r["last4"] : null,
     flow: typeof r["flow_type"] === "string" ? r["flow_type"] : null,
     needsReview: r["status"] === "needs_review",
-    list: listOf(str(r["direction"]), str(r["flow_type"]) || null, str(r["label_source"]) || null),
+    list: listOf(str(r["direction"]), str(r["flow_type"]) || null, str(r["label_source"]) || null, str(r["category_id"]) || null),
     time: istTime(str(r["occurred_at"])),
     duplicate: typeof r["duplicate_of"] === "string",
   }));
@@ -250,65 +223,6 @@ export function reviewCount(db: SqlDb): number {
 export function latestMonth(db: SqlDb): string | null {
   const at = db.all<Row>("SELECT occurred_at FROM transactions WHERE deleted = 0 AND status != 'excluded' ORDER BY datetime(occurred_at) DESC LIMIT 1")[0]?.["occurred_at"];
   return typeof at === "string" ? monthOf(at) : null;
-}
-
-// ------------------------------------------------------------------ recurring
-
-export interface CommitmentGroup {
-  id: "emis" | "subscriptions" | "bills" | "sips" | "income";
-  count: number;
-  /** Monthly equivalent of every series in the group. */
-  monthlyPaise: number;
-}
-
-export interface RecurringView {
-  groups: CommitmentGroup[];
-  /** EMIs + subscriptions + bills. SIPs are shown apart (docs/11 section 3). */
-  fixedCostsPaise: number;
-  upcoming: DueItem[];
-  radar: { id: string; title: string; text: string }[];
-  empty: boolean;
-}
-
-const PER_MONTH: Record<string, (p: number) => number> = {
-  weekly: (p) => Math.round((p * 52) / 12),
-  monthly: (p) => p,
-  quarterly: (p) => Math.round(p / 3),
-  yearly: (p) => Math.round(p / 12),
-};
-
-export function recurringView(db: SqlDb, now: number): RecurringView {
-  const today = istDay(new Date(now).toISOString());
-  const series = db.all<Row>(
-    `SELECT s.id, s.kind, s.interval, s.amount_typical_paise AS amount,
-            (SELECT t.flow_type FROM transactions t WHERE t.recurring_id = s.id AND t.deleted = 0 ORDER BY t.occurred_at DESC LIMIT 1) AS flow
-       FROM recurring_series s WHERE s.deleted = 0 AND s.active = 1`,
-  );
-  const acc: Record<CommitmentGroup["id"], CommitmentGroup> = {
-    emis: { id: "emis", count: 0, monthlyPaise: 0 },
-    subscriptions: { id: "subscriptions", count: 0, monthlyPaise: 0 },
-    bills: { id: "bills", count: 0, monthlyPaise: 0 },
-    sips: { id: "sips", count: 0, monthlyPaise: 0 },
-    income: { id: "income", count: 0, monthlyPaise: 0 },
-  };
-  for (const s of series) {
-    const kind = str(s["kind"]);
-    const id: CommitmentGroup["id"] =
-      kind === "income" ? "income" : s["flow"] === "investment" ? "sips" : kind === "emi" ? "emis" : kind === "subscription" ? "subscriptions" : "bills";
-    const toMonth = PER_MONTH[str(s["interval"])] ?? ((p: number) => p);
-    acc[id].count += 1;
-    acc[id].monthlyPaise += toMonth(num(s["amount"]));
-  }
-  const radar = openAlerts(db, now)
-    .filter((a) => ["price_change", "low_balance", "emi_mismatch", "unusual_spend"].includes(str(a["kind"])))
-    .map((a) => { const t = alertText(db, a); return { id: str(a["id"]), title: t.title, text: t.body }; });
-  return {
-    groups: Object.values(acc),
-    fixedCostsPaise: acc.emis.monthlyPaise + acc.subscriptions.monthlyPaise + acc.bills.monthlyPaise,
-    upcoming: upcomingDues(db, today, 62),
-    radar,
-    empty: series.length === 0,
-  };
 }
 
 // ------------------------------------------------------------------ wealth
@@ -344,9 +258,20 @@ export interface WealthSlice {
   pct: number;
 }
 
+export interface WealthCard {
+  id: string;
+  name: string;
+  last4: string | null;
+  owedPaise: number;
+  /** The day you set the figure, or null when it is worked out only from the payments the app knows. */
+  setDay: string | null;
+}
+
 export interface WealthView extends NetWorth {
   loansPaise: number;
   netPaise: number;
+  /** Your credit cards with what is owed on each. */
+  cards: WealthCard[];
   items: HoldingItem[];
   /** Every bank and wallet account, the ones with a known balance first. */
   accounts: WealthAccount[];
@@ -386,7 +311,7 @@ export function wealthView(db: SqlDb): WealthView {
   const loansPaise = db.all<{ n: number | null }>("SELECT sum(principal_paise) AS n FROM loans WHERE deleted = 0")[0]?.n ?? 0;
   const hand = cashInHand(db);
   const accounts: WealthAccount[] = db
-    .all<Row>("SELECT id, display_name, institution, last4, kind, needs_review, source FROM accounts WHERE deleted = 0 AND kind IN ('bank','wallet') ORDER BY institution, id")
+    .all<Row>("SELECT id, display_name, institution, last4, kind, needs_review, source FROM accounts WHERE deleted = 0 AND is_own = 1 AND kind IN ('bank','wallet') ORDER BY institution, id")
     .flatMap((a) => {
       const isCash = str(a["institution"]) === "Cash" && str(a["source"]) === "manual";
       if (isCash && !hand.tracking && hand.entries === 0) return [];
@@ -403,6 +328,12 @@ export function wealthView(db: SqlDb): WealthView {
       ];
     })
     .sort((x, y) => Number(y.balancePaise !== null) - Number(x.balancePaise !== null) || (y.balancePaise ?? 0) - (x.balancePaise ?? 0));
+  const cards: WealthCard[] = db
+    .all<Row>("SELECT id, display_name, institution, last4 FROM accounts WHERE deleted = 0 AND is_own = 1 AND kind = 'card' ORDER BY institution, id")
+    .map((a) => {
+      const owed = owedOnCard(db, str(a["id"]));
+      return { id: str(a["id"]), name: str(a["display_name"]) || str(a["institution"]), last4: typeof a["last4"] === "string" ? a["last4"] : null, owedPaise: owed.owedPaise, setDay: owed.setAt ? istDay(owed.setAt) : null };
+    });
   const parts = [
     { key: "cash" as const, label: "Bank and cash", paise: nw.cashPaise },
     { key: "investments" as const, label: "Investments", paise: nw.holdingsPaise },
@@ -410,7 +341,7 @@ export function wealthView(db: SqlDb): WealthView {
   ];
   const pct = percentSplit(parts.map((p) => p.paise));
   const mix = parts.map((p, i) => ({ ...p, pct: pct[i] ?? 0 })).filter((p) => p.paise > 0);
-  return { ...nw, loansPaise, netPaise: nw.totalPaise - loansPaise, items, accounts, mix, empty: items.length === 0 && accounts.length === 0 };
+  return { ...nw, loansPaise, netPaise: nw.totalPaise - loansPaise - nw.cardsOwedPaise, cards, items, accounts, mix, empty: items.length === 0 && accounts.length === 0 && cards.length === 0 };
 }
 
 export interface HoldingGroup {
@@ -471,6 +402,7 @@ export function alertList(db: SqlDb, now: number): AlertItem[] {
 }
 export { seedDemo } from "./demo";
 export * from "./flow";
+export * from "./recurring";
 
 // ------------------------------------------------------------------ accounts
 
@@ -483,6 +415,8 @@ export interface AccountItem {
   needsReview: boolean;
   /** The balance now: the latest one a message, a statement line or you gave, plus the payments after it. */
   balancePaise: number | null;
+  /** Credit card only: what is owed now. */
+  owedPaise: number | null;
   /** The day of that latest balance. */
   balanceDay: string | null;
   /** "bank": from a message or statement; "set": you set it. */
@@ -513,7 +447,7 @@ export function accountList(db: SqlDb, month?: string): AccountItem[] {
     last4: typeof a["last4"] === "string" ? a["last4"] : null,
     name: str(a["display_name"]) || str(a["institution"]),
     needsReview: num(a["needs_review"]) === 1,
-    ...balanceOf(db, str(a["id"])),
+    ...(a["kind"] === "card" ? cardFigures(db, str(a["id"])) : { ...balanceOf(db, str(a["id"])), owedPaise: null }),
     ...movedOf(db, str(a["id"]), from, to),
     transactions: num(a["n"]),
     lastDay: typeof a["last"] === "string" ? istDay(a["last"]) : null,
@@ -521,6 +455,11 @@ export function accountList(db: SqlDb, month?: string): AccountItem[] {
       .all<Row>("SELECT id, value FROM payment_ids WHERE deleted = 0 AND kind = 'upi' AND account_id = ? ORDER BY value", [str(a["id"])])
       .map((p) => ({ id: str(p["id"]), value: str(p["value"]) })),
   }));
+}
+
+function cardFigures(db: SqlDb, id: string): Pick<AccountItem, "balancePaise" | "owedPaise" | "balanceDay" | "balanceBasis" | "balanceSince"> {
+  const o = owedOnCard(db, id);
+  return { balancePaise: null, owedPaise: o.owedPaise, balanceDay: o.setAt ? istDay(o.setAt) : null, balanceBasis: o.setAt ? "set" : null, balanceSince: 0 };
 }
 
 const pickBalance = (b: { balancePaise: number | null; balanceDay: string | null }) => ({ balancePaise: b.balancePaise, balanceDay: b.balanceDay });
@@ -565,7 +504,7 @@ export function categoryOptions(db: SqlDb): CategoryOption[] {
 }
 
 const MODE_WORDS: Record<string, string> = { upi: "UPI", neft: "NEFT", imps: "IMPS", rtgs: "RTGS", card: "Card", atm: "ATM cash", nach: "Auto-debit", cheque: "Cheque", other: "Other" };
-const SOURCE_WORDS: Record<string, string> = { sms: "Bank message", statement: "Bank statement", manual: "Added by you", excel: "Your own list" };
+const SOURCE_WORDS: Record<string, string> = { mirror: "Named by you", move_fee: "Worked out from the two sides of a move", sms: "Bank message", statement: "Bank statement", manual: "Added by you", excel: "Your own list" };
 const LABEL_WORDS: Record<string, string> = {
   user: "You",
   ownership: "Your own accounts",
@@ -630,7 +569,7 @@ export interface TransactionDetail {
   notes: string;
   balancePaise: number | null;
   /** The other leg of a move between your own accounts, or null. */
-  pairedWith: { id: string; account: string | null; day: string } | null;
+  pairedWith: { id: string; account: string | null; day: string; /** You named the account; its bank has not reported it yet. */ named: boolean } | null;
   list: ListName;
   /** Set when this is marked as a copy of another record: it is not counted. */
   duplicateOf: { id: string; payee: string; day: string } | null;
@@ -681,8 +620,8 @@ export function transactionDetail(db: SqlDb, id: string): TransactionDetail | nu
     origins: originsOf(db, id),
     notes: str(t["notes"]),
     balancePaise: typeof t["balance_after_paise"] === "number" ? t["balance_after_paise"] : null,
-    pairedWith: pairedLeg(db, t["paired_with"]),
-    list: listOf(str(t["direction"]), str(t["flow_type"]) || null, str(t["label_source"]) || null),
+    pairedWith: t["flow_type"] === "own_move" ? pairedLeg(db, t["paired_with"]) : null,
+    list: listOf(str(t["direction"]), str(t["flow_type"]) || null, str(t["label_source"]) || null, str(t["category_id"]) || null),
     duplicateOf: duplicateLeg(db, t["duplicate_of"]),
     duplicates: duplicatesOf(db, id),
   };
@@ -696,68 +635,6 @@ function pairedLeg(db: SqlDb, id: SqlValue | undefined): TransactionDetail["pair
     [id],
   )[0];
   if (!o) return null;
-  return { id, account: o["last4"] ? `${str(o["display_name"]) || str(o["institution"])} xx${str(o["last4"])}` : null, day: istDay(str(o["occurred_at"])) };
+  return { id, account: o["last4"] ? `${str(o["display_name"]) || str(o["institution"])} xx${str(o["last4"])}` : null, day: istDay(str(o["occurred_at"])), named: id.startsWith("mirror:") };
 }
 
-// ------------------------------------------------------------------ recurring calendar (S4)
-
-export interface CalendarDue {
-  id: string;
-  name: string;
-  kind: string;
-  amountPaise: number;
-}
-export interface CalendarCell {
-  day: string;
-  dayOfMonth: number;
-  items: CalendarDue[];
-}
-export interface DueCalendar {
-  month: string;
-  /** Weeks from Monday to Sunday; null pads the days of the neighbouring months. */
-  weeks: (CalendarCell | null)[][];
-  totalPaise: number;
-  count: number;
-}
-
-const STEP: Record<string, { months?: number; days?: number }> = { weekly: { days: 7 }, monthly: { months: 1 }, quarterly: { months: 3 }, yearly: { months: 12 } };
-
-/** Due dates of every active repeating payment in a month, found by stepping its next due date back and forward. */
-export function dueCalendar(db: SqlDb, month: string): DueCalendar {
-  const first = `${month}-01`;
-  const last = addDays(addMonths(first, 1), -1);
-  const byDay = new Map<string, CalendarDue[]>();
-  let totalPaise = 0;
-  let count = 0;
-  const rows = db.all<Row>(
-    `SELECT s.id, s.kind, s.interval, s.amount_typical_paise AS amount, s.next_due_on AS due, c.name AS name, c.alias AS alias
-       FROM recurring_series s LEFT JOIN counterparties c ON c.id = s.counterparty_id
-      WHERE s.deleted = 0 AND s.active = 1 AND s.kind != 'income' AND s.next_due_on IS NOT NULL`,
-  );
-  for (const r of rows) {
-    const step = STEP[str(r["interval"])];
-    if (!step) continue;
-    const base = str(r["due"]);
-    const at = (k: number): string => (step.days ? addDays(base, k * step.days) : addMonths(base, k * (step.months ?? 1)));
-    for (let k = -400; k <= 400; k++) {
-      const d = at(k);
-      if (d > last) break;
-      if (d < first) continue;
-      const item: CalendarDue = { id: str(r["id"]), name: str(r["alias"]) || str(r["name"]) || "Recurring payment", kind: str(r["kind"]), amountPaise: num(r["amount"]) };
-      byDay.set(d, [...(byDay.get(d) ?? []), item]);
-      totalPaise += item.amountPaise;
-      count += 1;
-    }
-  }
-  const lead = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7; // Monday first
-  const days = Number(last.slice(8));
-  const cells: (CalendarCell | null)[] = [...Array<null>(lead).fill(null)];
-  for (let d = 1; d <= days; d++) {
-    const day = `${month}-${String(d).padStart(2, "0")}`;
-    cells.push({ day, dayOfMonth: d, items: byDay.get(day) ?? [] });
-  }
-  while (cells.length % 7 !== 0) cells.push(null);
-  const weeks: (CalendarCell | null)[][] = [];
-  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
-  return { month, weeks, totalPaise, count };
-}

@@ -18,6 +18,7 @@ export const KINDS: Record<ListName, KindLook> = {
   expenses: { name: "Expense", words: "Money you spent", sign: "minus", tone: "on-surface", className: "text-on-surface" },
   investments: { name: "Invested", words: "Still yours, now in an investment", sign: "none", icon: "arrow_outward", tone: "tertiary", className: "text-tertiary" },
   own: { name: "Own account", words: "Moved between your accounts. Not spent and not income", sign: "none", icon: "swap_horiz", tone: "on-surface-variant", className: "text-on-surface-variant" },
+  lent: { name: "Lent", words: "Money you lent, or lent money that came back. Not spent and not income", sign: "none", icon: "person", tone: "on-surface-variant", className: "text-on-surface-variant" },
   income: { name: "Income", words: "Money that came in", sign: "plus", tone: "success", className: "text-success" },
   refund: { name: "Refund", words: "Money that came back. Not counted as income", sign: "plus", tone: "success", className: "text-success" },
 };

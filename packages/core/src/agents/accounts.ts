@@ -6,8 +6,10 @@
  * A deleted account is remembered (bank, last 4, kind) so the next message does not add it again, and the
  * UPI IDs under it go with it. A pairing of own moves that used it is released, so both legs are looked at again.
  */
+import { labelCardBills } from "./card-bills";
 import type { SqlDb } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
+import { MIRROR_SOURCE } from "./own-moves";
 
 export interface AccountEnv {
   db: SqlDb;
@@ -67,6 +69,10 @@ export async function deleteAccount(env: AccountEnv, id: string): Promise<void> 
   for (const t of moved) {
     for (const leg of [t.id, t.paired_with!]) {
       const row = env.engine.get("transactions", leg);
+      if (row?.["source"] === MIRROR_SOURCE) {
+        await env.engine.remove("transactions", leg); // it stood only for the other side
+        continue;
+      }
       if (row && row["label_source"] === "user") {
         await env.engine.upsert("transactions", { id: leg, paired_with: null }); // your own label stays
         continue;
@@ -88,4 +94,5 @@ export async function deleteAccount(env: AccountEnv, id: string): Promise<void> 
     await env.engine.upsert("transactions", { id: t.id, account_id: null });
   }
   await env.engine.remove("accounts", id);
+  await labelCardBills(env); // bills of a card that is gone are spending again
 }

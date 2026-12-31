@@ -14,6 +14,8 @@
 import type { SqlDb } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 
+import { cardOwed, type CardOwed } from "./card-bills";
+
 export interface BalanceEnv {
   db: SqlDb;
   engine: SyncEngine;
@@ -61,9 +63,11 @@ export async function setAccountBalance(env: BalanceEnv, accountId: string, pais
   if (!Number.isSafeInteger(paise) || Math.abs(paise) > MAX_PAISE) throw new Error("Enter the balance in rupees, for example 12500.50");
   const account = env.engine.get("accounts", accountId);
   if (!account || account["deleted"] === 1) throw new Error("This account is no longer here");
-  if (account["kind"] === "card") throw new Error("A credit card has a limit and a bill, not a balance");
+  // For a card the figure is what you owe on it. It is kept below zero, so it reads the same everywhere.
+  const card = account["kind"] === "card";
+  if (card && paise < 0) throw new Error("Enter what you owe on the card, 0 or more");
   const row = setting(env.db, KEY(accountId));
-  await env.engine.upsert("settings", { ...(row ? { id: row.id } : {}), key: KEY(accountId), value: JSON.stringify({ paise, at: at.toISOString() }) });
+  await env.engine.upsert("settings", { ...(row ? { id: row.id } : {}), key: KEY(accountId), value: JSON.stringify({ paise: card ? 0 - paise : paise, at: at.toISOString() }) });
 }
 
 /** A message told the balance of the account at a moment. An older message never replaces a newer one. */
@@ -73,6 +77,13 @@ export async function noteBalance(env: BalanceEnv, accountId: string, paise: num
   if (have && time(have.at) >= time(at)) return;
   const row = setting(env.db, SEEN(accountId));
   await env.engine.upsert("settings", { ...(row ? { id: row.id } : {}), key: SEEN(accountId), value: JSON.stringify({ paise, at }) });
+}
+
+/** What is owed on a credit card: from the figure you set, or worked out from the payments the app knows (CR-079). The
+ * available limit in the messages of a card is not a balance and is never used. */
+export function owedOnCard(db: SqlDb, cardId: string): CardOwed {
+  const mine = savedBalance(db, KEY(cardId));
+  return cardOwed(db, cardId, mine ? { paise: Math.abs(mine.paise), at: mine.at } : null);
 }
 
 /** Forget the balance you set: the figure goes back to what the bank messages say. */

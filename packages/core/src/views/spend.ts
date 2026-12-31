@@ -31,7 +31,7 @@ export interface Line {
 export function lines(db: SqlDb, from: string, to: string): Line[] {
   return db
     .all<Row>(
-      `SELECT t.id, t.flow_type, t.counterparty_id, t.occurred_at, t.amount_paise, t.category_id, cat.name AS cat, c.alias AS calias, c.name AS cname, a.last4 AS last4, t.mode AS mode
+      `SELECT t.id, t.flow_type, t.counterparty_id, t.occurred_at, t.amount_paise, t.category_id, cat.name AS cat, c.alias AS calias, c.name AS cname, a.last4 AS last4, t.mode AS mode, t.source AS source
          FROM transactions t
          LEFT JOIN categories cat ON cat.id = t.category_id
          LEFT JOIN counterparties c ON c.id = t.counterparty_id

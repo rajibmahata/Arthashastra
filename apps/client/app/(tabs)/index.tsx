@@ -17,6 +17,7 @@ import { formatDay, formatINR, formatMonth } from "../../lib/format";
 import { monthPace, savingsChange, weekAhead } from "../../lib/home";
 import { kv } from "../../lib/kv";
 import { paymentsHref } from "../../lib/nav";
+import { kindLook } from "../../lib/recurring";
 import { smsSupported } from "../../lib/sms";
 import { splitPercent } from "../../lib/split";
 
@@ -29,8 +30,6 @@ const LABEL: Record<FlowGroup, { flow: string; tone: SegmentTone }> = {
   other: { flow: "Other", tone: "neutral" },
 };
 const ORDER: FlowGroup[] = ["fixed", "investments", "daily", "lifestyle", "transfers", "other"];
-
-const ICON = { emi: "real_estate_agent", subscription: "subscriptions", bill: "bolt" } as const;
 
 export default function Home() {
   const router = useRouter();
@@ -110,6 +109,15 @@ export default function Home() {
                   Moved between your accounts
                 </Text>
                 <Money text={formatINR(h.movedPaise)} variant="body-md" className="text-on-primary-container" />
+                <Icon name="chevron_right" size={16} tone="on-primary-container" />
+              </Pressable>
+            ) : null}
+            {h.lentPaise > 0 || h.lentBackPaise > 0 ? (
+              <Pressable accessibilityRole="button" onPress={() => show({ of: "lent" })} className="min-h-[44px] flex-row items-center gap-2">
+                <Text variant="body-sm" className="flex-1 text-on-primary-container">
+                  {h.lentPaise === 0 ? "Lent money that came back" : h.lentBackPaise > 0 ? `Lent to people, ${formatINR(h.lentBackPaise)} came back` : "Lent to people"}
+                </Text>
+                <Money text={formatINR(h.lentPaise === 0 ? h.lentBackPaise : h.lentPaise)} variant="body-md" className="text-on-primary-container" />
                 <Icon name="chevron_right" size={16} tone="on-primary-container" />
               </Pressable>
             ) : null}
@@ -278,7 +286,7 @@ export default function Home() {
                 Nothing due in the next 2 weeks.
               </Text>
             ) : (
-              h.dues.map((d) => <DueRow key={d.id} name={d.name} sub={d.accountLast4 ? `xx${d.accountLast4}` : undefined} amountPaise={d.amountPaise} daysUntil={d.daysUntil} icon={ICON[d.kind as keyof typeof ICON] ?? "event_repeat"} tone={d.daysUntil < 0 ? "bad" : "neutral"} />)
+              h.dues.map((d) => <DueRow key={d.id} name={d.name} sub={d.accountLast4 ? `xx${d.accountLast4}` : undefined} amountPaise={d.amountPaise} daysUntil={d.daysUntil} icon={kindLook(d.kind).icon} onPress={() => router.push({ pathname: "/recurring-item", params: { id: d.id, from: here } } as never)} tone={d.daysUntil < 0 ? "bad" : "neutral"} />)
             )}
           </Card>
           <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: "/report", params: { month: reportMonthFor(device.now()) } })} className="min-h-[44px] justify-center">

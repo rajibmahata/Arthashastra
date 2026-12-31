@@ -6,7 +6,8 @@
  *
  * ATM withdrawals and cash expenses would count the same rupees twice, so there is one switch, "cash.track":
  *   off (default)  an ATM withdrawal is spending (category cash), as before
- *   on             an ATM withdrawal is a move into Cash in hand (own_move), and what you spend from it is the spending
+ *   on             an ATM withdrawal is a move into Cash in hand (own_move), and what you spend from it is the spending.
+ *                  Cash you put into the bank is a move out of Cash in hand, not income (CR-079)
  * Turning it on or off changes only withdrawals the app labelled itself; one you labelled by hand stays as you set it.
  */
 import { sha256Hex } from "../crypto/index";
@@ -23,6 +24,8 @@ export interface CashEnv {
 export const CASH_INSTITUTION = "Cash";
 export const CASH_RULE = "user.manual";
 export const WITHDRAWAL_RULE = "own_move.cash_withdrawal";
+export const DEPOSIT_RULE = "own_move.cash_deposit";
+const DEPOSIT = /\b(CASH[ -]*(DEP(OSIT)?|DEPOSITED|RECD|RECYCLER)|CDM|BY CASH|CASH BY SELF)\b/;
 const TRACK = "cash.track";
 export const MAX_CASH_PAISE = 10_000_000_00; // Rs 1 crore in one entry is a typing mistake
 const WALLET_TOP_UP = "own_move.wallet_top_up";
@@ -142,6 +145,7 @@ export async function applyCashTracking(env: CashEnv): Promise<number> {
       });
       changed += 1;
     }
+    changed += await labelDeposits(env);
   } else {
     const rows = env.db.all<{ id: string }>("SELECT id FROM transactions WHERE deleted = 0 AND rule_id = ?", [WITHDRAWAL_RULE]);
     for (const r of rows) {
@@ -157,7 +161,30 @@ export async function applyCashTracking(env: CashEnv): Promise<number> {
       changed += 1;
     }
   }
+  if (!on) {
+    for (const r of env.db.all<{ id: string }>("SELECT id FROM transactions WHERE deleted = 0 AND rule_id = ?", [DEPOSIT_RULE])) {
+      await env.engine.upsert("transactions", { id: r.id, category_id: null, flow_type: null, confidence: null, rule_id: null, label_source: null, status: "auto" });
+      changed += 1;
+    }
+  }
   return changed;
+}
+
+/** Cash put into a bank account of yours. */
+async function labelDeposits(env: CashEnv): Promise<number> {
+  const rows = env.db.all<{ id: string; mode: string | null; name: string | null }>(
+    `SELECT t.id, t.mode, c.normalized AS name FROM transactions t JOIN accounts a ON a.id = t.account_id AND a.deleted = 0 AND a.kind = 'bank'
+       LEFT JOIN counterparties c ON c.id = t.counterparty_id
+      WHERE t.deleted = 0 AND t.direction = 'credit' AND t.status != 'excluded' AND t.paired_with IS NULL
+        AND COALESCE(t.label_source, '') != 'user' AND COALESCE(t.flow_type, '') NOT IN ('own_move', 'refund')`,
+  );
+  let n = 0;
+  for (const r of rows) {
+    if (r.mode !== "cash" && !DEPOSIT.test(r.name ?? "")) continue;
+    await env.engine.upsert("transactions", { id: r.id, category_id: categoryId("own_move.self_transfer"), flow_type: "own_move", confidence: 0.95, rule_id: DEPOSIT_RULE, label_source: "rule", status: "auto" });
+    n += 1;
+  }
+  return n;
 }
 
 /** Switch cash tracking on or off and apply it to the withdrawals already there. */
@@ -171,7 +198,9 @@ export interface CashInHand {
   tracking: boolean;
   withdrawnPaise: number;
   spentPaise: number;
-  /** Withdrawn minus spent. Below zero means you spent more cash than the ATM withdrawals the app knows of. */
+  /** Cash put back into the bank. */
+  depositedPaise: number;
+  /** Withdrawn minus spent minus what went back to the bank. Below zero means you spent more cash than the ATM withdrawals the app knows of. */
   inHandPaise: number;
   entries: number;
 }
@@ -186,5 +215,6 @@ export function cashInHand(db: SqlDb): CashInHand {
     `SELECT sum(t.amount_paise) AS n, count(*) AS c FROM transactions t JOIN accounts a ON a.id = t.account_id AND a.deleted = 0 AND a.kind = 'wallet' AND a.institution = '${CASH_INSTITUTION}' AND a.source = 'manual'
       WHERE t.deleted = 0 AND t.direction = 'debit' AND t.status != 'excluded'`,
   );
-  return { tracking: cashTracking(db), withdrawnPaise: withdrawn.n, spentPaise: spent.n, inHandPaise: withdrawn.n - spent.n, entries: spent.c };
+  const back = sum(`SELECT sum(amount_paise) AS n, count(*) AS c FROM transactions WHERE deleted = 0 AND rule_id = '${DEPOSIT_RULE}' AND status != 'excluded'`);
+  return { tracking: cashTracking(db), withdrawnPaise: withdrawn.n, spentPaise: spent.n, depositedPaise: back.n, inHandPaise: withdrawn.n - spent.n - back.n, entries: spent.c };
 }
