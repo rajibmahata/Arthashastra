@@ -19,7 +19,7 @@
  */
 import type { SqlDb, SqlValue } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
-import { LENDING } from "../views/flow";
+import { CARD_BILL_SPENT, LENDING } from "../views/flow";
 import { categoryId, setLabel } from "./label";
 import { isOwnName, ownNames } from "./own-name";
 
@@ -101,7 +101,7 @@ const toLeg = (r: Row): Leg => ({
 function legs(db: SqlDb, direction: "debit" | "credit"): Leg[] {
   return db
     .all<Row>(
-      `${LEG} AND t.direction = ? AND (t.label_source IS NOT 'user' OR t.flow_type = 'own_move')
+      `${LEG} AND t.direction = ? AND (t.label_source IS NOT 'user' OR t.flow_type = 'own_move' OR t.category_id = '${CARD_BILL_SPENT}')
         AND COALESCE(t.flow_type, '') != 'refund' AND COALESCE(t.category_id, '') != '${LENDING}' AND t.source != '${FEE_SOURCE}'
         AND NOT (t.direction = 'credit' AND COALESCE(t.flow_type, '') = 'income' AND NOT (t.label_source = 'ml' AND t.category_id != 'cat:income.salary'))
       ORDER BY datetime(t.occurred_at), t.id`,
@@ -121,7 +121,8 @@ function weekendBetween(a: number, b: number): boolean {
 
 /** Cash that left or came, and a purchase with a debit card: its other side is never a payment on another account. */
 const isCash = (l: Leg): boolean => ["atm", "cash"].includes(l.mode) || l.category === "cat:spending.cash" || (l.rule ?? "").startsWith("own_move.cash") || (l.mode === "card" && !isMove(l));
-const isMove = (l: Leg): boolean => l.flow === "own_move" && l.category !== null;
+/** A card bill that counts as spending is still one payment with two sides (card-bills.ts countBillsOnce). */
+const isMove = (l: Leg): boolean => (l.flow === "own_move" && l.category !== null) || l.category === CARD_BILL_SPENT;
 
 function near(a: Leg, b: Leg): boolean {
   if (a.accountId === null || b.accountId === null || a.accountId === b.accountId) return false;
@@ -175,7 +176,7 @@ async function link(env: OwnMoveEnv, leg: Leg, other: Leg, rule: string, confide
     id: leg.id,
     paired_with: other.id,
     flow_type: "own_move",
-    category_id: isMove(other) ? other.category : categoryId(SELF),
+    category_id: other.category === CARD_BILL_SPENT ? categoryId("own_move.credit_card_bill") : isMove(other) ? other.category : categoryId(SELF),
     rule_id: rule,
     confidence,
     label_source: you ? "ownership" : "rule",
@@ -344,7 +345,8 @@ export async function repairMoves(env: OwnMoveEnv): Promise<number> {
   const rows = env.db.all<Row>(
     `SELECT t.id, t.source, t.flow_type, t.label_source, p.deleted AS pdeleted, p.status AS pstatus, p.flow_type AS pflow
        FROM transactions t JOIN transactions p ON p.id = t.paired_with
-      WHERE t.deleted = 0 AND t.paired_with IS NOT NULL AND (p.deleted = 1 OR p.status = 'excluded' OR p.flow_type IS NOT 'own_move')`,
+      WHERE t.deleted = 0 AND t.paired_with IS NOT NULL AND (p.deleted = 1 OR p.status = 'excluded' OR p.flow_type IS NOT 'own_move')
+        AND NOT (p.deleted = 0 AND p.status != 'excluded' AND p.category_id = '${CARD_BILL_SPENT}' AND t.category_id = 'cat:own_move.credit_card_bill')`,
   );
   let n = 0;
   for (const r of rows) {

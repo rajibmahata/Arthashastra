@@ -373,6 +373,7 @@ describe("found in the code review", () => {
     expect(home().spent).toBe(500);
   });
   it("bills of a deleted card are spending again", async () => {
+    await pay("SHOP", "2026-11-20", 100, { account_id: card, mode: "card" }); // what the bill pays for
     await pay("CRED CLUB", "2026-12-01", 9000);
     await run();
     expect(home().spent).toBe(0);

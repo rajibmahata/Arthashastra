@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +16,7 @@ from ..statements import as_csv, as_pdf, as_xlsx
 from .conftest import AppUser, Clock, bearer, login
 
 pytestmark = pytest.mark.integration
-# ruff: noqa: ASYNC240, S608
+# ruff: noqa: S608
 API = "/api/v1"
 PASSWORD = "made up pass 1"
 
@@ -133,11 +132,12 @@ async def test_statement_endpoint_stateless(
     settings: Settings,
     caplog: pytest.LogCaptureFixture,
     capsys: pytest.CaptureFixture[str],
+    own_temp: Path,
 ) -> None:
     """AC3.1 and AC-P1: no new rows, no temp files, no password, narration or amount in logs."""
     h = await _headers(client, user, clock)
     caplog.set_level(logging.DEBUG)
-    temp = Path(tempfile.gettempdir())
+    temp = own_temp
     before_files = {p.name for p in temp.iterdir()}
     capsys.readouterr()
     before_rows = _counts(settings.conninfo)
@@ -226,13 +226,14 @@ async def test_new_upload_endpoints_need_sign_in_and_keep_nothing(
     settings: Settings,
     caplog: pytest.LogCaptureFixture,
     capsys: pytest.CaptureFixture[str],
+    own_temp: Path,
 ) -> None:
     """AC-P1 for /process/detect, /process/payments and a second section."""
     for path in ("detect", "payments"):
         assert (await _send(client, {}, path, LIST.encode())).status_code == 401
     h = await _headers(client, user, clock)
     caplog.set_level(logging.DEBUG)
-    temp = Path(tempfile.gettempdir())
+    temp = own_temp
     before_files = {p.name for p in temp.iterdir()}
     before_rows = _counts(settings.conninfo)
     capsys.readouterr()

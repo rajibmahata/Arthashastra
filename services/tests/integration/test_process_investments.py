@@ -5,7 +5,6 @@ from __future__ import annotations
 import io
 import json
 import logging
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -22,7 +21,7 @@ from ..statements import as_pdf
 from .conftest import AppUser, Clock, bearer, login
 
 pytestmark = pytest.mark.integration
-# ruff: noqa: ASYNC240, S608
+# ruff: noqa: S608
 API = "/api/v1"
 PAN = "ABCDE1234F"
 HOLDER = "Asha Verma"
@@ -327,11 +326,12 @@ async def test_investment_endpoints_stateless(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
     capsys: pytest.CaptureFixture[str],
+    own_temp: Path,
 ) -> None:
     """AC-P1 for /process/cas and /process/excel."""
     monkeypatch.setattr(casparser, "read_cas_pdf", lambda *_a, **_k: cams())
     caplog.set_level(logging.DEBUG)
-    temp = Path(tempfile.gettempdir())
+    temp = own_temp
     before_files = {p.name for p in temp.iterdir()}
     capsys.readouterr()
     before = _counts(settings.conninfo)

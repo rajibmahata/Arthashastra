@@ -12,7 +12,7 @@ import { SYSTEM_CATEGORIES } from "../agents/categories";
 import { netWorth, type NetWorth } from "../agents/portfolio";
 import { loansOwed, owedNotOwned, type LoanOwed } from "../agents/liabilities";
 import { upcomingDues, type DueItem } from "./recurring";
-import { COUNTS_AT, EXPENSE, flowTotals, IN_RANGE, INVESTED, listOf, MONEY_IN, MOVED_TO, type ListName } from "./flow";
+import { CARD_BILL_SPENT, COUNTS_AT, EXPENSE, flowTotals, IN_RANGE, INVESTED, listOf, MONEY_IN, MOVED_TO, type ListName } from "./flow";
 import { isMonthEnd } from "./month-end";
 
 export const MODULE = "views" as const;
@@ -614,7 +614,7 @@ export interface TransactionDetail {
   notes: string;
   balancePaise: number | null;
   /** The other leg of a move between your own accounts, or null. */
-  pairedWith: { id: string; account: string | null; day: string; /** You named the account; its bank has not reported it yet. */ named: boolean } | null;
+  pairedWith: { id: string; account: string | null; day: string; /** You named the account; its bank has not reported it yet. */ named: boolean; /** A card bill that counts as spending on that side (CR-086). */ counted: boolean } | null;
   list: ListName;
   /** Only a message about a payment, such as an autopay alert: it is not counted (agents/not-payment.ts). */
   notPayment: boolean;
@@ -683,11 +683,11 @@ export function transactionDetail(db: SqlDb, id: string): TransactionDetail | nu
 function pairedLeg(db: SqlDb, id: SqlValue | undefined): TransactionDetail["pairedWith"] {
   if (typeof id !== "string" || id === "-") return null;
   const o = db.all<Row>(
-    `SELECT t.occurred_at, a.last4, a.display_name, a.institution FROM transactions t LEFT JOIN accounts a ON a.id = t.account_id
+    `SELECT t.occurred_at, t.category_id, a.last4, a.display_name, a.institution FROM transactions t LEFT JOIN accounts a ON a.id = t.account_id
       WHERE t.id = ? AND t.deleted = 0`,
     [id],
   )[0];
   if (!o) return null;
-  return { id, account: o["last4"] ? `${str(o["display_name"]) || str(o["institution"])} xx${str(o["last4"])}` : null, day: istDay(str(o["occurred_at"])), named: id.startsWith("mirror:") };
+  return { id, account: o["last4"] ? `${str(o["display_name"]) || str(o["institution"])} xx${str(o["last4"])}` : null, day: istDay(str(o["occurred_at"])), named: id.startsWith("mirror:"), counted: o["category_id"] === CARD_BILL_SPENT };
 }
 

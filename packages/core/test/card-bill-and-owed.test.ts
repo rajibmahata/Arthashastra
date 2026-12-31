@@ -3,9 +3,13 @@ import {
   correctLabel, countCardBill, deleteAccount, ensureCategories, kindNow, netWorth, putBack, recordParsed, runPipeline, setKind, setSpendingCategory,
   type LabelEnv, type ProcessApi,
 } from "../src/agents/index";
+import { captureSms } from "../src/agents/capture";
+import { labelCardCredits } from "../src/agents/card-credits";
+import { unpairOwnMove } from "../src/agents/own-moves";
 import { previewRemember } from "../src/agents/rules";
 import { searchHasher } from "../src/crypto/index";
 import type { SqlValue } from "../src/db/types";
+import { parseSms } from "../src/sms/parse";
 import { totalBehind } from "../src/views/behind";
 import { activityList, categoryOptions, homeView, spendingCategories, transactionDetail, wealthView } from "../src/views/index";
 import { FakeServer, device, newKey } from "./helpers";
@@ -47,12 +51,15 @@ beforeEach(async () => {
   card = await d.engine.upsert("accounts", { kind: "card", institution: "HDFC Bank", last4: "9999", is_own: 1 });
 });
 
+/** A purchase of the month before, which the December bill pays for. */
+const bought = (on = card) => pay("SHOP", "2026-11-20", 100, { account_id: on, mode: "card" });
 const MOVE = "cat:own_move.credit_card_bill";
 const SPENT = "cat:spending.credit_card_bill";
 const kind = (id: string) => kindNow(transactionDetail(env.db, id)!);
 
 describe("credit card bill (CR-081)", () => {
   it("counts as spent when no card is in the app, and nowhere when the purchases are", async () => {
+    await bought();
     const a = await pay("SOME BILLER", "2026-12-05", 8000);
     await setKind(env, a, "bill");
     expect([row(a)["category_id"], home()]).toEqual([MOVE, { income: 0, spent: 0, moved: 8000 }]);
@@ -63,6 +70,7 @@ describe("credit card bill (CR-081)", () => {
     expect([kind(a), kind(b)]).toEqual(["bill", "bill"]);
   });
   it("money read as received stops being income, and undo brings it back", async () => {
+    await bought();
     const id = await pay(null, "2026-12-05", 8000, IN);
     expect(home().income).toBe(8000);
     const before = await setKind(env, id, "bill");
@@ -90,11 +98,12 @@ describe("credit card bill (CR-081)", () => {
     const id = await pay("HDFC CREDIT CARD BILL", "2026-12-05", 8000);
     await run();
     expect([row(id)["category_id"], row(id)["rule_id"], home().spent]).toEqual([SPENT, "spending.card_bill_words", 8000]);
-    await env.engine.upsert("accounts", { kind: "card", institution: "HDFC Bank", last4: "9999", is_own: 1 });
+    await bought(await env.engine.upsert("accounts", { kind: "card", institution: "HDFC Bank", last4: "9999", is_own: 1 }));
     await run();
     expect([row(id)["category_id"], home().spent]).toEqual([MOVE, 0]);
   });
   it("you have the last word, both ways", async () => {
+    await bought();
     const id = await pay("SOME BILLER", "2026-12-05", 8000);
     await setKind(env, id, "bill");
     const before = await countCardBill(env, id, true);
@@ -107,6 +116,7 @@ describe("credit card bill (CR-081)", () => {
     expect(home().spent).toBe(0);
   });
   it("is in the category list under Spending, and saving it there works out the same", async () => {
+    await bought();
     expect(categoryOptions(env.db)).toContainEqual({ key: "spending.credit_card_bill", name: "Credit card bill", group: "Spending" });
     const id = await pay("SOME BILLER", "2026-12-05", 8000);
     await correctLabel(env, id, "spending.credit_card_bill");
@@ -126,7 +136,7 @@ describe("credit card bill (CR-081)", () => {
     expect(env.db.all("SELECT 1 FROM rules WHERE deleted = 0")).toHaveLength(1);
   });
   it.each([
-    ["Rs.8000 credited to your credit card on 05-12-26", MOVE, 0],
+    ["Rs.8000 credited to your credit card on 05-12-26", SPENT, 0],
     ["Rs.8000 credited to your HDFC Bank Credit Card as refund", "cat:refund.refund", 0],
     ["Rs.8000 credited to your credit card. Cashback offer", null, 8000],
     ["Loan of Rs.8000 credited, repay on your credit card", null, 8000],
@@ -137,6 +147,74 @@ describe("credit card bill (CR-081)", () => {
     env.db.run("INSERT INTO sms_source (source_hash, sender, body, received_at) VALUES (?, ?, ?, ?)", ["m1", "VM-HDFCBK", body, "2026-12-05T10:00:00+05:30"]);
     await run();
     expect([row(id)["category_id"], home().income]).toEqual([category, income]);
+  });
+});
+
+describe("the message a card sends when its bill is paid (CR-086)", () => {
+  const PAID = "DEAR HDFCBANK CARDMEMBER, PAYMENT OF Rs. 1500.00 RECEIVED TOWARDS YOUR CREDIT CARD ENDING WITH 5678 ON 14-12-2026.YOUR AVAILABLE LIMIT IS RS. 90000.26";
+  const BANK = "Sent Rs.1500.00 From HDFC Bank A/C *1111 To CRED Club On 14/12/26 Ref 634812340099";
+  const BOUGHT = "Spent Rs.700 On HDFC Bank Card 5678 At AMAZON On 2026-12-01:10:00:00";
+  const read = async (...bodies: string[]): Promise<void> => {
+    const sms = async (all: { body: string; received_at: string }[]) => all.map((m, index) => ({ index, ...parseSms(m.body, m.received_at) }));
+    const at = (b: string) => (b === BOUGHT ? "2026-12-01T10:00:00+05:30" : b === BANK ? "2026-12-14T10:00:00+05:30" : "2026-12-14T18:00:00+05:30");
+    await captureSms({ ...env, api: { ...api, sms } as unknown as ProcessApi }, bodies.map((body) => ({ sender: "VM-HDFCBK", body, receivedAt: at(body) })));
+    await run();
+  };
+  const bills = () => env.db.all<{ id: string; direction: string; category_id: string }>("SELECT id, direction, category_id FROM transactions WHERE deleted = 0 AND amount_paise = 150000 ORDER BY direction");
+  const cats = () => bills().map((b) => [b.direction, b.category_id]);
+  const writes = () => env.db.all("SELECT * FROM transactions ORDER BY id");
+  const [credit, debit] = [0, 1];
+
+  it("is an expense when it is all the app knows, listed as a credit card bill", async () => {
+    await read(PAID);
+    expect(cats()).toEqual([["credit", SPENT]]);
+    expect(home()).toEqual({ income: 0, spent: 1500, moved: 0 });
+    const id = bills()[credit]!.id;
+    expect([kind(id), activityList(env.db, { filter: "spending", month: "2026-12" }).map((t) => t.id)]).toEqual(["bill", [id]]);
+    await setKind(env, id, "own");
+    await run();
+    expect(home()).toMatchObject({ income: 0, spent: 0 });
+  });
+  it.each([["together", [[BANK, PAID]]], ["the card first", [[PAID], [BANK]]], ["the bank first", [[BANK], [PAID]]]])("counts once with the message of the bank, %s", async (_, steps) => {
+    for (const s of steps) await read(...s);
+    expect(cats()).toEqual([["credit", MOVE], ["debit", SPENT]]);
+    expect(home()).toEqual({ income: 0, spent: 1500, moved: 0 });
+    expect(transactionDetail(env.db, bills()[credit]!.id)!.pairedWith).toMatchObject({ id: bills()[debit]!.id, counted: true });
+    const before = writes();
+    await run();
+    expect(writes()).toEqual(before); // nothing is written again
+  });
+  it("is not counted on top of the purchases, also when they arrive later", async () => {
+    await read(BANK, PAID);
+    await read(BOUGHT);
+    expect(cats()).toEqual([["credit", MOVE], ["debit", MOVE]]);
+    expect(home()).toEqual({ income: 0, spent: 700, moved: 1500 });
+  });
+  it.each([credit, debit])("one tap changes it on either message, and it stays (%i)", async (side) => {
+    await read(BANK, PAID);
+    const before = await countCardBill(env, bills()[side]!.id, false);
+    await run();
+    expect(home()).toMatchObject({ income: 0, spent: 0 });
+    await putBack(env, before);
+    await run();
+    expect(home()).toMatchObject({ income: 0, spent: 1500 });
+    await read(BOUGHT);
+    await countCardBill(env, bills()[side]!.id, true);
+    await run();
+    expect(home()).toMatchObject({ income: 0, spent: 2200 });
+  });
+  it("counted by hand on the card, it still counts once when the bank message arrives", async () => {
+    await read(PAID);
+    await countCardBill(env, bills()[credit]!.id, true);
+    await read(BANK);
+    expect(home()).toMatchObject({ income: 0, spent: 1500 });
+  });
+  it("is no income after the two sides are taken apart", async () => {
+    await read(BANK, PAID);
+    await unpairOwnMove(env, bills()[debit]!.id);
+    await labelCardCredits(env);
+    await run();
+    expect(home()).toMatchObject({ income: 0, spent: 1500 });
   });
 });
 

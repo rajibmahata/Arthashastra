@@ -4,13 +4,14 @@
  * It is the payment of the bill (a move from your own bank account), or a shop giving money back (a refund). Without
  * this, "PAYMENT RECEIVED, THANK YOU" on a card statement counted as income of the month. Cashback keeps its own rule.
  * A message about "your credit card" that names no card the app knows is on no account; it is handled the same (CR-081).
- * Your own label is never changed, and a payment you took out of a pair is left alone.
+ * Whether the bill counts as spending is decided later (card-bills.ts countBillsOnce). Your own label is never changed. A
+ * payment you took out of a pair is still no income.
  */
 import type { SqlDb } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
+import { CARD_PAYMENT_RULE } from "./card-bills";
 import { setLabel } from "./label";
 
-export const CARD_PAYMENT_RULE = "own_move.card_payment";
 export const CARD_REFUND_RULE = "refund.card_credit";
 
 const BACK = /\b(refund(ed)?|reversal|reversed|rev|rvsl|cancell?ed|cancellation|returned?)\b/i;
@@ -29,7 +30,7 @@ export async function labelCardCredits(env: { db: SqlDb; engine: SyncEngine }): 
             (SELECT m.body FROM transaction_sources s JOIN sms_source m ON m.source_hash = s.source_hash WHERE s.transaction_id = t.id AND s.deleted = 0 LIMIT 1) AS body
        FROM transactions t LEFT JOIN accounts a ON a.id = t.account_id AND a.deleted = 0
        LEFT JOIN counterparties c ON c.id = t.counterparty_id
-      WHERE t.deleted = 0 AND t.direction = 'credit' AND t.category_id IS NULL AND t.status IN ('auto', 'needs_review') AND t.paired_with IS NULL
+      WHERE t.deleted = 0 AND t.direction = 'credit' AND t.category_id IS NULL AND t.status IN ('auto', 'needs_review') AND COALESCE(t.paired_with, '-') = '-'
         AND (a.kind = 'card' OR a.id IS NULL)`,
   );
   let n = 0;

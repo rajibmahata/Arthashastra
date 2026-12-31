@@ -15,7 +15,7 @@ import { amountBucket, features, predictText, type Weights } from "../ml/index";
 import { LabelMemory, type MemoryGuess } from "../ml/memory";
 import { CARD_BILL_SPENT, IN_RANGE, MONEY_OUT } from "../views/flow";
 import { isNamelessAutopay, payeeKey } from "./autopay-key";
-import { cardBillCategory, hasCard } from "./card-bills";
+import { cardBillCategory, countBillsOnce, hasPurchases } from "./card-bills";
 import { SYSTEM_CATEGORIES } from "./categories";
 import { clearOtherSide, linkMove, NOT_OWN, unpairOwnMove } from "./own-moves";
 import { recurringKindOf } from "./recurring";
@@ -259,9 +259,9 @@ export interface CorrectionResult {
 
 /** One category for you, two for the app: counted as spending, or not when the purchases on the card count (CR-081). */
 export const isCardBill = (key: string | null): boolean => key !== null && (categoryId(key) === CARD_BILL_SPENT || key === "own_move.credit_card_bill");
-/** A move takes its other side with it. A card bill only when a card is in the app: joined to the message of a card that
- * is not, the payment from the bank would stop being spending and nothing would count. */
-export const joinsOtherSide = (db: SqlDb, key: string): boolean => flowOf(key) === "own_move" && (!isCardBill(key) || hasCard(db));
+/** A move takes its other side with it. A card bill only when its purchases are in the app: otherwise
+ * the payment from the bank would stop being spending and nothing would count. */
+export const joinsOtherSide = (db: SqlDb, key: string, id: string): boolean => flowOf(key) === "own_move" && (!isCardBill(key) || hasPurchases(db, id));
 
 /** Your label is final: it is never changed by a rule or the model (rule_id user.manual). It is also a
  * lesson: the payment moves to the list of its new category at once (its flow_type follows the category),
@@ -270,7 +270,8 @@ export async function correctLabel(env: LabelEnv, transactionId: string, categor
   if (isCardBill(categoryKey)) categoryKey = cardBillCategory(env.db, transactionId);
   await releaseMove(env, transactionId, categoryKey);
   await setLabel(env, transactionId, categoryKey, MANUAL, 1, "user", "confirmed");
-  if (joinsOtherSide(env.db, categoryKey)) await linkClear(env, transactionId);
+  if (joinsOtherSide(env.db, categoryKey, transactionId)) await linkClear(env, transactionId);
+  if (isCardBill(categoryKey)) await countBillsOnce(env);
   let relabelled = 0;
   if (opts.remember) {
     const t = env.engine.get("transactions", transactionId);
@@ -288,7 +289,7 @@ export async function correctLabel(env: LabelEnv, transactionId: string, categor
 /** A move has two sides. When this one becomes something else, the other is an ordinary payment again. */
 async function releaseMove(env: Pick<LabelEnv, "db" | "engine">, id: string, categoryKey: string): Promise<void> {
   const other = env.engine.get("transactions", id)?.["paired_with"];
-  if (typeof other === "string" && other !== NOT_OWN && flowOf(categoryKey) !== "own_move") await unpairOwnMove(env, id);
+  if (typeof other === "string" && other !== NOT_OWN && flowOf(categoryKey) !== "own_move" && !isCardBill(categoryKey)) await unpairOwnMove(env, id);
 }
 
 /** You said this is a move between your accounts: when it is clear what the other side is, both change together. */

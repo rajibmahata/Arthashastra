@@ -166,7 +166,7 @@ export function PaymentSheet({ id, from, onClose }: { id: string | null; from: s
         </View>
       </View>
       <Text variant="body-md" className="text-on-surface-variant">
-        {t.duplicateOf ? "A duplicate. It is not counted anywhere" : t.notPayment ? "Not a payment. It is not counted anywhere" : `${kind === "bill" ? billWords(t.list) : KINDS[t.list].words}${t.categoryName && kind !== "bill" ? ` · ${t.categoryName}` : ""}`}
+        {t.duplicateOf ? "A duplicate. It is not counted anywhere" : t.notPayment ? "Not a payment. It is not counted anywhere" : `${kind === "bill" ? billWords(t.list, t.pairedWith?.counted) : KINDS[t.list].words}${t.categoryName && kind !== "bill" ? ` · ${t.categoryName}` : ""}`}
       </Text>
       <PayeeName key={`payee-${t.id}`} t={t} />
       <CountIn key={`month-${t.id}`} t={t} />
@@ -190,7 +190,7 @@ export function PaymentSheet({ id, from, onClose }: { id: string | null; from: s
           </View>
           <Tip tour={tour} n={0} />
           {kind === "expenses" ? <SpentOn selected={t.categoryKey} onPick={(key) => change((e) => setSpendingCategory(e, t.id, key))} /> : null}
-          {kind === "bill" ? <CountBill spent={t.list === "expenses"} onChange={(spent) => change((e) => countCardBill(e, t.id, spent))} /> : null}
+          {kind === "bill" ? <CountBill spent={t.list === "expenses" || t.pairedWith?.counted === true} there={t.pairedWith?.counted === true} onChange={(spent) => change((e) => countCardBill(e, t.id, spent))} /> : null}
         </View>
       )}
       {undo?.id === t.id ? (
@@ -287,10 +287,11 @@ function SpentOn({ selected, onPick }: { selected: string | null; onPick: (key: 
 }
 
 /** The app decides whether a card bill counts, so that nothing counts twice. This is how you say otherwise. */
-export function CountBill({ spent, onChange }: { spent: boolean; onChange: (spent: boolean) => void }) {
+/** `there`: it counts on the payment from the bank, not on this message of the card. */
+export function CountBill({ spent, there = false, onChange }: { spent: boolean; there?: boolean; onChange: (spent: boolean) => void }) {
   return (
     <InfoBanner
-      text={spent ? "Counted as spent. If the purchases on this card are in the app too, do not count the bill" : "Not counted, so that your purchases on the card do not count twice. If they are not in the app, count the bill"}
+      text={there ? "Counted as spent once, on the payment from your bank. This message is about the same bill" : spent ? "Counted as spent. If the purchases on this card are in the app too, do not count the bill" : "Not counted, so that your purchases on the card do not count twice. If they are not in the app, count the bill"}
       actionLabel={spent ? "Do not count it" : "Count as spent"}
       onAction={() => onChange(!spent)}
     />

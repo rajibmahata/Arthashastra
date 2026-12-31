@@ -13,7 +13,7 @@ import type { SqlDb, SqlValue } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 import { listOf, type ListName } from "../views/flow";
 import { isNamelessAutopay } from "./autopay-key";
-import { cardBillCategory } from "./card-bills";
+import { cardBillCategory, countBillsOnce } from "./card-bills";
 import { categoryId, isCardBill, joinsOtherSide, setLabel, suggestFromMemory } from "./label";
 import { clearLabel } from "./label-clear";
 import { giveMonth, monthChoice } from "./month-choice";
@@ -96,10 +96,11 @@ export async function setKind(env: KindEnv, id: string, kind: Kind): Promise<Bef
 /** Give the payment a category you chose. A move takes its other side with it, and frees it when it is one no more. */
 async function write(env: KindEnv, id: string, category: string, before: Before): Promise<void> {
   const paired = (): boolean => typeof env.engine.get("transactions", id)?.["paired_with"] === "string";
-  const move = category.startsWith("own_move.");
+  const move = category.startsWith("own_move.") || isCardBill(category); // a counted bill keeps its other side
   if (!move && env.engine.get("transactions", id)?.["flow_type"] === "own_move" && paired() && env.engine.get("transactions", id)?.["paired_with"] !== NOT_OWN) await unpairOwnMove(env, id);
   await setLabel(env, id, category, "user.manual", 1, "user", "confirmed");
-  if (!joinsOtherSide(env.db, category) || paired()) return;
+  if (isCardBill(category)) await countBillsOnce(env);
+  if (!joinsOtherSide(env.db, category, id) || paired()) return;
   const other = clearOtherSide(env.db, id); // both sides change together
   if (other) {
     before.push(...remember(env, other));
@@ -120,6 +121,11 @@ export async function setSpendingCategory(env: KindEnv, id: string, key: string)
 /** "Count this card bill as spent", or "do not count it": your word over what the app worked out. */
 export const countCardBill = async (env: KindEnv, id: string, spent: boolean): Promise<Before> => {
   const before = remember(env, id);
-  await write(env, id, spent ? "spending.credit_card_bill" : "own_move.credit_card_bill", before);
+  const other = env.engine.get("transactions", id)?.["paired_with"];
+  if (typeof other === "string" && other !== NOT_OWN) {
+    // One bill with two sides: it counts on the side of the bank.
+    const debit = env.engine.get("transactions", id)?.["direction"] === "debit" ? id : other;
+    for (const x of [id, other]) await setLabel(env, x, spent && x === debit ? "spending.credit_card_bill" : "own_move.credit_card_bill", "user.manual", 1, "user", "confirmed");
+  } else await write(env, id, spent ? "spending.credit_card_bill" : "own_move.credit_card_bill", before);
   return before;
 };
