@@ -100,6 +100,7 @@ Confidence: layers 1 to 3 = 1.0; layer 4 = 0.95; layer 5 = 0.9; layer 6 = model 
 | Lent money came back | credit from a person you lent to, up to what is still out | transfer_person / Lending, rule id `transfer_person.lent_back` |
 | Transfer to person | debit; mode in (upi, imps, neft); counterparty kind = person; no directory match | transfer_person / Other person; if monthly repeat -> ask Rent or Family |
 | Subscription | MANDATE/AUTOPAY OR recurring merchant same amount monthly/yearly | spending / Subscriptions, recurring |
+| Cooking gas | debit; mode in (upi, bill, ecom); text names Indian Oil, Bharat Petroleum or Hindustan Petroleum but no pump, petrol, diesel or FASTag; amount above Rs 800 and below Rs 1,250 and not a multiple of Rs 50. Anything else from these companies stays Transport and fuel. The amount is a guess from the price of a 14.2 kg cylinder, so check the range when prices move a lot (`sys.bills.cooking_gas`, CR-085) | spending / Bills and utilities |
 | Insurance | payee kind insurer OR contains PREMIUM | spending / Insurance |
 | Tax | contains TDS, ADVANCE TAX, CBDT, SELF ASSESSMENT, CHALLAN | spending / Tax |
 | Cash | mode = atm | spending / Cash |

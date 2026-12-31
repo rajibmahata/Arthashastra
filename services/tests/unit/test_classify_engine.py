@@ -262,3 +262,32 @@ def test_normalise(text: str, match_text: str, name: str) -> None:
 
 def test_normalise_keeps_a_long_text_cheap() -> None:
     assert len(normalise("1" * 100_000 + "A").match_text) <= 200
+
+
+@pytest.mark.parametrize(
+    ("text", "mode", "amount", "category", "rule"),
+    [
+        # the price of a home cylinder, paid to the company
+        ("INDIAN OIL CORPORATI", "upi", 91_700, "bills_and_utilities", "sys.bills.cooking_gas"),
+        ("IOCL", "bill", 102_350, "bills_and_utilities", "sys.bills.cooking_gas"),
+        ("BHARAT PETROLEUM", "upi", 93_450, "bills_and_utilities", "sys.bills.cooking_gas"),
+        # petrol: round amounts, other amounts, a card swipe or a pump in the name
+        ("INDIAN OIL CORPORATI", "upi", 100_000, "transport_and_fuel", "dir.indian_oil"),
+        ("INDIAN OIL CORPORATI", "upi", 95_000, "transport_and_fuel", "dir.indian_oil"),
+        ("INDIAN OIL CORPORATI", "upi", 31_700, "transport_and_fuel", "dir.indian_oil"),
+        ("INDIAN OIL CORPORATI", "upi", 231_700, "transport_and_fuel", "dir.indian_oil"),
+        ("INDIAN OIL CORPORATI", "pos", 91_700, "transport_and_fuel", "dir.indian_oil"),
+        ("INDIAN OIL PETROL PUMP", "upi", 91_700, "transport_and_fuel", "dir.indian_oil"),
+    ],
+)
+def test_cooking_gas_and_petrol_from_the_same_company(
+    text: str, mode: str, amount: int, category: str, rule: str
+) -> None:
+    found = label(text=text, mode=mode, amount=amount)
+    assert found is not None
+    assert (found.category_key, found.rule_id) == (f"spending.{category}", rule)
+
+
+def test_money_back_from_an_oil_company_is_not_a_gas_bill() -> None:
+    found = label(text="INDIAN OIL CORPORATI", direction="credit", amount=91_700)
+    assert found is None or found.rule_id != "sys.bills.cooking_gas"
