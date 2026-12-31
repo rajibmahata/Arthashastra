@@ -181,12 +181,20 @@ async function uploadFlow() {
   await fill("Last 4 digits", "12345678"); // only 4 digits are kept
   await press("Save account");
   await text("xx1234");
-  await fill("Add a UPI ID", "not-a-upi");
+  await press("Add a UPI ID");
+  await fill("New UPI ID", "not-a-upi");
   await press("Add UPI ID");
   await text("looks like name@bank");
-  await fill("Add a UPI ID", "asha@demobank");
+  await fill("New UPI ID", "asha@demobank");
   await press("Add UPI ID");
   await text("as***@demobank");
+  // A detail is changed where it stands (CR-086).
+  await page.getByRole("button", { name: /^Nickname/ }).click();
+  await fill("Nickname", "Salary 1234567890");
+  await press("Save");
+  await text("Do not type an account number here");
+  await check("accounts-editing");
+  await press("Cancel");
   await check("accounts");
   await back();
   await heading("Sources and security");
@@ -641,13 +649,44 @@ try {
     await heading("Accounts and UPI IDs");
     await addAccount("Bank account", "Second Bank", "5678", "Balance now in rupees (optional)", "20000");
     await addAccount("Credit card", "Demo Card", "9999", "Owed now in rupees (optional)", "12000");
-    await text("Owed −₹12,000");
-    await page.getByRole("button", { name: "Change or delete", exact: true }).nth(1).click();
-    await text("Owed on this card");
-    await page.waitForTimeout(400); // the popup has finished sliding in
+    await text("−₹12,000 owed on cards");
+    await press("Set what is owed");
+    await page.getByLabel("Owed now in rupees", { exact: true }).waitFor();
     await check("card-owed-editor");
-    await closePopup();
+    await press("Cancel");
     await check("accounts-owed");
+    // Check balance: the number of a bank on the list, the page of one without a number, advice for an unknown one (CR-086)
+    const cardOf = (last4) => page.getByRole("button", { name: new RegExp(`^Last 4 digits\\s*${last4}$`) }).locator("xpath=ancestor::*[.//*[text()='Check balance']][1]");
+    const setBank = async (last4, from, to) => {
+      await cardOf(last4).getByRole("button", { name: new RegExp(`^Bank or wallet\\s*${from}$`) }).click();
+      await fill("Bank or wallet name", to);
+      await press("Save");
+      await page.getByRole("button", { name: new RegExp(`^Bank or wallet\\s*${to}$`) }).waitFor();
+    };
+    const ask = (last4) => cardOf(last4).getByRole("button", { name: "Check balance", exact: true }).click();
+    await ask("5678");
+    await text("This bank is not on our list yet");
+    await closePopup();
+    await setBank("5678", "Second Bank", "Canara Bank");
+    await ask("5678");
+    await text("We could not confirm a balance number on the Canara Bank website");
+    await page.waitForTimeout(400);
+    await check("balance-no-number");
+    await closePopup();
+    await setBank("5678", "Canara Bank", "SBI");
+    await ask("5678");
+    await text("Give a missed call");
+    await text("92237 66666");
+    await page.waitForTimeout(400);
+    await check("balance-ways");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await check("balance-ways-dark");
+    await press("Type the balance");
+    await fill("Balance now in rupees", "20000");
+    await press("Save balance");
+    await check("accounts-dark");
+    await page.emulateMedia({ colorScheme: "light" });
+    await setBank("5678", "SBI", "Second Bank");
     await back();
     await back();
 

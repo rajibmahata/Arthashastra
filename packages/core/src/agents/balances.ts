@@ -15,6 +15,7 @@ import type { SqlDb } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 
 import { cardOwed, type CardOwed } from "./card-bills";
+import { isInstitution } from "./sms-headers";
 
 export interface BalanceEnv {
   db: SqlDb;
@@ -77,6 +78,41 @@ export async function noteBalance(env: BalanceEnv, accountId: string, paise: num
   if (have && time(have.at) >= time(at)) return;
   const row = setting(env.db, SEEN(accountId));
   await env.engine.upsert("settings", { ...(row ? { id: row.id } : {}), key: SEEN(accountId), value: JSON.stringify({ paise, at }) });
+}
+
+/** How long a check you asked for waits for the reply of the bank. */
+export const ASK_MINUTES = 30;
+const ASKED = (accountId: string): string => `balance_ask:${accountId}`;
+
+/** You are about to call or text the bank for this balance. Kept on this phone only: the reply comes here. */
+export function askBalance(db: SqlDb, accountId: string, at: Date): void {
+  db.run("INSERT OR REPLACE INTO device_flags (key, value) VALUES (?, ?)", [ASKED(accountId), at.toISOString()]);
+}
+
+/** When the balance of this account was last asked for on this phone. */
+export function balanceAskedAt(db: SqlDb, accountId: string): string | null {
+  return db.all<{ value: string }>("SELECT value FROM device_flags WHERE key = ?", [ASKED(accountId)])[0]?.value ?? null;
+}
+
+/** "waiting": asked and no reply read yet. "answered": the bank gave a balance after it. Null once the check is old, or
+ * when you typed the balance yourself. */
+export function balanceCheck(db: SqlDb, accountId: string, now: number): "waiting" | "answered" | null {
+  const asked = balanceAskedAt(db, accountId);
+  if (asked === null || now - time(asked) > ASK_MINUTES * 60_000 || now < time(asked)) return null;
+  const b = accountBalance(db, accountId);
+  if (b.anchorAt === null || time(b.anchorAt) < time(asked)) return "waiting";
+  return b.basis === "bank" ? "answered" : null;
+}
+
+/** The account a reply without an account number is about: just asked for, and the only one of that bank in the app. */
+export function askedAccount(db: SqlDb, header: string, at: string): string | null {
+  const mine = db
+    .all<{ id: string; institution: string }>("SELECT id, institution FROM accounts WHERE deleted = 0 AND is_own = 1 AND kind = 'bank'")
+    .filter((a) => isInstitution(header, a.institution));
+  const asked = mine.length === 1 ? balanceAskedAt(db, mine[0]!.id) : null;
+  if (asked === null) return null;
+  const waited = time(at) - time(asked);
+  return waited >= 0 && waited <= ASK_MINUTES * 60_000 ? mine[0]!.id : null;
 }
 
 /** What is owed on a credit card: from the figure you set, or worked out from the payments the app knows (CR-079). The

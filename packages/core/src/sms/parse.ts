@@ -306,6 +306,36 @@ export function readBalance(body: string): { last4: string; paise: number } | nu
   return { last4: (account[2] ?? account[3]!).slice(-4), paise: value };
 }
 
+/**
+ * Every account and balance in a message that only states balances. One reply can list all the accounts of a phone
+ * number. They are paired in order, and only when each account has exactly one balance; anything else reads as one.
+ */
+export function readBalances(body: string): { last4: string; paise: number }[] {
+  const at: { index: number; last4?: string; paise?: number }[] = [];
+  for (const m of body.matchAll(g(ACCOUNT))) {
+    if (accountKind(body, m as RegExpExecArray) === "card") return [];
+    at.push({ index: m.index, last4: (m[2] ?? m[3]!).slice(-4) });
+  }
+  for (const m of body.matchAll(g(BALANCE))) {
+    const p = paise((m[1] ?? m[3])!);
+    at.push({ index: m.index, paise: m[2] || m[4] ? -p : p });
+  }
+  at.sort((a, b) => a.index - b.index);
+  const accounts = at.filter((x) => x.last4 !== undefined);
+  const inTurn = at.every((x, i) => i === 0 || (x.last4 === undefined) !== (at[i - 1]!.last4 === undefined));
+  if (accounts.length > 1 && inTurn && at.length === accounts.length * 2 && new Set(accounts.map((a) => a.last4)).size === accounts.length) {
+    const figures = at.filter((x) => x.paise !== undefined);
+    return accounts.map((a, i) => ({ last4: a.last4!, paise: figures[i]!.paise! }));
+  }
+  const one = readBalance(body);
+  return one ? [one] : [];
+}
+
+/** The balance of a message that names no account at all, or null. */
+export function balanceWithoutAccount(body: string): number | null {
+  return ACCOUNT.test(body) ? null : balance(body).value;
+}
+
 /** receivedAt: anything Date can read (the phone passes an ISO string). */
 export function parseSms(body: string, receivedAt: string): ReadResult {
   const receivedMs = Date.parse(receivedAt);
