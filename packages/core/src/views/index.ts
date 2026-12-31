@@ -161,8 +161,8 @@ export interface ActivityItem {
 
 /** The month a payment was moved to, when that is not the month it happened in. */
 const movedMonth = (movedTo: unknown, at: string): string | null => (typeof movedTo === "string" && monthOf(movedTo) !== monthOf(at) ? monthOf(movedTo) : null);
-/** Own moves are in no total, and a duplicate or an excluded line counts nowhere, so there is nothing to move. */
-const movable = (at: string, status: unknown, list: ListName): boolean => status !== "excluded" && list !== "own" && isMonthEnd(istDay(at));
+/** Own moves are in no total, a duplicate or an excluded line counts nowhere, and the fee of a move belongs to its move. */
+const movable = (at: string, status: unknown, source: unknown, list: ListName): boolean => status !== "excluded" && source !== "move_fee" && list !== "own" && isMonthEnd(istDay(at));
 
 const FILTER_SQL: Record<ActivityFilter, string> = {
   all: "1 = 1",
@@ -214,7 +214,7 @@ export function activityRows(db: SqlDb, where: string, params: readonly SqlValue
   );
   return rows.map((r) => ({
     countsIn: movedMonth(r["moved_to"], str(r["occurred_at"])),
-    canMove: movable(str(r["occurred_at"]), r["status"], listOf(str(r["direction"]), str(r["flow_type"]) || null, str(r["label_source"]) || null, str(r["category_id"]) || null)),
+    canMove: movable(str(r["occurred_at"]), r["status"], r["source"], listOf(str(r["direction"]), str(r["flow_type"]) || null, str(r["label_source"]) || null, str(r["category_id"]) || null)),
     id: str(r["id"]),
     payee: payeeWords(r),
     categoryLabel: r["status"] === "needs_review" ? "Needs a label" : str(r["catname"]) || "Not labelled yet",
@@ -644,7 +644,7 @@ export function transactionDetail(db: SqlDb, id: string): TransactionDetail | nu
     duplicateOf: duplicateLeg(db, t["duplicate_of"]),
     duplicates: duplicatesOf(db, id),
     countsIn: movedMonth(t["moved_to"], at),
-    canMove: movable(at, t["status"], listOf(str(t["direction"]), str(t["flow_type"]) || null, str(t["label_source"]) || null, str(t["category_id"]) || null)),
+    canMove: movable(at, t["status"], t["source"], listOf(str(t["direction"]), str(t["flow_type"]) || null, str(t["label_source"]) || null, str(t["category_id"]) || null)),
   };
 }
 

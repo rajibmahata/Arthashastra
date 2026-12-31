@@ -11,6 +11,7 @@ import type { SyncEngine } from "../sync/engine";
 import { listOf, type ListName } from "../views/flow";
 import { categoryId, setLabel, suggestFromMemory } from "./label";
 import { clearLabel } from "./label-clear";
+import { giveMonth, monthChoice } from "./month-choice";
 import { clearOtherSide, FEE_SOURCE, linkMove, NOT_OWN, repairMoves, unpairOwnMove } from "./own-moves";
 
 export interface KindEnv {
@@ -31,7 +32,7 @@ const PLAIN: Record<ListName, string> = {
 export const kindsFor = (direction: string): ListName[] => (direction === "credit" ? ["income", "refund", "own", "lent"] : ["expenses", "investments", "own", "lent", "income", "refund"]);
 
 const FIELDS = ["flow_type", "category_id", "subcategory_id", "rule_id", "confidence", "label_source", "status", "paired_with", "duplicate_of"] as const;
-export type Before = { id: string; values: Record<string, SqlValue> }[];
+export type Before = { id: string; values: Record<string, SqlValue>; /** It had a chosen month (agents/month.ts). */ moved: boolean }[];
 
 /** What to write back to undo a tap on this payment: itself, the other leg of a move, and copies that point at it. */
 export function remember(env: KindEnv, id: string): Before {
@@ -42,12 +43,15 @@ export function remember(env: KindEnv, id: string): Before {
   const fees = env.db.all<{ id: string }>(`SELECT id FROM transactions WHERE deleted = 0 AND source = '${FEE_SOURCE}' AND paired_with IN (?, ?)`, [id, other[0] ?? id]).map((r) => r.id);
   return [id, ...other, ...copies, ...fees].flatMap((x) => {
     const r = env.engine.get("transactions", x);
-    return r ? [{ id: x, values: Object.fromEntries(FIELDS.map((f) => [f, r[f] ?? null])) }] : [];
+    return r ? [{ id: x, values: Object.fromEntries(FIELDS.map((f) => [f, r[f] ?? null])), moved: monthChoice(env.engine, x) !== null }] : [];
   });
 }
 
 export async function putBack(env: KindEnv, before: Before): Promise<void> {
   for (const b of before) {
+    // Marking a duplicate gave its chosen month to the payment it copies: take it back.
+    const keeper = env.engine.get("transactions", b.id)?.["duplicate_of"];
+    if (b.moved && b.values["duplicate_of"] === null && typeof keeper === "string" && monthChoice(env.engine, b.id) === null) await giveMonth(env.engine, keeper, b.id);
     if (b.values["label_source"] === "user") await env.engine.upsert("transactions", { id: b.id, ...b.values });
     else await clearLabel(env.engine, b.id, b.values);
   }

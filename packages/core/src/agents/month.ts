@@ -8,10 +8,10 @@
  */
 import type { SqlDb } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
-import { COUNTS_AT_ID } from "../views/flow";
 import { activityRows, monthRange, shiftMonth, type ActivityItem } from "../views/index";
 import { isMonthEnd } from "../views/month-end";
 import { istDay } from "./ledger";
+import { clearMonthChoice, setMonthChoice } from "./month-choice";
 
 export interface MonthEnv {
   db: SqlDb;
@@ -30,13 +30,13 @@ export async function countInNextMonth(env: MonthEnv, ids: readonly string[]): P
   if (!items.every((t) => t && (t.canMove || t.countsIn !== null))) throw new Error("Only a payment of the last two days of a month can count in the next one");
   for (const t of items) {
     if (!t || t.countsIn !== null) continue;
-    await env.engine.upsert("settings", { id: COUNTS_AT_ID + t.id, key: COUNTS_AT_ID + t.id, value: monthRange(t.day.slice(0, 7)).to });
+    await setMonthChoice(env.engine, t.id, monthRange(t.day.slice(0, 7)).to);
   }
 }
 
 /** Count these payments in their own month again. */
 export async function countInOwnMonth(env: MonthEnv, ids: readonly string[]): Promise<void> {
-  for (const id of ids) await env.engine.remove("settings", COUNTS_AT_ID + id);
+  for (const id of ids) await clearMonthChoice(env.engine, id);
 }
 
 function asked(db: SqlDb): { month: string; ids: string[] } {

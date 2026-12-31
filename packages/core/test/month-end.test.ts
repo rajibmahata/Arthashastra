@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { answerMonthEnd, countInNextMonth, countInOwnMonth, monthEndQuestion } from "../src/agents/month";
-import { setKind } from "../src/agents/kind";
+import { putBack, remember, setKind } from "../src/agents/kind";
 import { markDuplicate } from "../src/agents/duplicates";
 import { ensureCategories } from "../src/agents/label";
 import { accountBalance } from "../src/agents/balances";
@@ -111,13 +111,32 @@ describe("a payment moved to the next month", () => {
     expect(spent(JAN)).toBe(0); // all or nothing
   });
 
-  it("can still be moved back after it became a move between own accounts", async () => {
+  it("counts on its own day while it is a move between own accounts, as in Accounts", async () => {
     const id = await pay("2026-12-31T10:00", 200, "spending.shopping");
     await countInNextMonth(env, [id]);
     await setKind(env, id, "own");
-    expect(transactionDetail(env.db, id)).toMatchObject({ countsIn: JAN, canMove: false });
-    await countInOwnMonth(env, [id]);
-    expect(transactionDetail(env.db, id)!.countsIn).toBeNull();
+    expect(transactionDetail(env.db, id)).toMatchObject({ countsIn: null, canMove: false });
+    expect([homeView(env.db, DEC, NOW).movedPaise, homeView(env.db, JAN, NOW).movedPaise]).toEqual([200, 0]);
+    await setKind(env, id, "expenses");
+    expect([spent(DEC), spent(JAN)]).toEqual([0, 200]);
+  });
+
+  it("does not offer the fee of a move, which belongs to its move", async () => {
+    const fee = await pay("2026-12-31T10:00", 500, "spending.fees_and_charges", { source: "move_fee" });
+    await expect(countInNextMonth(env, [fee])).rejects.toThrow("last two days");
+    expect(monthEndQuestion(env.db, NOW)).toBeNull();
+  });
+
+  it("keeps the chosen month when that record is marked as the duplicate, and undo takes it back", async () => {
+    const a = await pay("2026-12-31T10:00", 300, "spending.shopping");
+    const b = await pay("2026-12-31T10:03", 300, "spending.shopping");
+    await countInNextMonth(env, [b]);
+    const before = remember(env, b);
+    await markDuplicate(env, b, a);
+    expect([spent(DEC), spent(JAN)]).toEqual([0, 300]);
+    await putBack(env, before);
+    expect([spent(DEC), spent(JAN)]).toEqual([300, 300]);
+    expect(transactionDetail(env.db, a)!.countsIn).toBeNull();
   });
 
   it("reaches your other device, and so does moving it back", async () => {
@@ -167,5 +186,6 @@ describe("Ask", () => {
   it("explains how to move a payment, and still answers about money", () => {
     for (const q of ["How do I move a payment to next month?", "How can I count this expense in next month", "Can I mark an expense as next month"]) expect(answer(env.db, q, NOW).text).toContain("Count it in");
     expect(answer(env.db, "How much did I spend this month?", NOW).intent).toBe("spend");
+    expect(answer(env.db, "Can I put 5000 in savings this month?", NOW).intent).toBe("left");
   });
 });

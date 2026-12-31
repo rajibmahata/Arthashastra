@@ -42,7 +42,7 @@ export function plan(db: SqlDb, question: string, now: number): Plan {
   const today = istDay(new Date(now).toISOString());
   const entity = findEntity(db, question);
 
-  if (has(q, /\b(how (do|can|to|should)|can i)\b.*\b(move|count|mark|put|shift|carry)\b.*\bmonth\b/)) return { intent: "how_month_end", results: [] };
+  if (has(q, /\b(how (do|can|to|should)|can i)\b.*\b(move|count|mark|put|shift|carry)\b.*\bnext month\b/)) return { intent: "how_month_end", results: [] };
   if (has(q, /\b(due|dues|upcoming|bills? coming)\b/)) return { intent: "dues", results: [dues(db, today, 30)] };
   if (has(q, /net worth|wealth|total assets|how much (do i|am i) (have|worth)/)) return { intent: "net_worth", results: [netWorthNow(db)] };
   if (has(q, /\b(compare|versus|vs)\b|than last month/)) {
