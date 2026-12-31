@@ -3,7 +3,7 @@
 import type { LabelEnv } from "./label";
 import { labelPending } from "./label";
 import { labelCardCredits } from "./card-credits";
-import { labelCardBills } from "./card-bills";
+import { countBillsOnce, labelCardBills } from "./card-bills";
 import { applyCashTracking, cashTracking } from "./cash";
 import { markTwinMessages } from "./duplicates";
 import { notifyDue, raiseDueAlerts, type Notifier } from "./alerts";
@@ -38,6 +38,7 @@ export async function runPipeline(env: LabelEnv, notifier: Notifier, now: number
   await markTwinMessages(env); // the same message delivered twice counts once
   if (cashTracking(env.db)) await applyCashTracking(env); // ATM withdrawals are cash in hand, not spending
   const moves = await pairOwnMoves(env); // after labels: a match overrides a rule label, never your own
+  await countBillsOnce(env); // the bank and the card report one bill
   const validated = await validate(env, now);
   const recurring = await detectRecurring(env, now);
   await confirmSips(env, now);

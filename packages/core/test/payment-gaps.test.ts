@@ -198,6 +198,7 @@ describe("credits on a credit card", () => {
   });
 
   it("the card side pairs with the bank debit, and money into a bank account is still income", async () => {
+    await put({ account_id: card, amount_paise: 100, occurred_at: "2026-11-20T10:00:00+05:30" }); // what the bill pays for
     const debit = await put({ amount_paise: 1200000 });
     const credit = await put({ account_id: card, direction: "credit", amount_paise: 1200000, occurred_at: "2026-12-10T11:00:00+05:30" });
     await put({ direction: "credit", amount_paise: 777 });

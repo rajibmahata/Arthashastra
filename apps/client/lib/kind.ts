@@ -28,8 +28,8 @@ export const KINDS: Record<ListName, KindLook> = {
 export const CHOICES: Record<Kind, Pick<KindLook, "name" | "sign" | "icon">> = { ...KINDS, bill: { name: "Credit card bill", sign: "none", icon: "credit_card" } };
 
 /** What a card bill does to the totals, in plain words. */
-export const billWords = (list: ListName): string =>
-  list === "expenses" ? "A credit card bill, counted as spent" : "A credit card bill. Not counted as spent, because the purchases on the card are. It is never income";
+export const billWords = (list: ListName, there = false): string =>
+  there ? "A credit card bill. Counted as spent once, on the payment from your bank" : list === "expenses" ? "A credit card bill, counted as spent" : "A credit card bill. Not counted as spent, because the purchases on the card are. It is never income";
 
 export function amountOf(list: ListName, paise: number): string {
   const { sign } = KINDS[list];

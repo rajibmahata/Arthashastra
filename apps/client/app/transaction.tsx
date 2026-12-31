@@ -98,7 +98,7 @@ export default function Transaction() {
       {t.needsReview ? <InfoBanner tone="warning" text="The app is not sure about this one. Choose a category below" /> : null}
       {note ? <InfoBanner tone="success" text={note} /> : null}
       <CountIn key={t.id} t={t} />
-      {kindNow(t) === "bill" && !t.duplicateOf ? <CountBill spent={t.list === "expenses"} onChange={(spent) => void run(async () => { await countCardBill({ db: device.db!, engine: device.engine! }, t.id, spent); setNote(spent ? "The card bill is counted as spent" : "The card bill is not counted"); device.refresh(); })} /> : null}
+      {kindNow(t) === "bill" && !t.duplicateOf ? <CountBill spent={t.list === "expenses" || t.pairedWith?.counted === true} there={t.pairedWith?.counted === true} onChange={(spent) => void run(async () => { await countCardBill({ db: device.db!, engine: device.engine! }, t.id, spent); setNote(spent ? "The card bill is counted as spent" : "The card bill is not counted"); device.refresh(); })} /> : null}
       <SectionHeader title="How it was labelled" />
       <Card>
         <View className="flex-row items-center gap-4">
@@ -157,9 +157,9 @@ export default function Transaction() {
       <MoveSide t={t} onDone={(name) => setNote(`Linked with ${name}`)} />
       {t.pairedWith ? (
         <Card>
-          <Text variant="title-md">Moved between your own accounts</Text>
+          <Text variant="title-md">{t.pairedWith.counted ? "Paid from your own account" : "Moved between your own accounts"}</Text>
           <Text variant="body-md" className="mt-1 text-on-surface-variant">
-            {t.direction === "debit" ? "Received in" : "Sent from"} {t.pairedWith.account ?? "another account of yours"} on {formatDay(t.pairedWith.day, true)}. This is not spending and not income.{t.pairedWith.named ? " You named this account. When its bank reports the money too, it is joined and not counted twice." : ""}
+            {t.direction === "debit" ? "Received in" : "Sent from"} {t.pairedWith.account ?? "another account of yours"} on {formatDay(t.pairedWith.day, true)}. {t.pairedWith.counted ? "The bill is counted once, on that payment." : "This is not spending and not income."}{t.pairedWith.named ? " You named this account. When its bank reports the money too, it is joined and not counted twice." : ""}
           </Text>
           <View className="mt-3 self-start">
             <SecondaryButton
