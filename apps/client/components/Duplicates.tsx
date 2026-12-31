@@ -48,7 +48,7 @@ function Side({ title, p }: { title: string; p: SuspectSide }) {
   );
 }
 
-type Step = { s: Suspect; answer: "copy" | "real"; saved: boolean };
+type Step = { s: Suspect; answer: "copy" | "real"; saved: boolean; /** How many were asked about, so the card keeps its size while it saves. */ asked: number };
 
 /** Asks about one likely duplicate at a time, or about all of them in one list. Nothing changes until you answer. */
 export function SuspectCard({ suspects }: { suspects: readonly Suspect[] }) {
@@ -61,12 +61,13 @@ export function SuspectCard({ suspects }: { suspects: readonly Suspect[] }) {
   const [all, setAll] = useState(false);
   // The pair you answered stays on screen until its result was shown, although the list has already moved on.
   const s = step?.s ?? suspects[0];
+  const asked = step?.asked ?? suspects.length;
   const saving = (answer: Step["answer"]): boolean => step?.answer === answer && !step.saved;
   const saved = (answer: Step["answer"]): boolean => step?.answer === answer && step.saved;
 
   const reply = (pair: Suspect, answer: Step["answer"]): void => {
     if (!env || step || undoing) return;
-    setStep({ s: pair, answer, saved: false });
+    setStep({ s: pair, answer, saved: false, asked: suspects.length });
     setUndo([]);
     void run(async () => {
       await painted();
@@ -75,7 +76,7 @@ export function SuspectCard({ suspects }: { suspects: readonly Suspect[] }) {
       if (answer === "copy") await markAllDuplicates(env, [pair], (_, b) => void (b && steps.push(b)));
       else await keepBoth(env, pair.copy.id, pair.keep.id);
       await shown;
-      setStep({ s: pair, answer, saved: true });
+      setStep({ s: pair, answer, saved: true, asked: suspects.length });
       setUndo(steps);
       device.refresh();
       await seen(SAVED_MS);
@@ -145,7 +146,7 @@ export function SuspectCard({ suspects }: { suspects: readonly Suspect[] }) {
               {saving("real") ? "Keeping both" : saved("real") ? "Both are counted" : "No, both are real"}
             </Text>
           </Pressable>
-          {suspects.length > 1 && !step ? <SecondaryButton icon="content_copy" label={`Mark all ${suspects.length} duplicates`} onPress={() => setAll(true)} /> : null}
+          {asked > 1 ? <SecondaryButton icon="content_copy" disabled={step !== null} label={`Mark all ${asked} duplicates`} onPress={() => setAll(true)} /> : null}
         </View>
       ) : null}
       {all ? <MarkAllSheet suspects={suspects} onClose={() => setAll(false)} onMarked={setUndo} /> : null}
