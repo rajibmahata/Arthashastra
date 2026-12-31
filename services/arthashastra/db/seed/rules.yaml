@@ -4,7 +4,7 @@
 # paise, bounds inclusive. own_payment_id_kind is the payee, never the instrument used to pay.
 # field "text" is the narration in upper case with single spaces; regexes use word boundaries
 # so that EMI does not match PREMIUM. Keys are permanent. Bump version when anything changes.
-version: 3
+version: 4
 rules:
   - key: sys.own.card_bill
     layer: ownership
@@ -220,6 +220,32 @@ rules:
           - all:
               - {op: regex, field: text, value: '\bPREMIUM\b'}
               - {op: eq, field: directory_match, value: false}
+
+  # Oil companies sell cooking gas and petrol under one name. Paid to the company itself, an amount
+  # in the price range of a home cylinder that is not a round petrol amount is a cylinder. A pump
+  # named in the text, a card swipe and everything else stays fuel (merchant directory).
+  # The range follows the 14.2 kg price: check it when prices move a lot.
+  - key: sys.bills.cooking_gas
+    layer: structural
+    priority: 820
+    flow_type: spending
+    category: spending.bills_and_utilities
+    all:
+      - {op: direction, value: debit}
+      - {op: mode_in, value: [upi, bill, ecom]}
+      - {op: regex, field: text, value: '\b(INDIAN ?OIL|IOCL|BHARAT PETROLEUM|BPCL|HINDUSTAN PETROLEUM|HPCL)\b'}
+      - not: {op: regex, field: text, value: '\b(PETROL|DIESEL|FUELS?|PUMP|FILLING|SERVICE STATION|FASTAG)\b'}
+      - {op: amount_between, value: [80001, 124999]}
+      - not:
+          any:
+            - {op: amount_between, value: [85000, 85000]}
+            - {op: amount_between, value: [90000, 90000]}
+            - {op: amount_between, value: [95000, 95000]}
+            - {op: amount_between, value: [100000, 100000]}
+            - {op: amount_between, value: [105000, 105000]}
+            - {op: amount_between, value: [110000, 110000]}
+            - {op: amount_between, value: [115000, 115000]}
+            - {op: amount_between, value: [120000, 120000]}
 
   - key: sys.transfer.person
     layer: structural
