@@ -1,4 +1,4 @@
-# 026 A card bill counts once, and counts when its purchases are missing
+# 027 A card bill counts once, and counts when its purchases are missing
 
 Date: 2026-12-31 (CR-086). Refines decisions 022 and 024.
 

@@ -27,7 +27,7 @@ The side of a payment decides whether it counts; the category only explains it. 
 
 **Credit card bill is one choice on screen and two categories inside (CR-081, decision 024).** `spending.credit_card_bill` counts as spending. `own_move.credit_card_bill` counts nowhere, because the purchases on the card do. `cardBillCategory` picks the one that fits, and the payment has a button to say otherwise. Neither is ever income. A credit you label by hand with a spending category is an expense: the app read the message the wrong way round.
 
-**When it counts (CR-086, decision 026).** The purchases decide, not the card: with a purchase of that card in the 62 days before the bill it is not counted, otherwise it is an expense (rule `spending.card_bill_no_purchases`). The messages of the bank and of the card about one bill are linked and count once, on the bank side. `countBillsOnce` in `card-bills.ts` works this out on each run and never changes a label of yours.
+**When it counts (CR-086, decision 027).** The purchases decide, not the card: with a purchase of that card in the 62 days before the bill it is not counted, otherwise it is an expense (rule `spending.card_bill_no_purchases`). The messages of the bank and of the card about one bill are linked and count once, on the bank side. `countBillsOnce` in `card-bills.ts` works this out on each run and never changes a label of yours.
 
 Level 3 = merchant or instrument, created automatically.
 

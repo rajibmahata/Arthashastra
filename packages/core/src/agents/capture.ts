@@ -10,8 +10,9 @@ import { sha256Hex } from "../crypto/index";
 import type { SqlDb } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 import { accountFor, recordParsed, refreshParsed } from "./ledger";
-import { noteBalance } from "./balances";
-import { readBalance } from "../sms/parse";
+import { askedAccount, noteBalance } from "./balances";
+import { markIfAlert } from "./not-payment";
+import { balanceWithoutAccount, readBalances } from "../sms/parse";
 import { SMS_BATCH, type ProcessApi, type SmsResult } from "./process-api";
 import { bankHeader, headerCode, isOtp, isScam } from "./sms-filter";
 
@@ -89,16 +90,21 @@ interface Item {
   header: string;
 }
 
-/** "Available balance is Rs X" moves no money, but it says what the account holds at that moment. */
+/** "Available balance is Rs X" moves no money, but it says what each account holds at that moment. */
 async function keepBalance(env: CaptureEnv, item: Item): Promise<void> {
-  const told = readBalance(item.message.body);
-  if (!told) return;
-  const account = await accountFor(
-    env,
-    { amount_paise: 0, direction: "credit", mode: "other", account_last4: told.last4, account_kind: "bank", counterparty_raw: null, ref_no: null, balance_after_paise: told.paise, occurred_at: item.at, codes: [] },
-    item.header,
-  );
-  if (account !== null) await noteBalance(env, account, told.paise, item.at);
+  const { body } = item.message;
+  for (const told of readBalances(body)) {
+    const account = await accountFor(
+      env,
+      { amount_paise: 0, direction: "credit", mode: "other", account_last4: told.last4, account_kind: "bank", counterparty_raw: null, ref_no: null, balance_after_paise: told.paise, occurred_at: item.at, codes: [] },
+      item.header,
+    );
+    if (account !== null) await noteBalance(env, account, told.paise, item.at);
+  }
+  // Some banks leave the account out of the reply. It is taken only as the answer to a check you just asked for.
+  const bare = balanceWithoutAccount(body);
+  const asked = bare === null ? null : askedAccount(env.db, item.header, item.at);
+  if (asked !== null) await noteBalance(env, asked, bare!, item.at);
 }
 
 async function apply(env: CaptureEnv, items: Item[], results: SmsResult[], report: CaptureReport, retry: boolean): Promise<void> {
@@ -236,7 +242,8 @@ export async function rereadSms(env: CaptureEnv, messages: SmsMessage[], handled
     for (const [i, item] of chunk.entries()) {
       const r = byIndex.get(i);
       const id = transactionOf(env.db, item.hash);
-      if (r?.status === "parsed" && r.transaction && id !== null && (await refreshParsed(env, id, r.transaction, item.header))) report.updated += 1;
+      if (r?.status === "ignored" && id !== null && (await markIfAlert(env, id))) report.updated += 1; // saved by an older reader
+      else if (r?.status === "parsed" && r.transaction && id !== null && (await refreshParsed(env, id, r.transaction, item.header))) report.updated += 1;
       else report.known += 1;
     }
   }

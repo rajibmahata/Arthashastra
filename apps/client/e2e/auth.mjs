@@ -93,6 +93,8 @@ const demo = process.env.E2E_DEMO === "1";
 const tab = async (name, title) => {
   await page.getByRole("tab", { name, exact: true }).click();
   await (title === "Home" ? home() : heading(title));
+  // For an instant both tabs are on the page. A click on what every tab has, such as the avatar, needs the old one gone.
+  await page.getByRole("button", { name: /^Account .*, menu$/ }).nth(1).waitFor({ state: "detached" });
 };
 const TABS = [["Home", "Home"], ["Activity", "Activity"], ["Recurring", "Recurring radar"], ["Wealth", "Wealth"], ["Ask", "Ask"]];
 const text = (t) => wait(page.getByText(t).first(), `text "${t}"`);
@@ -181,12 +183,20 @@ async function uploadFlow() {
   await fill("Last 4 digits", "12345678"); // only 4 digits are kept
   await press("Save account");
   await text("xx1234");
-  await fill("Add a UPI ID", "not-a-upi");
+  await press("Add a UPI ID");
+  await fill("New UPI ID", "not-a-upi");
   await press("Add UPI ID");
   await text("looks like name@bank");
-  await fill("Add a UPI ID", "asha@demobank");
+  await fill("New UPI ID", "asha@demobank");
   await press("Add UPI ID");
   await text("as***@demobank");
+  // A detail is changed where it stands (CR-088).
+  await page.getByRole("button", { name: /^Nickname/ }).click();
+  await fill("Nickname", "Salary 1234567890");
+  await press("Save");
+  await text("Do not type an account number here");
+  await check("accounts-editing");
+  await press("Cancel");
   await check("accounts");
   await back();
   await heading("Sources and security");
@@ -579,6 +589,8 @@ try {
     await text("Is this one payment, sent twice?");
     await check("duplicate-question");
     await page.getByRole("checkbox", { name: /is a duplicate/ }).first().click();
+    await page.getByRole("checkbox", { name: /is a duplicate/, checked: true }).first().waitFor({ timeout: 5000 }); // the tick is seen
+    await text("Marked. The payment is counted once");
     await text("It is counted once now");
     await text("Duplicate, not counted");
     await check("duplicate-marked");
@@ -594,10 +606,48 @@ try {
     await page.emulateMedia({ colorScheme: "light" });
     await page.getByRole("checkbox", { name: /Corner Cafe .* is a duplicate/ }).first().click(); // take the tick back
     await page.getByText("Duplicate, not counted").waitFor({ state: "detached" });
+    await press("Mark all 2 duplicates"); // the rest in one go, and back again
+    await heading("Mark all duplicates");
+    await page.waitForTimeout(400);
+    await check("duplicates-mark-all");
+    await press("Mark 2 as duplicates");
+    await text("2 payments marked as duplicates");
+    await check("duplicates-all-marked");
+    await press("Undo all");
+    await text("Is this one payment, sent twice?");
     await press("Select duplicates");
     await page.getByRole("checkbox", { name: /Cafe Mira .* is a duplicate/ }).first().click();
     await text("No other payment of this amount");
     await press("Done");
+    await tab("Home", "Home");
+  });
+  await step("not a payment, and a payee name you can change (CR-083, CR-084)", async () => {
+    if (!demo) return;
+    const popup = page.getByRole("dialog");
+    await tab("Activity", "Activity");
+    await page.getByRole("button", { name: /^Cafe Mira/ }).first().click();
+    await popup.getByRole("checkbox", { name: "Not a payment", exact: true }).click();
+    await popup.getByText("Not a payment. It is not counted anywhere").waitFor();
+    if (await popup.getByText("What is this payment?").count()) throw new Error("a message that is not a payment still asks what it is");
+    await page.waitForTimeout(400); // the popup has finished sliding in
+    await check("not-payment-popup");
+    await popup.getByRole("button", { name: "Close" }).last().click();
+    await text("Not a payment, not counted");
+    await check("not-payment-list");
+    await page.getByRole("button", { name: /^Cafe Mira.*Not a payment/ }).first().click();
+    await popup.getByRole("checkbox", { name: "Not a payment", exact: true }).click();
+    await popup.getByText("What is this payment?").waitFor();
+    await popup.getByRole("button", { name: "Change the name", exact: true }).click();
+    await popup.getByLabel("Name of the payee", { exact: true }).fill("Mira Coffee House");
+    await check("payee-name-popup");
+    await popup.getByRole("button", { name: "Save name", exact: true }).click();
+    await popup.getByRole("heading", { name: "Mira Coffee House" }).waitFor();
+    await popup.getByRole("button", { name: "Change the name", exact: true }).click();
+    await popup.getByLabel("Name of the payee", { exact: true }).fill("Cafe Mira");
+    await popup.getByRole("button", { name: "Save name", exact: true }).click();
+    await popup.getByRole("heading", { name: "Cafe Mira" }).waitFor();
+    await popup.getByRole("button", { name: "Close" }).last().click();
+    await page.getByText("Not a payment, not counted").waitFor({ state: "detached" });
     await tab("Home", "Home");
   });
   await step("a payment of the month end counts in the next month (CR-080)", async () => {
@@ -623,6 +673,49 @@ try {
     await page.getByRole("button", { name: "Next month", exact: true }).click();
     await tab("Home", "Home");
   });
+  await step("a day picked in the calendar narrows Activity to that day (CR-089)", async () => {
+    if (!demo) return;
+    const named = (name) => page.getByRole("button", { name, exact: true });
+    await tab("Activity", "Activity");
+    await named("Date, pick a day").click();
+    for (const scheme of ["dark", "light"]) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.waitForTimeout(400);
+      await check(`day-calendar-${scheme}`);
+    }
+    await named("Previous month").last().click();
+    await named("Monday, 30 November, has payments").click();
+    await text("Monday, 30 November");
+    const names = await page.getByRole("button", { name: /^(Garden Nursery|Studio Client|Corner Cafe|Cafe Mira)/ }).count();
+    if (names !== 2) throw new Error(`30 November lists ${names} of these payments, not 2`);
+    for (const scheme of ["dark", "light"]) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.waitForTimeout(150);
+      await check(`day-picked-${scheme}`);
+    }
+    // The totals of the day open the payments of the day, and back returns to the day.
+    await page.getByRole("button", { name: /^Money in/ }).click();
+    await heading("Income");
+    await page.goBack();
+    await text("Monday, 30 November");
+    await page.getByRole("radio", { name: "Investments", exact: true }).click();
+    await text("Nothing here on 30 Nov. Try another day or filter.");
+    await page.getByRole("radio", { name: "All", exact: true }).click();
+    await named("Show the whole month").click();
+    await page.getByText("Monday, 30 November").waitFor({ state: "detached" });
+    await page.getByText(/^[1-9]\d transactions$/).waitFor();
+    // A phone as small as 320 px wide and 568 px high still holds the whole calendar.
+    await page.setViewportSize({ width: 320, height: 568 });
+    await named("Date, pick a day").click();
+    await page.waitForTimeout(400);
+    const box = await named("Whole month").boundingBox();
+    if (!box || box.y + box.height > 568 || box.x + box.width > 320) throw new Error(`the calendar does not fit: ${JSON.stringify(box)}`);
+    await check("day-calendar-small");
+    await named("Whole month").click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await named("Next month").click();
+    await tab("Home", "Home");
+  });
   await step("moves name their other account, cards show what is owed, lent money is apart, recurring entries open (CR-079)", async () => {
     if (!demo) return;
     const popup = page.getByRole("dialog");
@@ -641,13 +734,44 @@ try {
     await heading("Accounts and UPI IDs");
     await addAccount("Bank account", "Second Bank", "5678", "Balance now in rupees (optional)", "20000");
     await addAccount("Credit card", "Demo Card", "9999", "Owed now in rupees (optional)", "12000");
-    await text("Owed −₹12,000");
-    await page.getByRole("button", { name: "Change or delete", exact: true }).nth(1).click();
-    await text("Owed on this card");
-    await page.waitForTimeout(400); // the popup has finished sliding in
+    await text("−₹12,000 owed on cards");
+    await press("Set what is owed");
+    await page.getByLabel("Owed now in rupees", { exact: true }).waitFor();
     await check("card-owed-editor");
-    await closePopup();
+    await press("Cancel");
     await check("accounts-owed");
+    // Check balance: the number of a bank on the list, the page of one without a number, advice for an unknown one (CR-088)
+    const cardOf = (last4) => page.getByRole("button", { name: new RegExp(`^Last 4 digits\\s*${last4}$`) }).locator("xpath=ancestor::*[.//*[text()='Check balance']][1]");
+    const setBank = async (last4, from, to) => {
+      await cardOf(last4).getByRole("button", { name: new RegExp(`^Bank or wallet\\s*${from}$`) }).click();
+      await fill("Bank or wallet name", to);
+      await press("Save");
+      await page.getByRole("button", { name: new RegExp(`^Bank or wallet\\s*${to}$`) }).waitFor();
+    };
+    const ask = (last4) => cardOf(last4).getByRole("button", { name: "Check balance", exact: true }).click();
+    await ask("5678");
+    await text("This bank is not on our list yet");
+    await closePopup();
+    await setBank("5678", "Second Bank", "Canara Bank");
+    await ask("5678");
+    await text("We could not confirm a balance number on the Canara Bank website");
+    await page.waitForTimeout(400);
+    await check("balance-no-number");
+    await closePopup();
+    await setBank("5678", "Canara Bank", "SBI");
+    await ask("5678");
+    await text("Give a missed call");
+    await text("92237 66666");
+    await page.waitForTimeout(400);
+    await check("balance-ways");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await check("balance-ways-dark");
+    await press("Type the balance");
+    await fill("Balance now in rupees", "20000");
+    await press("Save balance");
+    await check("accounts-dark");
+    await page.emulateMedia({ colorScheme: "light" });
+    await setBank("5678", "SBI", "Second Bank");
     await back();
     await back();
 

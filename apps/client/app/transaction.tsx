@@ -9,15 +9,15 @@ import { unpairOwnMove } from "@arthashastra/core/src/agents/own-moves";
 import { duplicateCandidates, markDuplicate, unmarkDuplicate } from "@arthashastra/core/src/agents/duplicates";
 import { previewRemember } from "@arthashastra/core/src/agents/rules";
 import { categoryOptions, transactionDetail } from "@arthashastra/core/src/views/index";
-import { Card, CountBill, CountIn, EmptyState, FormError, Hero, HeroChip, IconTile, InfoBanner, MoveSide, PrimaryButton, SecondaryButton, SectionHeader, ShareRing, Sheet, Skeleton, SubScreen, Text, TextField, ToggleRow } from "../components";
+import { Card, CountBill, CountIn, EmptyState, FormError, Hero, HeroChip, IconTile, InfoBanner, MoveSide, NotPayment, PayeeName, PrimaryButton, SecondaryButton, SectionHeader, ShareRing, Sheet, Skeleton, SubScreen, Text, TextField, ToggleRow } from "../components";
 import { useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
+import { SOURCE_NAME } from "../lib/activity";
 import { formatDay, formatINR } from "../lib/format";
 import { categoryLook } from "../lib/categoryIcon";
 import { amountOf, CHOICES } from "../lib/kind";
 import { backTarget } from "../lib/nav";
 
-const SOURCE_NAME: Record<string, string> = { sms: "bank message", statement: "statement", manual: "added by you", excel: "Excel tracker" };
 const LIST_WORDS = { expenses: "Expenses", investments: "Investments", income: "Income", own: "Own", lent: "All", refund: "All" } as const;
 
 /** Shown once, under Spending. Whether it counts is worked out when it is saved. */
@@ -56,6 +56,7 @@ export default function Transaction() {
   if (!t) return <SubScreen title="Transaction" back={back}><Skeleton height={160} /><Skeleton height={96} /></SubScreen>;
 
   const preview = chosen && remember && device.env ? previewRemember(device.env, t.id, chosen) : null;
+  const autopay = device.env ? previewRemember(device.env, t.id, chosen ?? OTHER_INVESTMENT).autopay : false;
   const nameOf = (key: string) => options?.find((o) => o.key === key)?.name ?? "";
   const typedName = chosen === OTHER_INVESTMENT ? ownName.replace(/\s+/g, " ").trim() : "";
   const chosenName = typedName || (chosen ? nameOf(chosen) : "");
@@ -73,7 +74,7 @@ export default function Transaction() {
       setOwnName("");
       device.refresh();
       const parts = [`Saved as ${chosenName}. It now shows in ${list} in Activity${saved.startsWith("own_move.credit") ? " and is not counted as spent, because the purchases on the card are" : ""}`];
-      if (remember && r.relabelled > 0) parts.push(`${r.relabelled} earlier ${r.relabelled === 1 ? "payment" : "payments"} to ${t.payee} ${r.relabelled === 1 ? "was" : "were"} labelled the same way`);
+      if (remember && r.relabelled > 0) parts.push(`${r.relabelled} earlier ${r.relabelled === 1 ? "payment" : "payments"} ${autopay ? "of the same amount" : `to ${t.payee}`} ${r.relabelled === 1 ? "was" : "were"} labelled the same way`);
       if (r.learned > 0) parts.push(`the app learned from it and labelled ${r.learned} more waiting for a label`);
       setNote(parts.join(", "));
     });
@@ -97,8 +98,10 @@ export default function Transaction() {
       </Hero>
       {t.needsReview ? <InfoBanner tone="warning" text="The app is not sure about this one. Choose a category below" /> : null}
       {note ? <InfoBanner tone="success" text={note} /> : null}
+      {t.notPayment ? <InfoBanner tone="info" text="Not a payment. It is not counted anywhere" /> : null}
+      <PayeeName key={`payee-${t.id}`} t={t} />
       <CountIn key={t.id} t={t} />
-      {kindNow(t) === "bill" && !t.duplicateOf ? <CountBill spent={t.list === "expenses" || t.pairedWith?.counted === true} there={t.pairedWith?.counted === true} onChange={(spent) => void run(async () => { await countCardBill({ db: device.db!, engine: device.engine! }, t.id, spent); setNote(spent ? "The card bill is counted as spent" : "The card bill is not counted"); device.refresh(); })} /> : null}
+      {kindNow(t) === "bill" && !t.duplicateOf && !t.notPayment ? <CountBill spent={t.list === "expenses" || t.pairedWith?.counted === true} there={t.pairedWith?.counted === true} onChange={(spent) => void run(async () => { await countCardBill({ db: device.db!, engine: device.engine! }, t.id, spent); setNote(spent ? "The card bill is counted as spent" : "The card bill is not counted"); device.refresh(); })} /> : null}
       <SectionHeader title="How it was labelled" />
       <Card>
         <View className="flex-row items-center gap-4">
@@ -154,7 +157,8 @@ export default function Transaction() {
           ))}
         </Card>
       ) : null}
-      <MoveSide t={t} onDone={(name) => setNote(`Linked with ${name}`)} />
+      {t.duplicateOf ? null : <NotPayment id={t.id} on={t.notPayment} onChange={() => setNote(null)} />}
+      {t.notPayment ? null : <MoveSide t={t} onDone={(name) => setNote(`Linked with ${name}`)} />}
       {t.pairedWith ? (
         <Card>
           <Text variant="title-md">{t.pairedWith.counted ? "Paid from your own account" : "Moved between your own accounts"}</Text>
@@ -197,7 +201,7 @@ export default function Transaction() {
           ))}
         </Card>
       ) : null}
-      {!t.duplicateOf && maybeSame && maybeSame.length > 0 ? (
+      {!t.duplicateOf && !t.notPayment && maybeSame && maybeSame.length > 0 ? (
         <Card>
           <Text variant="title-md">Seen twice?</Text>
           <Text variant="body-md" className="mt-1 text-on-surface-variant">
@@ -216,7 +220,7 @@ export default function Transaction() {
           ))}
         </Card>
       ) : null}
-      <PrimaryButton label={t.categoryName ? "Change category" : "Choose a category"} onPress={() => setPick(true)} />
+      {t.notPayment ? null : <PrimaryButton label={t.categoryName ? "Change category" : "Choose a category"} onPress={() => setPick(true)} />}
       <FormError message={error} />
       <Card>
         <TextField label="Notes" value={notes ?? t.notes} onChangeText={setNotes} multiline placeholder="Add a note" />
@@ -232,7 +236,7 @@ export default function Transaction() {
         {suggestion && suggestion.category !== t.categoryKey && nameOf(suggestion.category) ? (
           <InfoBanner tone="info" text={`From what you taught it, this looks like ${nameOf(suggestion.category)}. Tap it below to use it`} />
         ) : null}
-        <ToggleRow icon="sync" title={`Remember for ${t.payee}`} sub="Label this and every other payment to this payee the same way" value={remember} onChange={setRemember} />
+        <ToggleRow icon="sync" title={autopay ? "Remember for this automatic debit" : `Remember for ${t.payee}`} sub={autopay ? `The bank does not say who it goes to. Every debit of ${formatINR(t.amountPaise)} from this account gets the same label, other amounts do not` : "Label this and every other payment to this payee the same way"} value={remember} onChange={setRemember} />
         {groups.map((g) => (
           <View key={g} className="py-1">
             <Text variant="label-md" className="text-on-surface-variant">
@@ -264,7 +268,7 @@ export default function Transaction() {
               tone="info"
               text={
                 preview
-                  ? `This will label this payment ${chosenName}, and make a rule: ${preview.willChange} other ${preview.willChange === 1 ? "payment" : "payments"} to ${preview.payee ?? "this payee"} will change${preview.stay > 0 ? `, ${preview.stay} you labelled yourself will stay` : ""}. Future ones will follow it`
+                  ? `This will label this payment ${chosenName}, and make a rule: ${preview.willChange} other ${preview.willChange === 1 ? "payment" : "payments"} ${preview.autopay ? "of the same amount from this account" : `to ${preview.payee ?? "this payee"}`} will change${preview.stay > 0 ? `, ${preview.stay} you labelled yourself will stay` : ""}. Future ones will follow it`
                   : `This will label only this payment ${chosenName}`
               }
             />

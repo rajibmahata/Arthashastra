@@ -52,6 +52,21 @@ export async function updateAccount(env: AccountEnv, id: string, changes: Accoun
   await env.engine.upsert("accounts", patch);
 }
 
+const UPI = /^[a-z0-9._-]{2,}@[a-z0-9]{2,}$/;
+
+/** Add a UPI ID to an account, or change one (give its id). */
+export async function saveUpiId(env: AccountEnv, accountId: string, typed: string, id?: string): Promise<void> {
+  const value = typed.trim().toLowerCase();
+  if (!UPI.test(value)) throw new Error("A UPI ID looks like name@bank");
+  const same = env.db.all<{ id: string }>("SELECT id FROM payment_ids WHERE deleted = 0 AND kind = 'upi' AND value = ?", [value]);
+  if (same.some((r) => r.id !== id)) throw new Error("This UPI ID is already added");
+  await env.engine.upsert("payment_ids", { ...(id ? { id } : {}), account_id: accountId, kind: "upi", value });
+}
+
+export async function removeUpiId(env: AccountEnv, id: string): Promise<void> {
+  await env.engine.remove("payment_ids", id);
+}
+
 /** Delete an account. Its transactions stay, without an account. */
 export async function deleteAccount(env: AccountEnv, id: string): Promise<void> {
   const account = env.engine.get("accounts", id);

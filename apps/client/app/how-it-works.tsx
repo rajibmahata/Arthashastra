@@ -56,6 +56,7 @@ const SECTIONS: { title: string; steps: string[] }[] = [
     steps: [
       "Home shows what came in, what went out and what is left this month.",
       "Activity lists every transaction. Tap one to see what it is and change it. Every label says how it was decided.",
+      "Looking for one day? Tap Date at the top of Activity and pick it in the calendar. A dot marks the days with payments. Tap the cross to see the whole month again.",
       "Recurring shows EMIs, rent, bills, subscriptions and SIPs that repeat, and what is due soon. Tap one to change it or to say you paid it, or add one yourself.",
       "Wealth shows what you own and what you owe, with a total for each part and a graph of both. Credit cards and loans are liabilities: they have a minus and are taken away from your net worth.",
       "In Activity, tap a payment and say what it is in one tap: Expense and what it was for, Credit card bill, Income, Own account and more. A credit card bill is never income. When the purchases on the card are in the app, the bill is not counted a second time. You can change that on the payment.",

@@ -24,7 +24,12 @@ def bodies() -> list[tuple[str, str]]:
     corpus = importlib.import_module("tests.unit.test_sms_bank_corpus")
     for case in corpus.CASES:
         found[str(case[1])] = corpus.RECEIVED.isoformat()
-    for name in ("test_sms_parse_cases", "test_sms_payee_fallbacks", "test_sms_bank_corpus"):
+    for name in (
+        "test_sms_parse_cases",
+        "test_sms_payee_fallbacks",
+        "test_sms_bank_corpus",
+        "test_sms_autopay_and_payee",
+    ):
         module = importlib.import_module(f"tests.unit.{name}")
         for fn in vars(module).values():
             for mark in getattr(fn, "pytestmark", []):

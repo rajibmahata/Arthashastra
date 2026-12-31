@@ -21,6 +21,7 @@ const NAMES = [
   "android", "dns", "laptop_mac", "block", "cancel", "phone_locked", "science", "open_in_new", "keyboard_arrow_up", "chat", "radio_button_unchecked",
   "phonelink_lock", "sms_failed", "shop", "menu_book",
   "directions_car", "ecg_heart", "school", "movie", "redeem", "arrow_outward",
+  "call", "call_missed", "alternate_email", "undo",
 ];
 // Names the Stitch screens use that the package calls something else.
 const FILES = { auto_awesome: "stars", expand_more: "keyboard_arrow_down", backup: "cloud_upload", smartphone: "mobile", phonelink_lock: "mobile_lock_portrait", sms_failed: "chat_error" };
