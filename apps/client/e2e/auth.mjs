@@ -581,6 +581,8 @@ try {
     await text("Is this one payment, sent twice?");
     await check("duplicate-question");
     await page.getByRole("checkbox", { name: /is a duplicate/ }).first().click();
+    await page.getByRole("checkbox", { name: /is a duplicate/, checked: true }).first().waitFor({ timeout: 5000 }); // the tick is seen
+    await text("Marked. The payment is counted once");
     await text("It is counted once now");
     await text("Duplicate, not counted");
     await check("duplicate-marked");
@@ -596,10 +598,48 @@ try {
     await page.emulateMedia({ colorScheme: "light" });
     await page.getByRole("checkbox", { name: /Corner Cafe .* is a duplicate/ }).first().click(); // take the tick back
     await page.getByText("Duplicate, not counted").waitFor({ state: "detached" });
+    await press("Mark all 2 duplicates"); // the rest in one go, and back again
+    await heading("Mark all duplicates");
+    await page.waitForTimeout(400);
+    await check("duplicates-mark-all");
+    await press("Mark 2 as duplicates");
+    await text("2 payments marked as duplicates");
+    await check("duplicates-all-marked");
+    await press("Undo all");
+    await text("Is this one payment, sent twice?");
     await press("Select duplicates");
     await page.getByRole("checkbox", { name: /Cafe Mira .* is a duplicate/ }).first().click();
     await text("No other payment of this amount");
     await press("Done");
+    await tab("Home", "Home");
+  });
+  await step("not a payment, and a payee name you can change (CR-083, CR-084)", async () => {
+    if (!demo) return;
+    const popup = page.getByRole("dialog");
+    await tab("Activity", "Activity");
+    await page.getByRole("button", { name: /^Cafe Mira/ }).first().click();
+    await popup.getByRole("checkbox", { name: "Not a payment", exact: true }).click();
+    await popup.getByText("Not a payment. It is not counted anywhere").waitFor();
+    if (await popup.getByText("What is this payment?").count()) throw new Error("a message that is not a payment still asks what it is");
+    await page.waitForTimeout(400); // the popup has finished sliding in
+    await check("not-payment-popup");
+    await popup.getByRole("button", { name: "Close" }).last().click();
+    await text("Not a payment, not counted");
+    await check("not-payment-list");
+    await page.getByRole("button", { name: /^Cafe Mira.*Not a payment/ }).first().click();
+    await popup.getByRole("checkbox", { name: "Not a payment", exact: true }).click();
+    await popup.getByText("What is this payment?").waitFor();
+    await popup.getByRole("button", { name: "Change the name", exact: true }).click();
+    await popup.getByLabel("Name of the payee", { exact: true }).fill("Mira Coffee House");
+    await check("payee-name-popup");
+    await popup.getByRole("button", { name: "Save name", exact: true }).click();
+    await popup.getByRole("heading", { name: "Mira Coffee House" }).waitFor();
+    await popup.getByRole("button", { name: "Change the name", exact: true }).click();
+    await popup.getByLabel("Name of the payee", { exact: true }).fill("Cafe Mira");
+    await popup.getByRole("button", { name: "Save name", exact: true }).click();
+    await popup.getByRole("heading", { name: "Cafe Mira" }).waitFor();
+    await popup.getByRole("button", { name: "Close" }).last().click();
+    await page.getByText("Not a payment, not counted").waitFor({ state: "detached" });
     await tab("Home", "Home");
   });
   await step("a payment of the month end counts in the next month (CR-080)", async () => {

@@ -49,10 +49,10 @@ export default function Activity() {
     const { from, to } = day ? dayRange(day) : monthRange(month);
     return flowTotals(db, from, to);
   }, [month, day]);
-  const { data: suspects } = useView((db) => suspectedDuplicates(db));
+  const { data: suspects } = useView((db) => suspectedDuplicates(db, Infinity));
   const more = (found?.length ?? 0) > limit;
   const rows = more ? found!.slice(0, limit) : found;
-  const inMonth = (rows ?? []).filter((t) => !t.duplicate && (everything || !movedAway(t, month)));
+  const inMonth = (rows ?? []).filter((t) => !t.duplicate && !t.notPayment && (everything || !movedAway(t, month)));
   const counted = inMonth.length;
   // A payment moved to next month can be looked at before that month begins.
   const lastMonth = newest && newest > today.slice(0, 7) ? newest : today.slice(0, 7);
