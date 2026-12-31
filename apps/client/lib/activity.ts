@@ -1,6 +1,8 @@
 import type { ActivityItem } from "@arthashastra/core/src/views/index";
 import { formatDay } from "./format";
 
+export const SOURCE_NAME: Record<string, string> = { sms: "bank message", statement: "statement", manual: "added by you", excel: "Excel tracker" };
+
 export interface ActivityDay {
   day: string;
   /** Set for the group of payments moved into the month shown: the month they came from. */

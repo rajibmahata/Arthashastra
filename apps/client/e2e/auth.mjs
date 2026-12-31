@@ -579,6 +579,8 @@ try {
     await text("Is this one payment, sent twice?");
     await check("duplicate-question");
     await page.getByRole("checkbox", { name: /is a duplicate/ }).first().click();
+    await page.getByRole("checkbox", { name: /is a duplicate/, checked: true }).first().waitFor({ timeout: 5000 }); // the tick is seen
+    await text("Marked. The payment is counted once");
     await text("It is counted once now");
     await text("Duplicate, not counted");
     await check("duplicate-marked");
@@ -594,6 +596,15 @@ try {
     await page.emulateMedia({ colorScheme: "light" });
     await page.getByRole("checkbox", { name: /Corner Cafe .* is a duplicate/ }).first().click(); // take the tick back
     await page.getByText("Duplicate, not counted").waitFor({ state: "detached" });
+    await press("Mark all 2 duplicates"); // the rest in one go, and back again
+    await heading("Mark all duplicates");
+    await page.waitForTimeout(400);
+    await check("duplicates-mark-all");
+    await press("Mark 2 as duplicates");
+    await text("2 payments marked as duplicates");
+    await check("duplicates-all-marked");
+    await press("Undo all");
+    await text("Is this one payment, sent twice?");
     await press("Select duplicates");
     await page.getByRole("checkbox", { name: /Cafe Mira .* is a duplicate/ }).first().click();
     await text("No other payment of this amount");

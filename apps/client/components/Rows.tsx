@@ -4,6 +4,7 @@ import { dueWords, formatDay, formatINR, maskLast4 } from "../lib/format";
 import { amountWords } from "../lib/recurring";
 import { categoryLook } from "../lib/categoryIcon";
 import { Icon, type IconName } from "./Icon";
+import { Spinner } from "./Loader";
 import { IconTile, StatusChip, type TileTone } from "./ScreenParts";
 import { Money, Text } from "./Text";
 import type { ListName } from "@arthashastra/core/src/views/flow";
@@ -61,7 +62,8 @@ export function SignedAmount({ list, paise, struck = false, muted = false, varia
 }
 
 /** The square of a check box. The row around it is what can be pressed. */
-export function TickBox({ on }: { on: boolean }) {
+export function TickBox({ on, busy = false }: { on: boolean; /** The tap is being saved. */ busy?: boolean }) {
+  if (busy) return <View className="h-6 w-6 items-center justify-center"><Spinner size={22} /></View>;
   return <View style={{ borderRadius: 6 }} className={`h-6 w-6 items-center justify-center border-2 border-primary ${on ? "bg-primary" : ""}`}>{on ? <Icon name="check" size={18} tone="on-primary" /> : null}</View>;
 }
 
@@ -75,15 +77,15 @@ export function Tappable({ onPress, className, children, label }: { onPress: (()
   );
 }
 
-export function TxnRow({ txn, onPress, quickChips, onChip, hideDay = false, tick, month }: { txn: TxnView; month?: MonthTag; /** A check box at the start of the row. */ tick?: { on: boolean; label: string; onToggle: () => void }; /** Under a day header the day is already said. */ hideDay?: boolean; onPress?: () => void; quickChips?: string[]; onChip?: (chip: string) => void }) {
+export function TxnRow({ txn, onPress, quickChips, onChip, hideDay = false, tick, month }: { txn: TxnView; month?: MonthTag; /** A check box at the start of the row. */ tick?: { on: boolean; busy?: boolean; label: string; onToggle: () => void }; /** Under a day header the day is already said. */ hideDay?: boolean; onPress?: () => void; quickChips?: string[]; onChip?: (chip: string) => void }) {
   const credit = txn.direction === "credit";
   const look = categoryLook(txn.categoryLabel, credit);
   return (
     <View>
       <View className="flex-row items-center">
       {tick ? (
-        <Pressable accessibilityRole="checkbox" accessibilityLabel={tick.label} aria-checked={tick.on} onPress={tick.onToggle} className="-ml-2 h-11 w-11 items-center justify-center">
-          <TickBox on={tick.on} />
+        <Pressable accessibilityRole="checkbox" accessibilityLabel={tick.label} aria-checked={tick.on} aria-busy={tick.busy} onPress={tick.onToggle} className="-ml-2 h-11 w-11 items-center justify-center">
+          <TickBox on={tick.on} busy={tick.busy} />
         </Pressable>
       ) : null}
       <Tappable onPress={onPress} className={`min-h-[56px] flex-1 flex-row items-center gap-3 py-2 ${month ? "pb-9" : ""}`}>
