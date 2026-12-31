@@ -20,9 +20,11 @@ interface FieldProps {
   mono?: boolean;
   /** A big centred box for one time codes. */
   big?: boolean;
+  /** Ready to type as soon as it appears, for a field opened by a tap. */
+  autoFocus?: boolean;
 }
 
-export function TextField({ label, value, onChangeText, icon, placeholder, secure, error, keyboardType, autoComplete, multiline, onSubmit, mono, big }: FieldProps) {
+export function TextField({ label, value, onChangeText, icon, placeholder, secure, error, keyboardType, autoComplete, multiline, onSubmit, mono, big, autoFocus }: FieldProps) {
   const { color } = useTheme();
   const [hidden, setHidden] = useState(!!secure);
   const [focused, setFocused] = useState(false);
@@ -37,6 +39,7 @@ export function TextField({ label, value, onChangeText, icon, placeholder, secur
         {icon ? <Icon name={icon} size={20} /> : null}
         <TextInput
           accessibilityLabel={label}
+          autoFocus={autoFocus}
           onFocus={() => {
             setFocused(true);
             focus?.(box.current);

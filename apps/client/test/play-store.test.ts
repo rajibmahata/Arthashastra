@@ -18,6 +18,10 @@ describe("Google Play release settings", () => {
     }
   });
 
+  it("opens the dialler for a balance check without asking to make calls or send messages (CR-088)", () => {
+    expect(expo.android.permissions.join(" ")).not.toMatch(/CALL|SEND_SMS|PHONE/);
+  });
+
   it("has the public pages that the app and the store listing link to", () => {
     const paths = [ABOUT_PATH, PRIVACY_PATH, TERMS_PATH, SUPPORT_PATH, DELETE_ACCOUNT_PATH];
     for (const path of paths) {

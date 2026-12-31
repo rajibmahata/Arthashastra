@@ -17,7 +17,7 @@ import { foreground } from "./background";
 import { openDeviceDb } from "./open-db";
 import { httpInboxApi } from "@arthashastra/core/src/inbox/index";
 import { freshToken } from "./fresh-token";
-import { openingTick } from "./tick";
+import { newMessages, openingTick } from "./tick";
 import { warmScreens } from "./warm";
 
 type Phase = "opening" | "ready" | "error";
@@ -49,6 +49,8 @@ export interface Device {
   /** Call after every local write: screens read again and the change is sent to your other devices. */
   refresh(): void;
   syncNow(): Promise<void>;
+  /** Android: read the bank messages that just arrived. Does nothing while a read is running. */
+  readMessages(): Promise<void>;
   /** Try again after the database could not be opened. */
   reopen(): void;
 }
@@ -176,6 +178,14 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
   // Coming back to the app (not only opening it fresh): on the phone read texts that arrived meanwhile, then sync.
   // Throttled to once a minute so flipping between apps costs nothing. Leaving it sends what is still waiting.
   const lastResume = useRef(Date.now());
+  const reading = useRef<Promise<unknown> | null>(null);
+  /** One reading of the inbox at a time: a second one would look at the same messages. */
+  const once = useCallback(async (read: () => Promise<unknown>): Promise<void> => {
+    if (reading.current) return void (await reading.current);
+    reading.current = read().catch(() => undefined);
+    await reading.current;
+    reading.current = null;
+  }, []);
   useEffect(() => {
     if (DEMO || !session) return;
     const email = session.vault.email;
@@ -192,12 +202,20 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
       }
       if (Date.now() - lastResume.current < 60_000) return;
       lastResume.current = Date.now();
-      void (Platform.OS === "android" ? openingTick(p.env, email, now).catch(() => undefined) : Promise.resolve())
+      void (Platform.OS === "android" ? once(() => openingTick(p.env, email, now)) : Promise.resolve())
         .then(() => syncParts(p))
         .then(() => setVersion((v) => v + 1));
     });
     return () => sub.remove();
-  }, [session, now, syncParts]);
+  }, [session, now, syncParts, once]);
+
+  const readMessages = useCallback(async () => {
+    const p = parts.current;
+    if (!p || DEMO || Platform.OS !== "android") return;
+    await once(async () => {
+      if (await newMessages(p.env, p.session.vault.email, now)) refresh();
+    });
+  }, [now, once, refresh]);
 
   // Closing the browser tab with changes not yet sent would lose them, so the browser asks first.
   useEffect(() => {
@@ -220,8 +238,8 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
 
   const ready = phase === "ready" ? parts.current : null;
   const value = useMemo<Device>(
-    () => ({ phase, db: ready?.db ?? null, engine: ready?.engine ?? null, env: ready?.env ?? null, version, sync: syncState, now, refresh, syncNow, reopen }),
-    [phase, ready, version, syncState, now, refresh, syncNow, reopen],
+    () => ({ phase, db: ready?.db ?? null, engine: ready?.engine ?? null, env: ready?.env ?? null, version, sync: syncState, now, refresh, syncNow, readMessages, reopen }),
+    [phase, ready, version, syncState, now, refresh, syncNow, readMessages, reopen],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

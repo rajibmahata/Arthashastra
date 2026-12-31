@@ -34,3 +34,4 @@ export * from "./SetupParts";
 export * from "./PrivacyBar";
 export * from "./FirstSteps";
 export * from "./FingerprintOffer";
+export * from "./AccountParts";

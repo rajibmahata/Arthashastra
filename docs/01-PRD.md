@@ -73,6 +73,7 @@ Found by checking the whole application on 2026-12-23. Each was a gap and is now
 | G28 | Payment | A message that only announces a payment, such as an autopay alert, is never recorded. One saved by an older version is crossed out and counts nowhere. Any payment can be marked "Not a payment" by hand and put back |
 | G29 | Reading | A payee whose name starts with a number is read, without the store number in front. The name of a payee can be changed for one payment or for all payments to that payee |
 | G30 | Payment | An automatic debit for which the bank names no one is labelled once, and the label is remembered for the same account and amount only, never for every such debit |
+| G31 | Accounts | Every detail of an account and its UPI IDs is changed where it stands. Check balance opens the dialler with the number the bank prints on its own website, and the SMS reply updates the balance. A bank without a confirmed number gets a note and a link to its page |
 | G32 | Activity | A day can be picked in a small calendar at the top of Activity. The list and its totals then show that day only, and the whole month when no day is picked |
 | G33 | Payment | A question about a likely duplicate shows both payments with their times and why the app asks, answers a tap at once with a loader and a tick, and offers to mark all of them in one reviewed list that can be undone |
 
