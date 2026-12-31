@@ -226,7 +226,7 @@ describe("your rules (S9)", () => {
     const b = await mk(env, "XQZ LOCAL STORE", { amount_paise: 9000 });
     const c = await mk(env, "XQZ LOCAL STORE", { amount_paise: 7000 });
     await correctLabel(env, c, "spending.shopping"); // by hand: stays
-    expect(previewRemember(env, a, "spending.groceries")).toEqual({ payee: "XQZ LOCAL STORE", willChange: 1, stay: 1 });
+    expect(previewRemember(env, a, "spending.groceries")).toEqual({ payee: "XQZ LOCAL STORE", autopay: false, willChange: 1, stay: 1 });
     expect(userRuleList(env)).toEqual([]);
 
     await correctLabel(env, a, "spending.groceries", { remember: true });

@@ -17,6 +17,7 @@ import type { SyncEngine } from "../sync/engine";
 import { CARD_BILL_SPENT, LENDING, READ_AS_RECEIVED } from "../views/flow";
 import { accountName, FEE_SOURCE } from "./own-moves";
 import { raiseAlert } from "./alerts";
+import { isNamelessAutopay } from "./autopay-key";
 import { billedCard } from "./card-bills";
 import { dayDiff, median } from "./days";
 import { istDay } from "./ledger";
@@ -238,7 +239,11 @@ function allStreams(all: Payment[], db: SqlDb): { stream: Stream<Payment>; card:
   };
   for (const [key, list] of group(byDay.filter((p) => p.kind === "card"), (p) => cardOf(p) ?? `?${p.payee ?? ""}`)) take(list, rulesFor(list), key.startsWith("?") ? null : key);
   const rest = byDay.filter((p) => p.kind !== "card");
-  for (const list of group(rest, (p) => (p.payee ? `${p.payee}|${side(p)}` : null)).values()) if (list.length >= 2) take(list, rulesFor(list));
+  // Every automatic debit without a name has the same payee: a loan and a SIP are told apart by account and steady amount.
+  const nameless = (p: Payment): boolean => isNamelessAutopay(p.name);
+  for (const list of group(rest, (p) => (p.payee ? `${p.payee}|${side(p)}${nameless(p) ? `|${p.account ?? ""}` : ""}` : null)).values()) {
+    if (list.length >= 2) take(list, nameless(list[0]!) ? { ...rulesFor(list), loosePct: 0 } : rulesFor(list));
+  }
   // The bank wrote the name in different ways: the same first word, and one steady amount.
   const left = rest.filter((p) => !used.has(p.id));
   for (const list of group(left, (p) => (p.kind === "person" ? null : keyWord(p.name) && `${keyWord(p.name)}|${side(p)}`)).values()) {
