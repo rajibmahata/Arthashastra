@@ -26,6 +26,12 @@ export function monthRange(ym: string): { from: string; to: string } {
   return { from: at(ym), to: at(next) };
 }
 
+/** The same for one IST day. */
+export function dayRange(day: string): { from: string; to: string } {
+  const start = Date.parse(`${day}T00:00:00+05:30`);
+  return { from: new Date(start).toISOString(), to: new Date(start + 86_400_000).toISOString() };
+}
+
 export const monthOf = (iso: string): string => istDay(iso).slice(0, 7);
 
 export function shiftMonth(ym: string, by: number): string {
@@ -155,6 +161,8 @@ export interface ActivityItem {
   time: string;
   /** Marked as a copy of another payment: shown, but not counted anywhere. */
   duplicate: boolean;
+  /** Only a message about a payment: shown, but not counted anywhere. */
+  notPayment: boolean;
   /** The month you moved it to (CR-080), or null when it counts in the month of its day. */
   countsIn: string | null;
   /** A payment of the last two days of a month that counts somewhere, so it can be moved to the next one. */
@@ -176,16 +184,16 @@ const FILTER_SQL: Record<ActivityFilter, string> = {
   review: "t.status = 'needs_review'",
 };
 
-/** Newest first. The search matches the payee, the notes and the amount in rupees. */
-export function activityList(db: SqlDb, opts: { filter?: ActivityFilter; query?: string; month?: string; limit?: number } = {}): ActivityItem[] {
-  // "All" keeps marked duplicates in their place (crossed out), so a mark can be seen and taken back.
-  const live = (opts.filter ?? "all") === "all" ? "(t.status != 'excluded' OR t.duplicate_of IS NOT NULL)" : "t.status != 'excluded'";
+/** Newest first, of one month, or of one day of it. The search matches the payee, the notes and the amount in rupees. */
+export function activityList(db: SqlDb, opts: { filter?: ActivityFilter; query?: string; month?: string; day?: string; limit?: number } = {}): ActivityItem[] {
+  // "All" keeps marked duplicates and what is not a payment in their place (crossed out), so a mark can be seen and taken back.
+  const live = (opts.filter ?? "all") === "all" ? "1 = 1" : "t.status != 'excluded'";
   const where = [`t.deleted = 0`, live, FILTER_SQL[opts.filter ?? "all"]];
   const params: (string | number)[] = [];
-  // A month lists what counts in it, first the payments moved into it, and also what happened in it but was moved out.
+  // A month or a day lists what counts in it, first the payments moved into it, and also what happened in it but was moved out.
   let movedFirst: string | undefined;
-  if (opts.month) {
-    const { from, to } = monthRange(opts.month);
+  if (opts.day || opts.month) {
+    const { from, to } = opts.day ? dayRange(opts.day) : monthRange(opts.month!);
     where.push(`((${IN_RANGE}) OR (datetime(t.occurred_at) >= datetime(?) AND datetime(t.occurred_at) < datetime(?)))`);
     params.push(from, to, from, to);
     movedFirst = from;
@@ -199,6 +207,12 @@ export function activityList(db: SqlDb, opts: { filter?: ActivityFilter; query?:
     params.push(like, like, like, amount);
   }
   return activityRows(db, where.join(" AND "), params, opts.limit ?? 200, movedFirst);
+}
+
+/** The days of a month that have something in its list, for the dots of the calendar. A payment moved into the month stands
+ * on the 1st, as in the daily graph and in every total of a day. */
+export function activityDays(db: SqlDb, month: string, opts: { filter?: ActivityFilter; query?: string } = {}): Set<string> {
+  return new Set(activityList(db, { ...opts, month, limit: -1 }).map((t) => (t.countsIn === month ? `${month}-01` : t.day)));
 }
 
 /** Payments matching a clause over `t` (and `c` for the payee), newest first. Those moved to the month that starts at
@@ -229,6 +243,7 @@ export function activityRows(db: SqlDb, where: string, params: readonly SqlValue
     list: listOf(str(r["direction"]), str(r["flow_type"]) || null, str(r["label_source"]) || null, str(r["category_id"]) || null, str(r["rule_id"]) || null),
     time: istTime(str(r["occurred_at"])),
     duplicate: typeof r["duplicate_of"] === "string",
+    notPayment: r["status"] === "excluded" && typeof r["duplicate_of"] !== "string",
   }));
 }
 
@@ -601,6 +616,8 @@ export interface TransactionDetail {
   /** The other leg of a move between your own accounts, or null. */
   pairedWith: { id: string; account: string | null; day: string; /** You named the account; its bank has not reported it yet. */ named: boolean } | null;
   list: ListName;
+  /** Only a message about a payment, such as an autopay alert: it is not counted (agents/not-payment.ts). */
+  notPayment: boolean;
   /** Set when this is marked as a copy of another record: it is not counted. */
   duplicateOf: { id: string; payee: string; day: string } | null;
   /** Copies of this record that are hidden from the totals. */
@@ -655,6 +672,7 @@ export function transactionDetail(db: SqlDb, id: string): TransactionDetail | nu
     balancePaise: typeof t["balance_after_paise"] === "number" ? t["balance_after_paise"] : null,
     pairedWith: t["flow_type"] === "own_move" ? pairedLeg(db, t["paired_with"]) : null,
     list: listOf(str(t["direction"]), str(t["flow_type"]) || null, str(t["label_source"]) || null, str(t["category_id"]) || null, str(t["rule_id"]) || null),
+    notPayment: t["status"] === "excluded" && typeof t["duplicate_of"] !== "string",
     duplicateOf: duplicateLeg(db, t["duplicate_of"]),
     duplicates: duplicatesOf(db, id),
     countsIn: movedMonth(t["moved_to"], at),

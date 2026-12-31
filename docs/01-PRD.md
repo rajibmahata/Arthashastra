@@ -70,8 +70,12 @@ Found by checking the whole application on 2026-12-23. Each was a gap and is now
 | G25 | Payment | A payment or income of the last two days of a month can count in the next month, from its popup, a small button in the log or a card at the month end. The bank date stays |
 | G26 | Payment | A payment can be made an expense, with its category, or a credit card bill in one tap, also when the app read it as money received. A card bill is never income, and is not counted on top of the purchases on that card unless you say so |
 | G27 | Wealth | Credit cards and loans are liabilities: each is listed with a minus and taken away from net worth, also when a tracker or an account calls them something else. They are never among the assets. Each section has a total, a graph shows own against owe, and tips explain it the first time |
+| G28 | Payment | A message that only announces a payment, such as an autopay alert, is never recorded. One saved by an older version is crossed out and counts nowhere. Any payment can be marked "Not a payment" by hand and put back |
+| G29 | Reading | A payee whose name starts with a number is read, without the store number in front. The name of a payee can be changed for one payment or for all payments to that payee |
 | G30 | Payment | An automatic debit for which the bank names no one is labelled once, and the label is remembered for the same account and amount only, never for every such debit |
 | G31 | Accounts | Every detail of an account and its UPI IDs is changed where it stands. Check balance opens the dialler with the number the bank prints on its own website, and the SMS reply updates the balance. A bank without a confirmed number gets a note and a link to its page |
+| G32 | Activity | A day can be picked in a small calendar at the top of Activity. The list and its totals then show that day only, and the whole month when no day is picked |
+| G33 | Payment | A question about a likely duplicate shows both payments with their times and why the app asks, answers a tap at once with a loader and a tick, and offers to mark all of them in one reviewed list that can be undone |
 
 Known and not built: photos and scanned PDFs (no exact reading), XLSB, Word and OFX files, dates written as 20261201 or month first (they can be misread), messages in a foreign currency, removing sold holdings or old tracker rows.
 

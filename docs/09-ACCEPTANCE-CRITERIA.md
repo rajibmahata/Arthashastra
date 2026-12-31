@@ -96,6 +96,12 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 - AC9.6 Food and shopping are not fixed costs. An entry goes when its payments are relabelled. [recurring.test.ts]
 - AC9.7 An entry can be added, changed, marked paid, stopped, followed again and removed, and the changes stay after the next run. A run without changes writes nothing. [recurring.test.ts]
 
+## Autopay alerts and payee names (CR-083, CR-084)
+- AC-N1 An autopay alert changes no total and no balance; the real deduction counts once. [test_sms_autopay_and_payee, autopay-and-payee.test.ts]
+- AC-N2 An alert saved before is crossed out in Activity, stays so after reading messages again, and comes back with its label when you say it is a payment. One that a statement also reported is left alone. [autopay-and-payee.test.ts]
+- AC-N3 "To 13250 Apollo Pharmacy" shows Apollo Pharmacy. A date, a time or a phone number is never a payee. [test_sms_autopay_and_payee]
+- AC-N4 A payee renamed for all shows on old and new payments; renamed for one, only there, and reading messages again does not undo it. [autopay-and-payee.test.ts]
+
 ## Month-end payments (CR-080)
 - AC-M1 A payment moved to the next month leaves every total of its month and enters every total of the next; the payments behind each total add up to it. [month-end.test.ts]
 - AC-M2 Its bank date and the account balance do not change. Moving it back restores both months. [month-end.test.ts]
@@ -108,6 +114,12 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 - AC-B2 A reply without an account number is used only within 30 minutes of a check, and only when that bank has one account in the app. [balance-check.test.ts]
 - AC-B3 Every number and link belongs to a page on the website of that bank. The app opens the dialler and never calls or sends by itself, so it has no call permission. [balance-check.test.ts, play-store.test.ts]
 - AC-B4 Details and UPI IDs are edited in place; a full account number is refused. [balance-check.test.ts, e2e]
+
+## One day of Activity (CR-089)
+- AC-D1 With a day picked, the list holds only the payments of that IST day; with none, the whole month. [activity-day.test.ts, e2e demo]
+- AC-D2 The totals of the days of a month add up to the totals of the month, and the payments behind them agree. [activity-day.test.ts]
+- AC-D3 A dot marks exactly the days that have something to list, for the filter and search in use. [activity-day.test.ts]
+- AC-D4 The calendar fits a screen of 320 x 568. [e2e demo]
 
 ## F10 Investments
 - AC10.1 CAMS CAS sample gives expected holdings. [test_cas_cams]

@@ -73,7 +73,9 @@ Adopt `design/stitch/kosh_design_system.md` exactly.
 | Loader, Spinner | App start, opening data, signing out, busy buttons | title, lines (later lines replace the first when it takes long) |
 | SetupCard | Home | none; hides itself when all steps are done |
 | TxnRow | Activity | txn (list decides the sign, duplicate crosses it out), onPress, tick?, quickChips?, needsReview |
-| PaymentList, PaymentSheet, SuspectCard | Activity, Payments behind a total | rows, today, from; id; suspects |
+| PaymentList, PaymentSheet | Activity, Payments behind a total | rows, today, from; id |
+| SuspectCard | Activity | suspects. Shows both payments with their times and why the app asks. A tap shows a loader, then the tick, then the next question. Mark all opens a list with every copy ticked, and can be undone |
+| DayPicker | Activity | day, month (null when closed), lastMonth, today, busy (days with payments), onOpen, onMonth, onClose, onPick (null for the whole month) |
 | RadarAlertCard | Recurring | alerts [] |
 | CommitmentRow | Recurring | group, count, amountPaise, icon |
 | SegmentedToggle | Recurring | options, value |

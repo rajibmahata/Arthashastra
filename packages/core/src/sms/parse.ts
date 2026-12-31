@@ -61,9 +61,12 @@ const CREDIT = re(
 const DECLINED = re(String.raw`\b(?:declined|failed|unsuccessful|could\s+not\s+be|not\s+processed)\b`);
 // Proof that money did move, even in a message about a failure.
 const MOVED = re(String.raw`\b(?:debited|deducted|credited|reversed|refunded)\b`);
-const NOT_YET = re(String.raw`\b(?:will|shall|to)\s+be\s+(?:auto[\s-]*)?\w+`, "gi");
+const NOT_YET = re(String.raw`\b(?:will|shall|to)\s+be\s+(?:auto[\s-]*)?\w+|\b(?:will|shall|is|are)\s+gett?(?:ing)?\s+\w+`, "gi");
 const NOT_DONE = re(
-  String.raw`\bif\b[^.,;]{0,40}?\b(?:debited|deducted)\b|\b(?:not|never)\s+(?:been\s+)?(?:debited|deducted|credited)\b|\b(?:could\s+not|failed\s+to)\s+be\s+\w+`,
+  String.raw`\bif\b[^.,;]{0,40}?\b(?:debited|deducted)\b|\b(?:not|never)\s+(?:been\s+)?(?:debited|deducted|credited)\b|\b(?:could\s+not|failed\s+to)\s+be\s+\w+` +
+    // "Ignore if paid" closes an autopay alert: it says nothing about money that moved (CR-083).
+    String.raw`|\bif\b[^.,;]{0,40}?\b(?:paid|made|received|settled|cleared)\b` +
+    String.raw`|\bignore\b[^.;]{0,40}?\balready\s+paid\b`,
   "gi",
 );
 const PENDING = re(String.raw`\b(?:due|requested|requests?\s+money)\b`);
@@ -86,6 +89,8 @@ const ACCOUNT = re(
     // ICICI writes three digits after the mask (XX234); Bank of Baroda masks with dots (...1234).
     String.raw`(?:(?:[x*]|\.{2,})(?:[x*.]|[ -](?=[x*\d]))*(\d{3,})|(\d{4,}))(?!\d)`,
 );
+// HDFC autopay: "debited from HDFC Bank XX1234", with no word for the account.
+const BANK_ACCOUNT = re(String.raw`\b(bank)\s+[x*]+(\d{3,})(?!\d)`);
 const YOUR_BEFORE = re(String.raw`\byour\s+$`);
 const FROM_BEFORE = re(String.raw`\bfrom\s+(?:\w+\s+){0,3}$`);
 const TO_BEFORE = re(String.raw`\b(?:to|in|into)\s+(?:(?:the|your|beneficiary|payee|bank)\s+){0,2}$`);
@@ -101,9 +106,20 @@ const REF = [
   ),
 ];
 const VPA = re(String.raw`(?<![\w.-])([\w.-]{2,}@[a-z]{2,})\b(?!\.\w)`);
+const NO_NAME = String.raw`(?:a/c|ac|acct|account|your|you|the|card|vpa|block|rs|inr|neft|imps|rtgs|upi)\b`;
 const NAME =
-  String.raw`(?!(?:a/c|ac|acct|account|your|you|the|card|vpa|block|rs|inr|neft|imps|rtgs|upi)\b|(?:rs|inr)\.?\s*\d)` +
-  String.raw`(?:transfer\s+(?:from|to)\s+)?([A-Za-z][\w &'*./-]{1,40}?)`;
+  String.raw`(?!${NO_NAME}|(?:rs|inr)\.?\s*\d)(?:transfer\s+(?:from|to)\s+)?` +
+  // A store number in front is not part of the name: "13250 Apollo Pharmacy" (CR-084).
+  String.raw`(?:\d{4,9}[ -]+(?!${NO_NAME}|(?:hrs|hours|on|via|at|is|for|ref)\b))?` +
+  // A short number is: "24 SEVEN", "1MG". Not a date, a time or a count.
+  String.raw`((?:\d{1,3} ?(?!(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?![a-z])` +
+  String.raw`|(?:am|pm|hrs?|hours?|mins?|minutes?|days?|months?|years?|st|nd|rd|th|lakhs?|lacs?|crores?)\b))?` +
+  String.raw`[A-Za-z][\w &'*./-]{1,40}?)`;
+// The payee alone on its line, whatever it is written with: "To THE BAKERY", "To CAFE @ PARK".
+const TO_LINE = re(String.raw`\n[ \t]*To[ \t]*:?[ \t]+([^\n]{2,41}?)[ \t]*\n`);
+const TO_LINE_ACCOUNT = re(String.raw`\b(?:a/?c|acct|account|card)\b[^\n]*\d{3}|[x*]{2,}\d`);
+const HAS_LETTER = /[A-Za-z\u0080-\uffff]/;
+const STORE_NO = /^\d{4,9}[ -]+(?=[A-Za-z])/;
 const NAME_END =
   String.raw`(?=\s+(?:on|via|ref|refno|upi|avl|avbl|bal|dt|at|for|to|towards|from|credited|debited|is|has)\b|\s*[.;,(\n]|\s+\d{1,2}[-/]|\s*$)`;
 const PATH_NAME = re(String.raw`\bUPI/(?:P2[AM]/)?\d{6,}/([^/\n.]{2,40})`);
@@ -134,7 +150,7 @@ const UNNAMED: [RegExp, string][] = [
   [re(String.raw`\bRTGS\b`), "RTGS transfer"],
   [re(String.raw`\b(?:debit|credit)\s+by\s+transfer\b`), "Bank transfer"],
 ];
-const NOT_A_NAME = re(String.raw`^(?:neft|imps|rtgs|upi|atm|pos|transfer)$|\batm\b|\brs\b|\d{6,}`);
+const NOT_A_NAME = re(String.raw`^(?:neft|imps|rtgs|upi|atm|pos|transfer|dr|mr|mrs|ms|shri|smt)$|\batm\b|\brs\b|\d{6,}`);
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const ISO_DATE = re(String.raw`(?<!\d)(20\d\d)-(\d\d)-(\d\d)(?!\d)`, "g");
@@ -247,7 +263,7 @@ function accountOf(text: string, direction: string): RegExpExecArray | null {
   for (const { m, before } of mentions) if (near.test(before)) return m as RegExpExecArray;
   // "DEBITED to your account XXX1234" (Canara): "to your" never names the payee.
   const otherSide = (before: string): boolean => far.test(before) && !(direction === "debit" && YOUR_BEFORE.test(before));
-  return (mentions.find(({ before }) => !otherSide(before))?.m as RegExpExecArray | undefined) ?? null;
+  return (mentions.find(({ before }) => !otherSide(before))?.m as RegExpExecArray | undefined) ?? (mentions.length === 0 ? BANK_ACCOUNT.exec(text) : null);
 }
 
 const CARD_BEFORE = re(String.raw`\bcard\s+(?:no\.?\s*)?$`);
@@ -264,7 +280,7 @@ const usable = (name: string): boolean => name.length > 1 && !NOT_A_NAME.test(na
 
 function counterparty(text: string, direction: string): string | null {
   const path = PATH_NAME.exec(text);
-  if (path) return path[1]!.trim();
+  if (path) return path[1]!.trim().replace(STORE_NO, "");
   const vpa = VPA.exec(text);
   if (vpa) return vpa[1]!;
   for (const pattern of [NACH_NAME, MOBILE_NAME, IMPS_NAME, ...NEFT_NAME]) {
@@ -282,6 +298,11 @@ function counterparty(text: string, direction: string): string | null {
     }
   }
   if (direction === "debit") {
+    const line = TO_LINE.exec(text)?.[1];
+    if (line && HAS_LETTER.test(line) && !TO_LINE_ACCOUNT.test(line)) {
+      const name = clean(clean(line).replace(STORE_NO, ""));
+      if (usable(name)) return name;
+    }
     const tail = TO_ACCOUNT.exec(text);
     if (tail) return `Account ending ${tail[1]}`;
     if (NACH.test(text)) return "NACH debit";

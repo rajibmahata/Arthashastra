@@ -20,7 +20,7 @@ export default function Payments() {
   const q = readTotal(params, monthOf(new Date(device.now()).toISOString()));
   const back = backTarget(params.from, "/activity");
   const { data: t } = useView((db) => totalBehind(db, q), [JSON.stringify(q)]);
-  const title = params.name?.slice(0, 60) || (q.day ? "Spent this day" : NAMES[q.of]);
+  const title = params.name?.slice(0, 60) || (q.day && q.of === "spent" ? "Spent this day" : NAMES[q.of]);
   const when = q.day ? formatDay(q.day, true) : formatMonth(q.month);
   const over = (t?.totalPaise ?? 0) < 0;
   return (
