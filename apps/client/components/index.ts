@@ -28,6 +28,7 @@ export * from "./MoveSide";
 export * from "./NotPayment";
 export * from "./PayeeName";
 export * from "./MonthEnd";
+export * from "./DayPicker";
 export * from "./IntroArt";
 export * from "./SetupParts";
 export * from "./PrivacyBar";

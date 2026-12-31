@@ -1,6 +1,6 @@
 // Views for the Recurring page: every entry, its total for a month, what is due and the calendar (CR-079).
 // Reads only from the local database. Money is integer paise.
-import { addDays, addMonths, dayDiff } from "../agents/days";
+import { addDays, addMonths, dayDiff, monthWeeks } from "../agents/days";
 import { openAlerts, textFor } from "../agents/alerts";
 import { accountName } from "../agents/own-moves";
 import { istDay } from "../agents/ledger";
@@ -227,15 +227,6 @@ export function dueCalendar(db: SqlDb, month: string): DueCalendar {
       count += 1;
     }
   }
-  const lead = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7; // Monday first
-  const days = Number(last.slice(8));
-  const cells: (CalendarCell | null)[] = [...Array<null>(lead).fill(null)];
-  for (let d = 1; d <= days; d++) {
-    const day = `${month}-${String(d).padStart(2, "0")}`;
-    cells.push({ day, dayOfMonth: d, items: byDay.get(day) ?? [] });
-  }
-  while (cells.length % 7 !== 0) cells.push(null);
-  const weeks: (CalendarCell | null)[][] = [];
-  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  const weeks = monthWeeks(month).map((w) => w.map((day) => (day ? { day, dayOfMonth: Number(day.slice(8)), items: byDay.get(day) ?? [] } : null)));
   return { month, weeks, totalPaise, count };
 }

@@ -109,6 +109,12 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 - AC-M4 The month-end card is shown from the last two days of a month to the 7th, moves only what is ticked and does not ask twice about a payment. [month-end.test.ts, e2e]
 - AC-M5 The choice syncs to the other device. [month-end.test.ts]
 
+## One day of Activity (CR-089)
+- AC-D1 With a day picked, the list holds only the payments of that IST day; with none, the whole month. [activity-day.test.ts, e2e demo]
+- AC-D2 The totals of the days of a month add up to the totals of the month, and the payments behind them agree. [activity-day.test.ts]
+- AC-D3 A dot marks exactly the days that have something to list, for the filter and search in use. [activity-day.test.ts]
+- AC-D4 The calendar fits a screen of 320 x 568. [e2e demo]
+
 ## F10 Investments
 - AC10.1 CAMS CAS sample gives expected holdings. [test_cas_cams]
 - AC10.2 NSDL and CDSL samples give demat holdings. [test_cas_demat]

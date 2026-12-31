@@ -93,6 +93,8 @@ const demo = process.env.E2E_DEMO === "1";
 const tab = async (name, title) => {
   await page.getByRole("tab", { name, exact: true }).click();
   await (title === "Home" ? home() : heading(title));
+  // For an instant both tabs are on the page. A click on what every tab has, such as the avatar, needs the old one gone.
+  await page.getByRole("button", { name: /^Account .*, menu$/ }).nth(1).waitFor({ state: "detached" });
 };
 const TABS = [["Home", "Home"], ["Activity", "Activity"], ["Recurring", "Recurring radar"], ["Wealth", "Wealth"], ["Ask", "Ask"]];
 const text = (t) => wait(page.getByText(t).first(), `text "${t}"`);
@@ -661,6 +663,49 @@ try {
     for (const name of ["Garden Nursery", "Studio Client"]) await page.getByRole("button", { name: `In Dec: ${name}. Move it back to November`, exact: true }).click();
     await page.getByText("Counted in December").first().waitFor({ state: "detached" });
     await page.getByRole("button", { name: "Next month", exact: true }).click();
+    await tab("Home", "Home");
+  });
+  await step("a day picked in the calendar narrows Activity to that day (CR-089)", async () => {
+    if (!demo) return;
+    const named = (name) => page.getByRole("button", { name, exact: true });
+    await tab("Activity", "Activity");
+    await named("Date, pick a day").click();
+    for (const scheme of ["dark", "light"]) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.waitForTimeout(400);
+      await check(`day-calendar-${scheme}`);
+    }
+    await named("Previous month").last().click();
+    await named("Monday, 30 November, has payments").click();
+    await text("Monday, 30 November");
+    const names = await page.getByRole("button", { name: /^(Garden Nursery|Studio Client|Corner Cafe|Cafe Mira)/ }).count();
+    if (names !== 2) throw new Error(`30 November lists ${names} of these payments, not 2`);
+    for (const scheme of ["dark", "light"]) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.waitForTimeout(150);
+      await check(`day-picked-${scheme}`);
+    }
+    // The totals of the day open the payments of the day, and back returns to the day.
+    await page.getByRole("button", { name: /^Money in/ }).click();
+    await heading("Income");
+    await page.goBack();
+    await text("Monday, 30 November");
+    await page.getByRole("radio", { name: "Investments", exact: true }).click();
+    await text("Nothing here on 30 Nov. Try another day or filter.");
+    await page.getByRole("radio", { name: "All", exact: true }).click();
+    await named("Show the whole month").click();
+    await page.getByText("Monday, 30 November").waitFor({ state: "detached" });
+    await page.getByText(/^[1-9]\d transactions$/).waitFor();
+    // A phone as small as 320 px wide and 568 px high still holds the whole calendar.
+    await page.setViewportSize({ width: 320, height: 568 });
+    await named("Date, pick a day").click();
+    await page.waitForTimeout(400);
+    const box = await named("Whole month").boundingBox();
+    if (!box || box.y + box.height > 568 || box.x + box.width > 320) throw new Error(`the calendar does not fit: ${JSON.stringify(box)}`);
+    await check("day-calendar-small");
+    await named("Whole month").click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await named("Next month").click();
     await tab("Home", "Home");
   });
   await step("moves name their other account, cards show what is owed, lent money is apart, recurring entries open (CR-079)", async () => {

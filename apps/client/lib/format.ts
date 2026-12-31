@@ -75,6 +75,11 @@ export function formatMonth(ym: string): string {
 /** "2026-12" -> "December", where the year is clear. */
 export const monthOnly = (ym: string): string => formatMonth(ym).split(" ")[0]!;
 
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** "2026-12-12" -> "Saturday, 12 December". */
+export const longDay = (day: string): string => `${WEEKDAYS[new Date(`${day}T00:00:00Z`).getUTCDay()]}, ${Number(day.slice(8))} ${monthOnly(day.slice(0, 7))}`;
+
 /** Whole days from today to a due day, as words: "Due today", "Due in 3 days", "2 days overdue". */
 export function dueWords(days: number): string {
   if (days === 0) return "Due today";

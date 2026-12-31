@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ActivityItem } from "@arthashastra/core/src/views/index";
 import { byDay, dayName } from "../lib/activity";
+import { longDay } from "../lib/format";
 import { amountOf } from "../lib/kind";
-import { activityHref, backTarget, paymentsHref, readTotal } from "../lib/nav";
+import { activityHref, backTarget, isDay, paymentsHref, readTotal } from "../lib/nav";
 
 const row = (id: string, day: string, amountPaise: number, direction: "debit" | "credit", list: ActivityItem["list"] = direction === "credit" ? "income" : "expenses", duplicate = false): ActivityItem => ({ id, payee: "P", categoryLabel: "C", day, amountPaise, direction, accountLast4: null, flow: null, needsReview: false, list, time: "10:00", duplicate, notPayment: false, countsIn: null, canMove: false });
 
@@ -32,6 +33,12 @@ describe("Activity days", () => {
   it("keeps the filter and the month in the address used to come back", () => {
     expect(activityHref("all")).toBe("/activity");
     expect(activityHref("income", "2026-11")).toBe("/activity?filter=income&month=2026-11");
+    expect(activityHref("all", "2026-12", "2026-12-12")).toBe("/activity?month=2026-12&day=2026-12-12");
+  });
+  it("takes only a real day from the address (CR-089)", () => {
+    expect(["2026-12-12", "2028-02-29"].every(isDay)).toBe(true);
+    expect(["2026-02-31", "2026-13-01", "12 Dec", "", undefined, ["2026-12-12"]].some(isDay)).toBe(false);
+    expect(longDay("2026-12-12")).toBe("Saturday, 12 December");
   });
 });
 
