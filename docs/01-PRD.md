@@ -67,6 +67,7 @@ Found by checking the whole application on 2026-12-23. Each was a gap and is now
 | G22 | Payment | Money labelled as lent, and its return, has its own line outside income and spending |
 | G23 | Recurring | Rent, family, house help, two payments to one payee, bills that change, a missed month, half yearly and yearly payments, loan EMIs and premium dates are found. Habits such as food and shopping are not commitments |
 | G24 | Recurring | Every entry opens with its payments, and can be added, changed, marked paid, stopped or removed. Your changes stay |
+| G25 | Payment | A payment or income of the last two days of a month can count in the next month, from its popup, a small button in the log or a card at the month end. The bank date stays |
 
 Known and not built: photos and scanned PDFs (no exact reading), XLSB, Word and OFX files, dates written as 20261201 or month first (they can be misread), messages in a foreign currency, removing sold holdings or old tracker rows.
 

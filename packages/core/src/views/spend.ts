@@ -5,7 +5,7 @@ import { payeeWords } from "./payee";
 import type { Row, SqlDb } from "../db/types";
 import { istDay } from "../agents/ledger";
 import { monthOf, monthRange, shiftMonth } from "./index";
-import { MONEY_OUT } from "./flow";
+import { COUNTS_AT, IN_RANGE, MONEY_OUT } from "./flow";
 
 const DAY_MS = 86_400_000;
 export const NOT_LABELLED = "Not labelled yet";
@@ -20,6 +20,8 @@ export interface Line {
   flow: string | null;
   counterpartyId: string | null;
   day: string;
+  /** The day it counts on: its own, or the 1st of the month it was moved to. */
+  countsOn: string;
   time: string;
   paise: number;
   categoryId: string | null;
@@ -31,12 +33,12 @@ export interface Line {
 export function lines(db: SqlDb, from: string, to: string): Line[] {
   return db
     .all<Row>(
-      `SELECT t.id, t.flow_type, t.counterparty_id, t.occurred_at, t.amount_paise, t.category_id, cat.name AS cat, c.alias AS calias, c.name AS cname, a.last4 AS last4, t.mode AS mode, t.source AS source
+      `SELECT t.id, t.flow_type, t.counterparty_id, t.occurred_at, ${COUNTS_AT} AS counts_at, t.amount_paise, t.category_id, cat.name AS cat, c.alias AS calias, c.name AS cname, a.last4 AS last4, t.mode AS mode, t.source AS source
          FROM transactions t
          LEFT JOIN categories cat ON cat.id = t.category_id
          LEFT JOIN counterparties c ON c.id = t.counterparty_id
          LEFT JOIN accounts a ON a.id = t.account_id
-        WHERE ${SPEND} AND datetime(t.occurred_at) >= datetime(?) AND datetime(t.occurred_at) < datetime(?)
+        WHERE ${SPEND} AND ${IN_RANGE}
         ORDER BY t.occurred_at, t.id`,
       [from, to],
     )
@@ -47,6 +49,7 @@ export function lines(db: SqlDb, from: string, to: string): Line[] {
         flow: typeof r["flow_type"] === "string" ? r["flow_type"] : null,
         counterpartyId: typeof r["counterparty_id"] === "string" ? r["counterparty_id"] : null,
         day: istDay(at),
+        countsOn: istDay(str(r["counts_at"])),
         time: new Date(Date.parse(at) + 330 * 60_000).toISOString().slice(11, 16),
         paise: num(r["amount_paise"]),
         categoryId: typeof r["category_id"] === "string" ? r["category_id"] : null,
@@ -79,7 +82,7 @@ export function dailySpend(db: SqlDb, month: string, now: number): DailySpend {
   const length = Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
   const days: DaySpend[] = Array.from({ length }, (_, i) => ({ day: `${month}-${String(i + 1).padStart(2, "0")}`, dayOfMonth: i + 1, paise: 0, count: 0 }));
   for (const l of lines(db, from, to)) {
-    const d = days[Number(l.day.slice(8)) - 1];
+    const d = days[Number(l.countsOn.slice(8)) - 1];
     if (d) {
       d.paise += l.paise;
       d.count += 1;

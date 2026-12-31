@@ -1,5 +1,32 @@
 import { View } from "react-native";
-import { Card, SubScreen, Text } from "../components";
+import { Card, DayHeader, SubScreen, Text, TxnRow } from "../components";
+
+/** What a moved payment looks like, drawn with the rows of Activity and made up payments. */
+const MonthEndPicture = () => {
+  const row = { day: "2026-12-31", accountLast4: "1234", time: "10:12" } as const;
+  const rent = { ...row, id: "rent", payee: "Rent to landlord", categoryLabel: "Rent to landlord", amountPaise: 1800000, direction: "debit", list: "expenses" } as const;
+  const mark = { label: "Sample", on: false };
+  return (
+    <View accessibilityLabel="Sample: rent of 31 December moved to January" className="gap-3 rounded-lg border border-outline-variant p-3">
+      <Text variant="label-md" className="text-on-surface-variant">
+        Before, in December
+      </Text>
+      <Card>
+        <TxnRow txn={rent} hideDay month={{ ...mark, text: "Move to Jan" }} />
+      </Card>
+      <Text variant="label-md" className="text-on-surface-variant">
+        After, in December
+      </Text>
+      <Card>
+        <TxnRow txn={{ ...rent, elsewhere: "Counted in January" }} hideDay month={{ ...mark, text: "In Jan", on: true }} />
+      </Card>
+      <DayHeader label="After, in January: Moved from December" paise={-1800000} />
+      <Card>
+        <TxnRow txn={rent} month={{ ...mark, text: "From Dec" }} />
+      </Card>
+    </View>
+  );
+};
 
 const SECTIONS: { title: string; steps: string[] }[] = [
   {
@@ -28,6 +55,7 @@ const SECTIONS: { title: string; steps: string[] }[] = [
       "Recurring shows EMIs, rent, bills, subscriptions and SIPs that repeat, and what is due soon. Tap one to change it or to say you paid it, or add one yourself.",
       "Wealth shows what you own and what you owe.",
       "Ask answers plain questions, such as how much did I spend on food in November. Every number comes from your own transactions.",
+      "Paid or received on the last two days of a month, but meant for the next one? In Activity tap the small button under the amount, such as Move to Jan, or open the payment and choose the month under Count it in. At the month end a card lets you tick several and move them together. The bank date and your balances stay the same.",
       "Monthly report on Home explains the month in a few sentences.",
     ],
   },
@@ -87,6 +115,7 @@ export default function HowItWorks() {
               </View>
             ))}
           </Card>
+          {s.title.startsWith("3.") ? <MonthEndPicture /> : null}
         </View>
       ))}
     </SubScreen>

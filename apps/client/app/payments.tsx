@@ -50,7 +50,7 @@ export default function Payments() {
               ) : null}
             </Card>
           ) : null}
-          {t.items.length === 0 ? <EmptyState icon="receipt_long" title="No payments here" text={`Nothing adds up to this amount in ${when}.`} /> : <PaymentList rows={t.items} today={today} from={paymentsHref(q, { name: params.name, from: back })} />}
+          {t.items.length === 0 ? <EmptyState icon="receipt_long" title="No payments here" text={`Nothing adds up to this amount in ${when}.`} /> : <PaymentList rows={t.items} month={q.month} today={today} from={paymentsHref(q, { name: params.name, from: back })} />}
           <SecondaryButton label={`See all of ${formatMonth(q.month)} in Activity`} onPress={() => router.replace(activityHref(ACTIVITY[q.of], q.month) as never)} />
         </>
       ) : null}

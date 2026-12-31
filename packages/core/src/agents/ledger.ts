@@ -13,6 +13,7 @@ import type { SqlDb, SqlValue } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 import { institutionName, isInstitution } from "./sms-headers";
 import type { ParsedTxn } from "./process-api";
+import { COUNTS_AT_ID } from "../views/flow";
 
 /** Payments read from your own list (an expense sheet), not from a bank. */
 export const LIST_SOURCE = "excel";
@@ -275,6 +276,12 @@ async function absorb(ctx: Ctx, keep: TxnRow, drop: TxnRow): Promise<void> {
   const links = ctx.db.all<{ id: string }>("SELECT id FROM transaction_sources WHERE deleted = 0 AND transaction_id = ?", [drop.id]);
   for (const l of links) await ctx.engine.upsert("transaction_sources", { id: l.id, transaction_id: keep.id });
   await ctx.engine.remove("transactions", drop.id);
+  // The month you chose for it (agents/month.ts) belongs to the payment, whichever record stands for it.
+  const month = ctx.engine.get("settings", COUNTS_AT_ID + drop.id);
+  if (month && month["deleted"] === 0) {
+    await ctx.engine.upsert("settings", { id: COUNTS_AT_ID + keep.id, key: COUNTS_AT_ID + keep.id, value: month["value"] ?? "" });
+    await ctx.engine.remove("settings", COUNTS_AT_ID + drop.id);
+  }
   const codes = typeof drop["codes"] === "string" && drop["codes"] ? (JSON.parse(drop["codes"]) as string[]) : [];
   await ctx.engine.upsert("transactions", { ...filled(keep, drop, codes), ...carried(keep, drop) });
   // What pointed at the record that goes points at the one that stays: the other leg of a move, a marked copy.

@@ -34,15 +34,26 @@ export interface TxnView {
   time?: string;
   /** Crossed out: kept in the log, counted nowhere. */
   duplicate?: boolean;
+  /** Said in place of the category: the payment counts in another month. */
+  elsewhere?: string;
+}
+
+/** The short form of the month a payment counts in: a small button, or only a mark when there is nothing to press. */
+export interface MonthTag {
+  text: string;
+  /** Read by a screen reader. It starts with the short text, so what is said matches what is seen. */
+  label: string;
+  on: boolean;
+  onPress?: () => void;
 }
 
 /** An amount with the sign of what it is. The icon is named, so a screen reader hears the kind too. */
-export function SignedAmount({ list, paise, struck = false, variant = "title-md" }: { list: ListName; paise: number; struck?: boolean; variant?: TypeStyleName }) {
+export function SignedAmount({ list, paise, struck = false, muted = false, variant = "title-md" }: { list: ListName; paise: number; struck?: boolean; /** Not counted here. */ muted?: boolean; variant?: TypeStyleName }) {
   const k = KINDS[list];
   return (
     <View className="flex-row items-center gap-1">
       {k.icon ? <Icon name={k.icon} size={variant === "title-md" ? 16 : 26} tone={k.tone} label={k.name} /> : null}
-      <Text variant={variant} tabular className={k.className} style={struck ? { textDecorationLine: "line-through" } : undefined}>
+      <Text variant={variant} tabular className={muted ? "text-on-surface-variant" : k.className} style={struck ? { textDecorationLine: "line-through" } : undefined}>
         {amountOf(list, paise)}
       </Text>
     </View>
@@ -64,7 +75,7 @@ export function Tappable({ onPress, className, children, label }: { onPress: (()
   );
 }
 
-export function TxnRow({ txn, onPress, quickChips, onChip, hideDay = false, tick }: { txn: TxnView; /** A check box at the start of the row. */ tick?: { on: boolean; label: string; onToggle: () => void }; /** Under a day header the day is already said. */ hideDay?: boolean; onPress?: () => void; quickChips?: string[]; onChip?: (chip: string) => void }) {
+export function TxnRow({ txn, onPress, quickChips, onChip, hideDay = false, tick, month }: { txn: TxnView; month?: MonthTag; /** A check box at the start of the row. */ tick?: { on: boolean; label: string; onToggle: () => void }; /** Under a day header the day is already said. */ hideDay?: boolean; onPress?: () => void; quickChips?: string[]; onChip?: (chip: string) => void }) {
   const credit = txn.direction === "credit";
   const look = categoryLook(txn.categoryLabel, credit);
   return (
@@ -75,23 +86,34 @@ export function TxnRow({ txn, onPress, quickChips, onChip, hideDay = false, tick
           <TickBox on={tick.on} />
         </Pressable>
       ) : null}
-      <Tappable onPress={onPress} className="min-h-[56px] flex-1 flex-row items-center gap-3 py-2">
+      <Tappable onPress={onPress} className={`min-h-[56px] flex-1 flex-row items-center gap-3 py-2 ${month ? "pb-9" : ""}`}>
         <IconTile icon={look.icon} tone={look.tone} />
         <View className="flex-1">
           <Text variant="title-md" numberOfLines={1}>
             {txn.payee}
           </Text>
           <Text variant="body-sm" className="text-on-surface-variant" numberOfLines={1}>
-            {txn.duplicate ? "Duplicate, not counted" : txn.categoryLabel}
-            {hideDay ? (txn.time ? ` · ${txn.time}` : "") : ` · ${formatDay(txn.day)}`}
-            {txn.accountLast4 ? ` · ${maskLast4(txn.accountLast4)}` : ""}
+            {txn.duplicate ? "Duplicate, not counted" : (txn.elsewhere ?? txn.categoryLabel)}
+            {txn.elsewhere ? "" : hideDay ? (txn.time ? ` · ${txn.time}` : "") : ` · ${formatDay(txn.day)}`}
+            {txn.accountLast4 && !txn.elsewhere ? ` · ${maskLast4(txn.accountLast4)}` : ""}
           </Text>
         </View>
         <View className="items-end">
-          <SignedAmount list={txn.list ?? (credit ? "income" : "expenses")} paise={txn.amountPaise} struck={txn.duplicate} />
+          <SignedAmount list={txn.list ?? (credit ? "income" : "expenses")} paise={txn.amountPaise} struck={txn.duplicate} muted={txn.elsewhere !== undefined} />
           {txn.needsReview ? <StatusChip text="Review" tone="warn" /> : null}
         </View>
       </Tappable>
+      {month ? (
+        // Beside the row button, not inside it: a button in a button cannot be reached with a keyboard or screen reader.
+        <Pressable accessibilityRole={month.onPress ? "button" : undefined} accessibilityLabel={month.label} disabled={!month.onPress} onPress={month.onPress} hitSlop={{ bottom: 8, left: 8, right: 8 }} className="absolute bottom-0 right-0 min-h-[36px] justify-center">
+          <View className={`flex-row items-center gap-1 rounded-full border px-3 py-1 ${month.on ? "border-primary bg-primary" : month.onPress ? "border-primary" : "border-surface-container-high bg-surface-container-high"}`}>
+            {month.on ? <Icon name="check" size={14} tone="on-primary" /> : null}
+            <Text variant="label-md" className={month.on ? "text-on-primary" : month.onPress ? "text-primary" : "text-on-surface"}>
+              {month.text}
+            </Text>
+          </View>
+        </Pressable>
+      ) : null}
       </View>
       {quickChips && quickChips.length > 0 ? (
         <View className="flex-row flex-wrap gap-2 pb-2 pl-[52px]">

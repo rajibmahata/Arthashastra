@@ -95,6 +95,13 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 - AC9.6 Food and shopping are not fixed costs. An entry goes when its payments are relabelled. [recurring.test.ts]
 - AC9.7 An entry can be added, changed, marked paid, stopped, followed again and removed, and the changes stay after the next run. A run without changes writes nothing. [recurring.test.ts]
 
+## Month-end payments (CR-080)
+- AC-M1 A payment moved to the next month leaves every total of its month and enters every total of the next; the payments behind each total add up to it. [month-end.test.ts]
+- AC-M2 Its bank date and the account balance do not change. Moving it back restores both months. [month-end.test.ts]
+- AC-M3 Only payments of the last two days of a month can be moved; own moves and duplicates cannot. [month-end.test.ts]
+- AC-M4 The month-end card is shown from the last two days of a month to the 7th, moves only what is ticked and does not ask twice about a payment. [month-end.test.ts, e2e]
+- AC-M5 The choice syncs to the other device. [month-end.test.ts]
+
 ## F10 Investments
 - AC10.1 CAMS CAS sample gives expected holdings. [test_cas_cams]
 - AC10.2 NSDL and CDSL samples give demat holdings. [test_cas_demat]

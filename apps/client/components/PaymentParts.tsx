@@ -4,19 +4,20 @@ import { Pressable, View } from "react-native";
 import { duplicateCandidates, keepBoth, markDuplicate, unmarkDuplicate, type Suspect } from "@arthashastra/core/src/agents/duplicates";
 import { kindsFor, putBack, remember, setKind, type Before } from "@arthashastra/core/src/agents/kind";
 import type { ListName } from "@arthashastra/core/src/views/flow";
-import { flowTotals, monthRange, transactionDetail, type ActivityItem } from "@arthashastra/core/src/views/index";
+import { flowTotals, monthRange, shiftMonth, transactionDetail, type ActivityItem } from "@arthashastra/core/src/views/index";
 import { totalBehind } from "@arthashastra/core/src/views/behind";
 import { useAction } from "../lib/account";
-import { byDay, dayName } from "../lib/activity";
+import { byDay, dayName, movedAway } from "../lib/activity";
 import { categoryLook } from "../lib/categoryIcon";
 import { useDevice, useView } from "../lib/device";
-import { formatDay, formatINR, formatMonth } from "../lib/format";
+import { formatDay, formatINR, formatMonth, monthOnly } from "../lib/format";
 import { KINDS } from "../lib/kind";
 import { SecondaryButton } from "./Buttons";
 import { Sheet } from "./Chrome";
 import { Icon } from "./Icon";
+import { CountIn, useMonthMove } from "./MonthEnd";
 import { MoveSide } from "./MoveSide";
-import { SignedAmount, TickBox, TxnRow } from "./Rows";
+import { SignedAmount, TickBox, TxnRow, type MonthTag } from "./Rows";
 import { DayHeader, IconTile } from "./ScreenParts";
 import { Card, InfoBanner } from "./Surfaces";
 import { Money, Text } from "./Text";
@@ -52,12 +53,22 @@ function useDuplicateTick() {
   return { note, toggle };
 }
 
-/** The rows of Activity and of every total: one card a day, tick boxes when you select, and a popup for each payment. */
-export function PaymentList({ rows, today, from }: { rows: readonly ActivityItem[]; today: string; from: string }) {
+/** The rows of Activity and of every total: one card a day, tick boxes when you select, and a popup for each payment.
+ * `month` is the month the list is about; a search looks through every month and has none. */
+export function PaymentList({ rows, today, from, month }: { rows: readonly ActivityItem[]; today: string; from: string; month?: string }) {
   const [selecting, setSelecting] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const { note, toggle } = useDuplicateTick();
+  const { error, move } = useMonthMove();
   if (rows.length === 0) return null;
+  const tag = (t: ActivityItem): MonthTag | undefined => {
+    if (t.duplicate || selecting) return undefined;
+    const own = t.day.slice(0, 7);
+    if (t.countsIn !== null && t.countsIn === month) return { text: `From ${monthOnly(own).slice(0, 3)}`, label: `From ${monthOnly(own)}`, on: false };
+    const next = monthOnly(shiftMonth(own, 1));
+    if (t.countsIn !== null) return { text: `In ${next.slice(0, 3)}`, label: `In ${next.slice(0, 3)}: ${t.payee}. Move it back to ${monthOnly(own)}`, on: true, onPress: () => move([t.id], false) };
+    return t.canMove ? { text: `Move to ${next.slice(0, 3)}`, label: `Move to ${next.slice(0, 3)}: ${t.payee}`, on: false, onPress: () => move([t.id], true) } : undefined;
+  };
   return (
     <>
       <View className="-my-2 flex-row items-center justify-between gap-3">
@@ -70,17 +81,19 @@ export function PaymentList({ rows, today, from }: { rows: readonly ActivityItem
           </Text>
         </Pressable>
       </View>
-      {byDay(rows).map((d) => (
-        <View key={d.day} className="gap-4">
-          <DayHeader label={dayName(d.day, today)} paise={d.netPaise} />
+      <FormError message={error} />
+      {byDay(rows, month).map((d) => (
+        <View key={d.movedFrom ? "moved" : d.day} className="gap-4">
+          <DayHeader label={d.movedFrom ? `Moved from ${monthOnly(d.movedFrom)}` : dayName(d.day, today)} paise={d.netPaise} />
           <Card>
             {d.items.map((t) => (
               <View key={t.id}>
                 <TxnRow
-                  hideDay
+                  hideDay={d.movedFrom === null}
+                  month={tag(t)}
                   onPress={() => setOpen(t.id)}
                   tick={selecting || t.duplicate ? { on: t.duplicate, label: `${t.payee} at ${t.time} is a duplicate`, onToggle: () => toggle(t.id, !t.duplicate) } : undefined}
-                  txn={{ ...t, accountLast4: t.accountLast4 ?? undefined }}
+                  txn={{ ...t, accountLast4: t.accountLast4 ?? undefined, elsewhere: movedAway(t, month) && t.countsIn ? `Counted in ${monthOnly(t.countsIn)}` : undefined }}
                 />
                 {note?.id === t.id ? <InfoBanner text={note.text} /> : null}
               </View>
@@ -102,13 +115,17 @@ export function PaymentSheet({ id, from, onClose }: { id: string | null; from: s
   const [undo, setUndo] = useState<{ id: string; before: Before } | null>(null);
   const { data: t } = useView((db) => (id ? transactionDetail(db, id) : null), [id]);
   const month = t?.day.slice(0, 7) ?? null;
+  const countsIn = t?.countsIn ?? null;
+  // The month of the payment, and the one it was moved to, so both are seen to change.
   const { data: totals } = useView((db) => {
     if (!month) return null;
-    const { from: a, to } = monthRange(month);
-    const f = flowTotals(db, a, to);
-    const invested = totalBehind(db, { of: "invested", month }).totalPaise;
-    return [["Expenses", f.spentPaise - invested], ["Invested", invested], ["Income", f.incomePaise]] as const;
-  }, [month]);
+    return [month, ...(countsIn ? [countsIn] : [])].map((m) => {
+      const { from: a, to } = monthRange(m);
+      const f = flowTotals(db, a, to);
+      const invested = totalBehind(db, { of: "invested", month: m }).totalPaise;
+      return { month: m, lines: [["Expenses", f.spentPaise - invested], ["Invested", invested], ["Income", f.incomePaise]] as const };
+    });
+  }, [month, countsIn]);
   if (!t) return null;
   const look = categoryLook(t.categoryName ?? "", t.direction === "credit");
   const message = t.origins.find((o) => o.message)?.message;
@@ -138,6 +155,7 @@ export function PaymentSheet({ id, from, onClose }: { id: string | null; from: s
       <Text variant="body-md" className="text-on-surface-variant">
         {t.duplicateOf ? "A duplicate. It is not counted anywhere" : `${KINDS[t.list].words}${t.categoryName ? ` · ${t.categoryName}` : ""}`}
       </Text>
+      <CountIn key={`month-${t.id}`} t={t} />
       {t.duplicateOf ? null : (
         <View className="gap-2">
           <Text variant="label-lg">What is this payment?</Text>
@@ -182,16 +200,16 @@ export function PaymentSheet({ id, from, onClose }: { id: string | null; from: s
         </View>
       </Pressable>
       {note?.id === t.id ? <InfoBanner text={note.text} /> : null}
-      {totals && month ? (
-        <View className="rounded-lg bg-surface-container-low px-4 py-3">
+      {(totals ?? []).map((x) => (
+        <View key={x.month} className="rounded-lg bg-surface-container-low px-4 py-3">
           <Text variant="label-md" className="text-on-surface-variant">
-            {formatMonth(month)} now
+            {formatMonth(x.month)} now
           </Text>
-          {totals.map(([label, paise]) => (
+          {x.lines.map(([label, paise]) => (
             <TotalLine key={label} label={label} paise={paise} />
           ))}
         </View>
-      ) : null}
+      ))}
       {message ? (
         <View className="gap-1 rounded-lg bg-surface-container-low px-4 py-3">
           <Text variant="label-md" className="text-on-surface-variant">
