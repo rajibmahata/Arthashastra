@@ -591,6 +591,29 @@ try {
     await press("Done");
     await tab("Home", "Home");
   });
+  await step("a payment of the month end counts in the next month (CR-080)", async () => {
+    if (!demo) return;
+    const popup = page.getByRole("dialog");
+    await tab("Activity", "Activity");
+    await page.getByRole("button", { name: "Previous month", exact: true }).click();
+    await page.getByRole("button", { name: "Move to Dec: Garden Nursery", exact: true }).click();
+    await text("Counted in December");
+    await check("month-moved-out");
+    await page.getByRole("button", { name: /^Studio Client/ }).first().click();
+    await popup.getByRole("radio", { name: "December", exact: true }).click();
+    await popup.getByText("Counted in December. The bank date stays 30 Nov").waitFor();
+    await page.waitForTimeout(400);
+    await check("month-popup");
+    await popup.getByRole("button", { name: "Close" }).last().click();
+    await page.getByRole("button", { name: "Next month", exact: true }).click();
+    await text("Moved from November");
+    await check("month-moved-in");
+    await page.getByRole("button", { name: "Previous month", exact: true }).click();
+    for (const name of ["Garden Nursery", "Studio Client"]) await page.getByRole("button", { name: `In Dec: ${name}. Move it back to November`, exact: true }).click();
+    await page.getByText("Counted in December").first().waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "Next month", exact: true }).click();
+    await tab("Home", "Home");
+  });
   await step("moves name their other account, cards show what is owed, lent money is apart, recurring entries open (CR-079)", async () => {
     if (!demo) return;
     const popup = page.getByRole("dialog");
@@ -728,6 +751,41 @@ try {
     await page.goto(`${base}/gallery?show=guide`, { waitUntil: "networkidle" });
     await page.evaluate(() => [...document.querySelectorAll('[role="heading"]')].filter((h) => h.textContent === "guide").forEach((h) => (h.textContent = "Get the file from your bank")));
     await page.screenshot({ path: `${out}/statement.png` });
+  });
+  await step("on the last day of a month, Activity asks which payments belong to the next one (CR-080)", async () => {
+    if (!demo) return;
+    await page.evaluate(() => localStorage.setItem("demo.now", "2026-12-31T21:00:00+05:30"));
+    await page.goto(base);
+    await fill("Password", PW);
+    await press("Unlock");
+    await home();
+    await tab("Activity", "Activity");
+    await heading("Do any of these belong to January?");
+    for (const scheme of ["dark", "light"]) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.waitForTimeout(150);
+      await check(`month-end-card-${scheme}`);
+    }
+    await page.getByRole("checkbox", { name: /^Studio Client/ }).click();
+    await check("month-end-ticked");
+    await press("Count 1 in January");
+    await text("1 payment counted in January");
+    if (await page.getByRole("heading", { name: "Do any of these belong to January?" }).count()) throw new Error("the question is still there");
+    await check("month-end-answered");
+    await page.getByRole("button", { name: "Next month", exact: true }).click();
+    await text("Moved from December");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await check("month-end-next-dark");
+    await page.emulateMedia({ colorScheme: "light" });
+    await tab("Ask", "Ask");
+    await page.getByRole("textbox").first().fill("How do I move a payment to next month?");
+    await page.keyboard.press("Enter");
+    await text("Count it in");
+    await check("ask-month-end");
+    await sources();
+    await sourcesPage("How this app works", "How this app works");
+    await page.getByText("After, in December").scrollIntoViewIfNeeded();
+    await check("how-month-end");
   });
   if (demo) throw new Error("demo run ends here");
 

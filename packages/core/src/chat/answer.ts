@@ -80,11 +80,18 @@ function compose(intent: string, rs: ToolResult[]): string {
 
 export const UNKNOWN = "I can answer questions about your spending, income, bills due, what is left to spend and your net worth. Try one of the questions below.";
 
+const MONTH_END = `A payment of the last two days of a month can count in the next month:
+- In Activity, tap the small button under the amount, such as Move to Jan. Tap it again to move it back.
+- Or tap the payment and choose the month under Count it in.
+- At the month end, Activity also shows a card where you tick several and move them together.
+The bank date and your balances stay the same.`;
+
 /** The answer, built only from tool results. If a number could not be traced to a tool result the answer is replaced. */
 export function answer(db: SqlDb, question: string, now: number): ChatAnswer {
   const p = plan(db, question, now);
   const base = { question, intent: p.intent, results: p.results, transactions: p.results.flatMap((r) => r.transactions), suggestions: SUGGESTIONS };
   if (p.intent === "unknown") return { ...base, text: UNKNOWN };
+  if (p.intent === "how_month_end") return { ...base, text: MONTH_END }; // no number from your data in it
   const text = compose(p.intent, p.results);
   const all = p.results.flatMap(facts);
   const labels = p.results.flatMap((r) => [...r.transactions.map((t) => t.payee), ...r.rows.map((x) => x.label.replace(/ \((?:today|in \d+ days?|\d+ days? overdue)\)$/, "")), ...(typeof r.params["entity"] === "string" ? [r.params["entity"]] : [])]);

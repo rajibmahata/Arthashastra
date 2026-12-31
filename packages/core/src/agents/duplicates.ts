@@ -13,6 +13,7 @@
  */
 import type { SqlDb } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
+import { giveMonth, monthChoice } from "./month-choice";
 
 export interface DuplicateEnv {
   db: SqlDb;
@@ -46,6 +47,7 @@ async function flag(env: DuplicateEnv, id: string, keeperId: string): Promise<vo
   for (const r of env.db.all<{ id: string }>("SELECT id FROM transactions WHERE deleted = 0 AND duplicate_of = ?", [id])) {
     await env.engine.upsert("transactions", { id: r.id, duplicate_of: keeperId });
   }
+  if (monthChoice(env.engine, keeperId) === null) await giveMonth(env.engine, id, keeperId);
   await env.engine.upsert("transactions", { id, duplicate_of: keeperId, status: "excluded" });
 }
 

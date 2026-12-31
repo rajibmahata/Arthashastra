@@ -71,3 +71,7 @@ A schema test fails if any server table gains a column for amounts, merchants, t
 ## Device migration 5 (CR-025 step 2)
 
 `accounts.source` (text, `sms` when the app added it) and `accounts.needs_review` (0 or 1, 1 until the owner keeps it). New synced table `ignored_accounts` (`institution`, `last4`, `kind`): an account the owner deleted, so a later message does not add it again. Only a bank name and 4 digits, never a full number.
+
+## Month a payment counts in (CR-080)
+
+A row in `settings` (synced) with `id` and `key` `month:<transaction id>` and as `value` the first instant (UTC) of the month the payment counts in. No row: it counts when it happened. `occurred_at` is never changed. Every monthly total reads it through `IN_RANGE` in `views/flow.ts`. The row `month_end.asked` holds the month and the payment ids that the month-end card already asked about.

@@ -7,7 +7,7 @@ import { unpairOwnMove } from "@arthashastra/core/src/agents/own-moves";
 import { duplicateCandidates, markDuplicate, unmarkDuplicate } from "@arthashastra/core/src/agents/duplicates";
 import { previewRemember } from "@arthashastra/core/src/agents/rules";
 import { categoryOptions, transactionDetail } from "@arthashastra/core/src/views/index";
-import { Card, EmptyState, FormError, Hero, HeroChip, IconTile, InfoBanner, MoveSide, PrimaryButton, SecondaryButton, SectionHeader, ShareRing, Sheet, Skeleton, SubScreen, Text, TextField, ToggleRow } from "../components";
+import { Card, CountIn, EmptyState, FormError, Hero, HeroChip, IconTile, InfoBanner, MoveSide, PrimaryButton, SecondaryButton, SectionHeader, ShareRing, Sheet, Skeleton, SubScreen, Text, TextField, ToggleRow } from "../components";
 import { useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
 import { formatDay, formatINR } from "../lib/format";
@@ -90,6 +90,7 @@ export default function Transaction() {
       </Hero>
       {t.needsReview ? <InfoBanner tone="warning" text="The app is not sure about this one. Choose a category below" /> : null}
       {note ? <InfoBanner tone="success" text={note} /> : null}
+      <CountIn key={t.id} t={t} />
       <SectionHeader title="How it was labelled" />
       <Card>
         <View className="flex-row items-center gap-4">

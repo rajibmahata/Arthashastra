@@ -144,7 +144,7 @@ export function DeviceProvider({ children }: { children: ReactNode }) {
         if (Platform.OS === "web" && first) await Promise.race([first, new Promise((done) => setTimeout(done, FIRST_SYNC_MS))]);
         if (cancelled) return;
         await ensureCategories({ db, engine });
-        if (DEMO) await seedDemo({ db, engine }, { now: DEMO_NOW, twice: true });
+        if (DEMO) await seedDemo({ db, engine }, { now: DEMO_NOW, twice: true, monthEnd: true });
         if (cancelled) return;
         setPhase("ready");
         setVersion((v) => v + 1);

@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { reportMonthFor } from "@arthashastra/core/src/insights/index";
-import { homeView, monthOf, shiftMonth, upcomingDues, type FlowGroup } from "@arthashastra/core/src/views/index";
+import { homeView, latestMonth, monthOf, shiftMonth, upcomingDues, type FlowGroup } from "@arthashastra/core/src/views/index";
 import { dismissSuggestion, needsAndWants, setWantsTarget, suggestionsFor } from "@arthashastra/core/src/agents/savings";
 import { NONE, type TotalQuery } from "@arthashastra/core/src/views/behind";
 import { categorySpend, dailySpend } from "@arthashastra/core/src/views/spend";
@@ -37,7 +37,7 @@ export default function Home() {
   const current = monthOf(new Date(device.now()).toISOString());
   const { month: asked } = useLocalSearchParams<{ month?: string }>();
   // Coming back from the payments behind a total returns to the month they were in.
-  const [month, setMonth] = useState(asked && /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) && asked <= current ? asked : current);
+  const [month, setMonth] = useState(asked && /^\d{4}-(0[1-9]|1[0-2])$/.test(asked) && asked <= shiftMonth(current, 1) ? asked : current);
   const here = month === current ? "/(tabs)" : `/(tabs)?month=${month}`;
   const show = (q: Omit<TotalQuery, "month">, name?: string): void => router.push(paymentsHref({ ...q, month }, { name, from: here }) as never);
   const pickCategory = (key: string | null): void => show({ of: "spent", category: key ?? NONE }, cats?.find((c) => c.key === key)?.name);
@@ -63,6 +63,7 @@ export default function Home() {
     if (device.phase === "ready" && device.sync !== "syncing") setLooked(true);
   }, [device.phase, device.sync]);
   const first = nothing === true && skipped === false;
+  const { data: newest } = useView((db) => latestMonth(db)); // next month, once a payment is moved there
   const { data: h } = useView((db, now) => homeView(db, month, now), [month]);
   const { data: daily } = useView((db, now) => dailySpend(db, month, now), [month]);
   const { data: cats } = useView((db) => categorySpend(db, month), [month]);
@@ -101,7 +102,7 @@ export default function Home() {
       ) : h ? (
         <>
           {nothing ? <AddPayments {...add} /> : null}
-          <MonthSwitcher month={month} onPrev={() => setMonth(shiftMonth(month, -1))} onNext={() => setMonth(shiftMonth(month, 1))} canNext={month < current} />
+          <MonthSwitcher month={month} onPrev={() => setMonth(shiftMonth(month, -1))} onNext={() => setMonth(shiftMonth(month, 1))} canNext={month < current || (month === current && (newest ?? "") > current)} />
           <HeroCard leftPaise={h.leftPaise} incomePaise={h.incomePaise} spentPaise={h.spentPaise} investedPaise={h.groups.investments} pace={pace} segments={segments} onTotal={(of) => show({ of })} onSegment={(s) => (s.group ? show({ of: "spent", group: s.group }, s.flow) : show({ of: "left" }))}>
             {h.movedPaise > 0 ? (
               <Pressable accessibilityRole="button" onPress={() => show({ of: "moved" })} className="min-h-[44px] flex-row items-center gap-2">

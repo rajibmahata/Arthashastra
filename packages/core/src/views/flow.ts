@@ -45,8 +45,16 @@ export const LENT = `${LIVE} AND t.direction = 'debit' AND t.category_id = '${LE
 export const LENT_BACK = `${LIVE} AND t.direction = 'credit' AND t.category_id = '${LENDING}'`;
 /** Money that came back from a purchase. */
 export const REFUNDED = `${LIVE} AND t.direction = 'credit' AND t.flow_type = 'refund'`;
-/** Two parameters: from (inclusive) and to (exclusive). datetime() because times are stored with +05:30 or Z. */
-export const IN_RANGE = "datetime(t.occurred_at) >= datetime(?) AND datetime(t.occurred_at) < datetime(?)";
+/** The settings row that says a month-end payment counts in the next month (CR-080): this, then the payment id. */
+export const COUNTS_AT_ID = "month:";
+/** The first instant of the month you moved a payment to, or null. A move between own accounts always counts on its own
+ * day, as in Accounts, so a choice made before it became one waits until it is a payment again. */
+export const MOVED_TO = `(SELECT m.value FROM settings m WHERE m.id = '${COUNTS_AT_ID}' || t.id AND m.deleted = 0 AND COALESCE(t.flow_type, '') != 'own_move')`;
+/** When a payment counts: the first instant of the month you moved it to, otherwise when it happened. */
+export const COUNTS_AT = `COALESCE(${MOVED_TO}, t.occurred_at)`;
+/** Two parameters: from (inclusive) and to (exclusive). datetime() because times are stored with +05:30 or Z. It keeps
+ * whole seconds, so "before to" is "up to one second before to", and the time is looked up once. */
+export const IN_RANGE = `datetime(${COUNTS_AT}) BETWEEN datetime(?) AND datetime(?, '-1 second')`;
 
 /** Which Activity list a payment shows in. The same clauses as above. */
 export type ListName = "expenses" | "investments" | "income" | "own" | "refund" | "lent";

@@ -10,7 +10,8 @@ import { duplicatesOf } from "../agents/duplicates";
 import { accountBalance, owedOnCard, type BalanceBasis } from "../agents/balances";
 import { netWorth, type NetWorth } from "../agents/portfolio";
 import { upcomingDues, type DueItem } from "./recurring";
-import { EXPENSE, flowTotals, INVESTED, listOf, MONEY_IN, type ListName } from "./flow";
+import { COUNTS_AT, EXPENSE, flowTotals, IN_RANGE, INVESTED, listOf, MONEY_IN, MOVED_TO, type ListName } from "./flow";
+import { isMonthEnd } from "./month-end";
 
 export const MODULE = "views" as const;
 
@@ -92,8 +93,8 @@ function insightsFor(db: SqlDb, now: number, review: number, dues: DueItem[]): s
 export function homeView(db: SqlDb, month: string, now: number): HomeView {
   const { from, to } = monthRange(month);
   const rows = db.all<Row>(
-    `SELECT direction, flow_type, category_id, label_source, sum(amount_paise) AS n FROM transactions
-      WHERE deleted = 0 AND status != 'excluded' AND datetime(occurred_at) >= datetime(?) AND datetime(occurred_at) < datetime(?)
+    `SELECT direction, flow_type, category_id, label_source, sum(amount_paise) AS n FROM transactions t
+      WHERE deleted = 0 AND status != 'excluded' AND ${IN_RANGE}
       GROUP BY direction, flow_type, category_id, label_source`,
     [from, to],
   );
@@ -152,7 +153,16 @@ export interface ActivityItem {
   time: string;
   /** Marked as a copy of another payment: shown, but not counted anywhere. */
   duplicate: boolean;
+  /** The month you moved it to (CR-080), or null when it counts in the month of its day. */
+  countsIn: string | null;
+  /** A payment of the last two days of a month that counts somewhere, so it can be moved to the next one. */
+  canMove: boolean;
 }
+
+/** The month a payment was moved to, when that is not the month it happened in. */
+const movedMonth = (movedTo: unknown, at: string): string | null => (typeof movedTo === "string" && monthOf(movedTo) !== monthOf(at) ? monthOf(movedTo) : null);
+/** Own moves are in no total, a duplicate or an excluded line counts nowhere, and the fee of a move belongs to its move. */
+const movable = (at: string, status: unknown, source: unknown, list: ListName): boolean => status !== "excluded" && source !== "move_fee" && list !== "own" && isMonthEnd(istDay(at));
 
 const FILTER_SQL: Record<ActivityFilter, string> = {
   all: "1 = 1",
@@ -170,10 +180,13 @@ export function activityList(db: SqlDb, opts: { filter?: ActivityFilter; query?:
   const live = (opts.filter ?? "all") === "all" ? "(t.status != 'excluded' OR t.duplicate_of IS NOT NULL)" : "t.status != 'excluded'";
   const where = [`t.deleted = 0`, live, FILTER_SQL[opts.filter ?? "all"]];
   const params: (string | number)[] = [];
+  // A month lists what counts in it, first the payments moved into it, and also what happened in it but was moved out.
+  let movedFirst: string | undefined;
   if (opts.month) {
     const { from, to } = monthRange(opts.month);
-    where.push("datetime(t.occurred_at) >= datetime(?) AND datetime(t.occurred_at) < datetime(?)");
-    params.push(from, to);
+    where.push(`((${IN_RANGE}) OR (datetime(t.occurred_at) >= datetime(?) AND datetime(t.occurred_at) < datetime(?)))`);
+    params.push(from, to, from, to);
+    movedFirst = from;
   }
   const q = (opts.query ?? "").trim();
   if (q) {
@@ -183,22 +196,25 @@ export function activityList(db: SqlDb, opts: { filter?: ActivityFilter; query?:
     where.push("(c.name LIKE ? ESCAPE '\\' OR c.alias LIKE ? ESCAPE '\\' OR t.notes LIKE ? ESCAPE '\\' OR t.amount_paise = ?)");
     params.push(like, like, like, amount);
   }
-  return activityRows(db, where.join(" AND "), params, opts.limit ?? 200);
+  return activityRows(db, where.join(" AND "), params, opts.limit ?? 200, movedFirst);
 }
 
-/** Payments matching a clause over `t` (and `c` for the payee), newest first. */
-export function activityRows(db: SqlDb, where: string, params: readonly SqlValue[], limit = -1): ActivityItem[] {
+/** Payments matching a clause over `t` (and `c` for the payee), newest first. Those moved to the month that starts at
+ * `movedFirst` come before the rest. */
+export function activityRows(db: SqlDb, where: string, params: readonly SqlValue[], limit = -1, movedFirst?: string): ActivityItem[] {
   const rows = db.all<Row>(
-    `SELECT t.id, t.occurred_at, t.amount_paise, t.direction, t.flow_type, t.label_source, t.duplicate_of, t.status, t.category_id, t.mode, t.source,
+    `SELECT t.id, t.occurred_at, t.amount_paise, t.direction, t.flow_type, t.label_source, t.duplicate_of, t.status, t.category_id, t.mode, t.source, ${MOVED_TO} AS moved_to,
             c.name AS cname, c.alias AS calias, a.last4 AS last4, cat.name AS catname
        FROM transactions t
        LEFT JOIN counterparties c ON c.id = t.counterparty_id
        LEFT JOIN accounts a ON a.id = t.account_id
        LEFT JOIN categories cat ON cat.id = t.category_id
-      WHERE ${where} ORDER BY datetime(t.occurred_at) DESC, t.id DESC LIMIT ?`,
-    [...params, limit],
+      WHERE ${where} ORDER BY ${movedFirst ? "COALESCE(datetime(moved_to) = datetime(?), 0) DESC, " : ""}datetime(t.occurred_at) DESC, t.id DESC LIMIT ?`,
+    [...params, ...(movedFirst ? [movedFirst] : []), limit],
   );
   return rows.map((r) => ({
+    countsIn: movedMonth(r["moved_to"], str(r["occurred_at"])),
+    canMove: movable(str(r["occurred_at"]), r["status"], r["source"], listOf(str(r["direction"]), str(r["flow_type"]) || null, str(r["label_source"]) || null, str(r["category_id"]) || null)),
     id: str(r["id"]),
     payee: payeeWords(r),
     categoryLabel: r["status"] === "needs_review" ? "Needs a label" : str(r["catname"]) || "Not labelled yet",
@@ -219,9 +235,9 @@ export function reviewCount(db: SqlDb): number {
   return db.all<{ n: number }>("SELECT count(*) AS n FROM transactions WHERE deleted = 0 AND status = 'needs_review'")[0]?.n ?? 0;
 }
 
-/** The month of the newest transaction, or null when there is none. */
+/** The newest month a payment counts in, or null when there is none. */
 export function latestMonth(db: SqlDb): string | null {
-  const at = db.all<Row>("SELECT occurred_at FROM transactions WHERE deleted = 0 AND status != 'excluded' ORDER BY datetime(occurred_at) DESC LIMIT 1")[0]?.["occurred_at"];
+  const at = db.all<Row>(`SELECT ${COUNTS_AT} AS at FROM transactions t WHERE deleted = 0 AND status != 'excluded' ORDER BY datetime(at) DESC LIMIT 1`)[0]?.["at"];
   return typeof at === "string" ? monthOf(at) : null;
 }
 
@@ -575,6 +591,9 @@ export interface TransactionDetail {
   duplicateOf: { id: string; payee: string; day: string } | null;
   /** Copies of this record that are hidden from the totals. */
   duplicates: { id: string; day: string; time: string }[];
+  /** As in ActivityItem. */
+  countsIn: string | null;
+  canMove: boolean;
 }
 
 function duplicateLeg(db: SqlDb, id: unknown): TransactionDetail["duplicateOf"] {
@@ -588,7 +607,7 @@ function duplicateLeg(db: SqlDb, id: unknown): TransactionDetail["duplicateOf"] 
 
 export function transactionDetail(db: SqlDb, id: string): TransactionDetail | null {
   const t = db.all<Row>(
-    `SELECT t.*, c.name AS cname, c.alias AS calias, a.last4 AS last4, a.display_name AS aname, a.institution AS ainst, cat.name AS catname
+    `SELECT t.*, ${MOVED_TO} AS moved_to, c.name AS cname, c.alias AS calias, a.last4 AS last4, a.display_name AS aname, a.institution AS ainst, cat.name AS catname
        FROM transactions t LEFT JOIN counterparties c ON c.id = t.counterparty_id
        LEFT JOIN accounts a ON a.id = t.account_id LEFT JOIN categories cat ON cat.id = t.category_id
       WHERE t.id = ? AND t.deleted = 0`,
@@ -624,6 +643,8 @@ export function transactionDetail(db: SqlDb, id: string): TransactionDetail | nu
     list: listOf(str(t["direction"]), str(t["flow_type"]) || null, str(t["label_source"]) || null, str(t["category_id"]) || null),
     duplicateOf: duplicateLeg(db, t["duplicate_of"]),
     duplicates: duplicatesOf(db, id),
+    countsIn: movedMonth(t["moved_to"], at),
+    canMove: movable(at, t["status"], t["source"], listOf(str(t["direction"]), str(t["flow_type"]) || null, str(t["label_source"]) || null, str(t["category_id"]) || null)),
   };
 }
 

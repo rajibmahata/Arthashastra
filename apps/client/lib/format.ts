@@ -72,6 +72,9 @@ export function formatMonth(ym: string): string {
   return y && m ? `${full[m - 1]} ${y}` : ym;
 }
 
+/** "2026-12" -> "December", where the year is clear. */
+export const monthOnly = (ym: string): string => formatMonth(ym).split(" ")[0]!;
+
 /** Whole days from today to a due day, as words: "Due today", "Due in 3 days", "2 days overdue". */
 export function dueWords(days: number): string {
   if (days === 0) return "Due today";

@@ -4,7 +4,7 @@ import { byDay, dayName } from "../lib/activity";
 import { amountOf } from "../lib/kind";
 import { activityHref, backTarget, paymentsHref, readTotal } from "../lib/nav";
 
-const row = (id: string, day: string, amountPaise: number, direction: "debit" | "credit", list: ActivityItem["list"] = direction === "credit" ? "income" : "expenses", duplicate = false): ActivityItem => ({ id, payee: "P", categoryLabel: "C", day, amountPaise, direction, accountLast4: null, flow: null, needsReview: false, list, time: "10:00", duplicate });
+const row = (id: string, day: string, amountPaise: number, direction: "debit" | "credit", list: ActivityItem["list"] = direction === "credit" ? "income" : "expenses", duplicate = false): ActivityItem => ({ id, payee: "P", categoryLabel: "C", day, amountPaise, direction, accountLast4: null, flow: null, needsReview: false, list, time: "10:00", duplicate, countsIn: null, canMove: false });
 
 describe("Activity days", () => {
   it("adds up each day and leaves own account moves out", () => {
@@ -15,6 +15,14 @@ describe("Activity days", () => {
     expect(byDay([row("a", "2026-12-18", 500, "debit"), row("b", "2026-12-18", 500, "debit", "expenses", true)])[0]!.netPaise).toBe(-500);
     expect(byDay([row("a", "2026-12-18", 500, "debit", "investments")])[0]!.netPaise).toBeNull();
     expect(byDay([row("a", "2026-12-18", 500, "debit", "refund")])[0]!.netPaise).toBe(500);
+  });
+  it("puts payments moved into the month first, and does not add up those moved out (CR-080)", () => {
+    const moved = { ...row("m", "2026-12-31", 1800, "debit"), countsIn: "2027-01" };
+    const jan = byDay([row("a", "2027-01-02", 100, "debit"), moved], "2027-01");
+    expect(jan.map((d) => [d.movedFrom, d.netPaise])).toEqual([["2026-12", -1800], [null, -100]]);
+    const dec = byDay([row("c", "2026-12-31", 540, "debit"), moved], "2026-12");
+    expect(dec.map((d) => [d.movedFrom, d.netPaise, d.items.length])).toEqual([[null, -540, 2]]);
+    expect(byDay([moved])[0]).toMatchObject({ day: "2026-12-31", movedFrom: null, netPaise: -1800 }); // a search has no month
   });
   it("names today and yesterday, and the year when it is another one", () => {
     expect(dayName("2026-12-18", "2026-12-18")).toBe("Today, 18 Dec");

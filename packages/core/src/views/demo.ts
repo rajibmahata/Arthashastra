@@ -51,6 +51,8 @@ const VARIABLE: [string, number, number, string, string][] = [
 export interface DemoOptions {
   /** Add a payment that was reported twice. */
   twice?: boolean;
+  /** Add payments on the last day of each month. */
+  monthEnd?: boolean;
   /** Epoch ms of "now"; the latest month is the month of this day. */
   now: number;
 }
@@ -102,6 +104,13 @@ export async function seedDemo(env: { db: SqlDb; engine: SyncEngine }, opts: Dem
     await put(`${ym}-01`, "Salary credit", R(120000), "credit", "income", "income.salary");
     for (const m of MONTHLY) await put(`${ym}-${String(m.day).padStart(2, "0")}`, m.payee, R(latest && m.latest ? m.latest : m.rupees), "debit", m.flow, m.category);
     for (const [payee, day, rupees, flow, category] of VARIABLE) await put(`${ym}-${String(day).padStart(2, "0")}`, payee, R(flow === "transfer_person" ? rupees : Math.round(rupees * (swing[i] ?? 1))), "debit", flow, category);
+  }
+  if (opts.monthEnd) {
+    for (const ym of months.slice(-2)) {
+      const last = `${ym}-${new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5)), 0)).getUTCDate()}`;
+      await put(last, "Studio Client", R(26000), "credit", "income", "income.other_income");
+      await put(last, "Garden Nursery", R(1840), "debit", "spending", "spending.shopping");
+    }
   }
   // Two payments the agent could not label yet.
   await put(`${thisMonth}-13`, "Unknown payee", R(2100), "debit", "spending", null, "needs_review");

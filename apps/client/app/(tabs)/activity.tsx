@@ -1,13 +1,14 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
-import { ActionBanner, EmptyState, FilterChips, Hero, HeroChip, HeroStat, MonthSwitcher, PaymentList, SearchField, SecondaryButton, SuspectCard, TabScreen, Text } from "../../components";
+import { ActionBanner, EmptyState, FilterChips, Hero, HeroChip, HeroStat, MonthEndCard, MonthSwitcher, PaymentList, SearchField, SecondaryButton, SuspectCard, TabScreen, Text } from "../../components";
 import { suspectedDuplicates } from "@arthashastra/core/src/agents/duplicates";
 import { istDay } from "@arthashastra/core/src/agents/ledger";
 import { activityList, flowTotals, latestMonth, monthRange, reviewCount, shiftMonth, type ActivityFilter } from "@arthashastra/core/src/views/index";
 import { useDevice, useView } from "../../lib/device";
 import { formatINR, formatMonth, percent } from "../../lib/format";
 import { activityHref, paymentsHref } from "../../lib/nav";
+import { movedAway } from "../../lib/activity";
 
 const FILTERS = [
   { id: "all", label: "All" },
@@ -48,8 +49,11 @@ export default function Activity() {
   const { data: suspects } = useView((db) => suspectedDuplicates(db));
   const more = (found?.length ?? 0) > limit;
   const rows = more ? found!.slice(0, limit) : found;
-  const counted = (rows ?? []).filter((t) => !t.duplicate).length;
-  const listed = (rows ?? []).reduce((a, t) => a + t.amountPaise, 0);
+  const inMonth = (rows ?? []).filter((t) => !t.duplicate && (everything || !movedAway(t, month)));
+  const counted = inMonth.length;
+  // A payment moved to next month can be looked at before that month begins.
+  const lastMonth = newest && newest > today.slice(0, 7) ? newest : today.slice(0, 7);
+  const listed = inMonth.reduce((a, t) => a + t.amountPaise, 0);
   const goMonth = (by: number): void => router.setParams({ month: shiftMonth(month, by) });
   const from = activityHref(filter, isMonth(params.month) ? params.month : undefined);
 
@@ -57,7 +61,7 @@ export default function Activity() {
     <TabScreen title="Activity">
       {newest ? (
         <>
-          {everything ? null : <MonthSwitcher month={month} onPrev={() => goMonth(-1)} onNext={() => goMonth(1)} canNext={month < today.slice(0, 7)} />}
+          {everything ? null : <MonthSwitcher month={month} onPrev={() => goMonth(-1)} onNext={() => goMonth(1)} canNext={month < lastMonth} />}
           {everything || !rows || rows.length === 0 ? null : filter === "all" && totals ? (
             <View className="gap-4 rounded-xl bg-primary-container p-5">
               <View className="flex-row gap-2">
@@ -82,11 +86,12 @@ export default function Activity() {
             <Hero
               label={filter === "investments" ? "Invested" : filter === "spending" ? "Expenses" : filter === "income" ? "Money in" : "Moved between your accounts"}
               value={formatINR(filter === "income" ? (totals?.incomePaise ?? 0) : filter === "own" ? (totals?.movedPaise ?? 0) : listed, { compact: true })}
-              sub={`${more ? `${limit}+` : rows.length} ${rows.length === 1 ? "transaction" : "transactions"} in ${formatMonth(month)}`}
+              sub={`${more ? `${limit}+` : counted} ${counted === 1 ? "transaction" : "transactions"} in ${formatMonth(month)}`}
             />
           )}
         </>
       ) : null}
+      {everything ? null : <MonthEndCard />}
       {suspects && !everything ? <SuspectCard suspects={suspects} /> : null}
       <SearchField value={query} onChangeText={setQuery} />
       <FilterChips options={FILTERS} selected={filter} onSelect={setFilter} />
@@ -108,7 +113,7 @@ export default function Activity() {
               {more ? `Newest ${limit}` : rows.length} {rows.length === 1 ? "transaction" : "transactions"} from every month
             </Text>
           ) : null}
-          <PaymentList rows={rows} today={today} from={from} />
+          <PaymentList rows={rows} month={everything ? undefined : month} today={today} from={from} />
           {more ? <SecondaryButton label="Show more" onPress={() => setShown({ key, limit: limit + PAGE })} /> : null}
         </>
       ) : null}
