@@ -133,7 +133,7 @@ describe("what a payment is", () => {
     const id = await pay(0, 500000);
     await setKind(env, id, "income");
     const { from, to } = monthRange(MONTH);
-    expect(flowTotals(env.db, from, to)).toEqual({ incomePaise: 500000, spentPaise: 0, movedPaise: 0, refundedPaise: 0 });
+    expect(flowTotals(env.db, from, to)).toEqual({ incomePaise: 500000, spentPaise: 0, movedPaise: 0, refundedPaise: 0, lentPaise: 0, lentBackPaise: 0 });
     expect([home().incomePaise, home().spentPaise]).toEqual([500000, 0]);
     expect(activityList(env.db, { filter: "income", month: MONTH })).toHaveLength(1);
     expect(transactionDetail(env.db, id)!.direction).toBe("debit");
@@ -146,7 +146,7 @@ describe("what a payment is", () => {
   });
   it("offers only what fits money that came in", async () => {
     const id = await pay(0, 500, { direction: "credit" });
-    expect(kindsFor("credit")).toEqual(["income", "refund", "own"]);
+    expect(kindsFor("credit")).toEqual(["income", "refund", "own", "lent"]);
     await expect(setKind(env, id, "expenses")).rejects.toThrow(/came in/);
   });
   it("frees the other leg when a move was not a move, and undo pairs them again", async () => {

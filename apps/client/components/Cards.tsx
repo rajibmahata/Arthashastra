@@ -7,12 +7,12 @@ import { Hero } from "./ScreenParts";
 import { Card } from "./Surfaces";
 import { Text } from "./Text";
 
-export function NetWorthCard({ netPaise, assetsPaise, loansPaise, children }: { netPaise: number; assetsPaise: number; loansPaise: number; children?: ReactNode }) {
+export function NetWorthCard({ netPaise, assetsPaise, owedPaise, children }: { netPaise: number; assetsPaise: number; owedPaise: number; children?: ReactNode }) {
   return (
     <Hero label="Net worth" value={formatINR(netPaise, { compact: true })} sub="What you own, minus what you owe">
       <View className="flex-row gap-2">
         <HeroStat label="You own" paise={assetsPaise} />
-        <HeroStat label="You owe (loans)" paise={loansPaise} />
+        <HeroStat label="You owe" paise={owedPaise} />
       </View>
       {children}
     </Hero>

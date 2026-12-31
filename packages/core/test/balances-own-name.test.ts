@@ -79,13 +79,13 @@ describe("account balance (CR-045)", () => {
     expect(accountBalance(db, account).basis).toBe("bank");
   });
 
-  it("leaves out an excluded payment, and refuses a card or a bad amount", async () => {
+  it("leaves out an excluded payment, and refuses a bad amount", async () => {
     await setAccountBalance({ db, engine }, account, 100000, new Date("2026-12-10T08:00:00+05:30"));
     const id = await record(parsed({ amount_paise: 30000 }));
     await engine.upsert("transactions", { id, status: "excluded" });
     expect(accountBalance(db, account).balancePaise).toBe(100000);
     const card = await engine.upsert("accounts", { kind: "card", institution: "HDFC Bank", last4: "5678", is_own: 1 });
-    await expect(setAccountBalance({ db, engine }, card, 100, new Date())).rejects.toThrow(/credit card/);
+    await expect(setAccountBalance({ db, engine }, card, -100, new Date())).rejects.toThrow(/owe on the card/);
     await expect(setAccountBalance({ db, engine }, account, 1.5, new Date())).rejects.toThrow(/rupees/);
   });
 

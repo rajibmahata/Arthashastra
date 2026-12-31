@@ -59,7 +59,11 @@ function balanceSource(a: AccountItem): string {
 function Balances({ a }: { a: AccountItem }) {
   return (
     <>
-      {a.balancePaise !== null && a.balanceDay ? (
+      {a.owedPaise !== null ? (
+        <Text variant="body-sm" className="mt-1 text-on-surface-variant">
+          Owed {formatINR(a.owedPaise)}, worked out from {a.balanceDay ? `the figure you set on ${formatDay(a.balanceDay)} and the payments after it` : "the payments the app knows"}
+        </Text>
+      ) : a.balancePaise !== null && a.balanceDay ? (
         <Text variant="body-sm" className="mt-1 text-on-surface-variant">
           Balance {formatINR(a.balancePaise)}, worked out {balanceSource(a)}
         </Text>
@@ -130,6 +134,7 @@ function AccountEditor({ account, onClose }: { account: AccountItem; onClose: ()
   const [confirm, setConfirm] = useState(false);
   const [balance, setBalance] = useState("");
   const { error, setError, run } = useAction();
+  const card = account.kind === "card";
   const env = () => ({ db: device.db!, engine: device.engine! });
   const saveBalance = () =>
     run(async () => {
@@ -142,24 +147,22 @@ function AccountEditor({ account, onClose }: { account: AccountItem; onClose: ()
     });
   return (
     <View className="gap-3">
-      {account.kind !== "card" ? (
-        <Card>
-          <Text variant="title-md">Balance</Text>
-          <Text variant="body-sm" className="text-on-surface-variant">
-            {account.balancePaise !== null && account.balanceDay ? `Now ${formatINR(account.balancePaise)}, worked out ${balanceSource(account)}.` : "No balance yet."} Type what your bank app shows now. Every payment after it is added or taken away
-          </Text>
-          <View className="mt-2 gap-3">
-            <TextField label="Balance now in rupees" value={balance} onChangeText={setBalance} keyboardType="decimal-pad" placeholder="12500.50" />
-            <PrimaryButton label="Set balance" disabled={balance.trim().length === 0} onPress={() => void saveBalance()} />
-            {account.balanceBasis === "set" ? (
-              <SecondaryButton
-                label="Go back to the bank balance"
-                onPress={() => void run(async () => { await clearAccountBalance(env(), account.id); device.refresh(); onClose(); })}
-              />
-            ) : null}
-          </View>
-        </Card>
-      ) : null}
+      <Card>
+        <Text variant="title-md">{card ? "Owed on this card" : "Balance"}</Text>
+        <Text variant="body-sm" className="text-on-surface-variant">
+          {card ? `Now ${formatINR(account.owedPaise ?? 0)}.` : account.balancePaise !== null && account.balanceDay ? `Now ${formatINR(account.balancePaise)}, worked out ${balanceSource(account)}.` : "No balance yet."} Type what your {card ? "card app shows as owed" : "bank app shows"} now. Every payment after it is added or taken away
+        </Text>
+        <View className="mt-2 gap-3">
+          <TextField label={card ? "Owed now in rupees" : "Balance now in rupees"} value={balance} onChangeText={setBalance} keyboardType="decimal-pad" placeholder="12500.50" />
+          <PrimaryButton label={card ? "Set what is owed" : "Set balance"} disabled={balance.trim().length === 0} onPress={() => void saveBalance()} />
+          {account.balanceBasis === "set" ? (
+            <SecondaryButton
+              label={card ? "Work it out from the payments" : "Go back to the bank balance"}
+              onPress={() => void run(async () => { await clearAccountBalance(env(), account.id); device.refresh(); onClose(); })}
+            />
+          ) : null}
+        </View>
+      </Card>
       <FilterChips options={KINDS} selected={kind} onSelect={setKind} />
       <TextField label="Bank or wallet name" value={institution} onChangeText={setInstitution} />
       <TextField label="Last 4 digits" value={last4} onChangeText={(v) => setLast4(v.replace(/\D/g, "").slice(0, 4))} keyboardType="number-pad" />
@@ -211,8 +214,8 @@ export default function Accounts() {
       if (institution.trim().length < 2) return void setError("Enter the bank or wallet name");
       if (LONG_NUMBER.test(institution) || LONG_NUMBER.test(name)) return void setError(NUMBER_WARNING);
       if (!/^\d{4}$/.test(last4)) return void setError("Enter the last 4 digits");
-      const paise = opening.trim() === "" || kind === "card" ? null : rupeesToPaise(opening);
-      if (opening.trim() !== "" && kind !== "card" && paise === null) return void setError("Enter the balance in rupees, for example 12500.50");
+      const paise = opening.trim() === "" ? null : rupeesToPaise(opening);
+      if (opening.trim() !== "" && paise === null) return void setError("Enter the balance in rupees, for example 12500.50");
       const same = accounts?.some((a) => a.kind === kind && a.last4 === last4 && a.institution.toLowerCase() === institution.trim().toLowerCase());
       if (same) return void setError("This account is already added");
       const id = await device.engine!.upsert("accounts", { kind, institution: institution.trim(), last4, display_name: name.trim() || null, is_own: 1 });
@@ -282,9 +285,7 @@ export default function Accounts() {
           <TextField label="Bank or wallet name" value={institution} onChangeText={setInstitution} placeholder="Your bank" />
           <TextField label="Last 4 digits" value={last4} onChangeText={(v) => setLast4(v.replace(/\D/g, "").slice(0, 4))} keyboardType="number-pad" placeholder="1234" />
           <TextField label="Nickname (optional)" value={name} onChangeText={setName} placeholder="Salary account" />
-          {kind !== "card" ? (
-            <TextField label="Balance now in rupees (optional)" value={opening} onChangeText={setOpening} keyboardType="decimal-pad" placeholder="12500.50" />
-          ) : null}
+          <TextField label={kind === "card" ? "Owed now in rupees (optional)" : "Balance now in rupees (optional)"} value={opening} onChangeText={setOpening} keyboardType="decimal-pad" placeholder="12500.50" />
           <FormError message={error} />
           <View className="gap-3">
             <PrimaryButton label="Save account" onPress={() => void save()} />

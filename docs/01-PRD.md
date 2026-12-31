@@ -60,6 +60,13 @@ Found by checking the whole application on 2026-12-23. Each was a gap and is now
 | G15 | Upload | Every account in one statement file can be read, one after the other |
 | G16 | Upload | A tracker with changed columns asks for the columns again, and sheets that were not read are named |
 | G17 | Upload | A full account number in a tracker name is cut to its last 4 digits before it is stored |
+| G18 | Payment | Both sides of a move change together. When it is not clear which payment is the other side, the app asks. A payment that names a shop or another person is never joined by amount alone |
+| G19 | Payment | A move known from one side counts once. You can name the other account, and both balances follow |
+| G20 | Payment | A credit card bill paid from the bank, and a wallet top up, are moves when that card or wallet is in the app. What is owed on cards is taken away from net worth |
+| G21 | Payment | Only the fee of a transfer is spending. A payment that came back is a refund. Cash put back in the bank is not income while cash is tracked |
+| G22 | Payment | Money labelled as lent, and its return, has its own line outside income and spending |
+| G23 | Recurring | Rent, family, house help, two payments to one payee, bills that change, a missed month, half yearly and yearly payments, loan EMIs and premium dates are found. Habits such as food and shopping are not commitments |
+| G24 | Recurring | Every entry opens with its payments, and can be added, changed, marked paid, stopped or removed. Your changes stay |
 
 Known and not built: photos and scanned PDFs (no exact reading), XLSB, Word and OFX files, dates written as 20261201 or month first (they can be misread), messages in a foreign currency, removing sold holdings or old tracker rows.
 

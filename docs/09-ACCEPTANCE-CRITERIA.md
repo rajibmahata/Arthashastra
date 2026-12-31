@@ -72,6 +72,7 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 - AC-G6 A balance-only message sets the balance; an older one does not replace a newer one.
 - AC-G7 A tracker loan lowers net worth; two rows with one name both count.
 - AC-G8 A SIP less stamp duty is confirmed, another amount is not.
+- AC-G9 The 13 cases of CR-079 for moves between accounts, balances and lent money, each with the totals it must give. A second run writes nothing. [account-moves.test.ts]
 
 ## F7 Classification
 - AC7.1 Accuracy >= 95% overall, >= 99% own_move and emi. [make accuracy]
@@ -88,6 +89,11 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 ## F9 Recurring
 - AC9.1 Three monthly Netflix debits create a series with the correct next due. [test_recurring_detect]
 - AC9.2 Price change 649 -> 799 keeps the series and raises an alert. [test_recurring_price_change]
+- AC9.3 Rent and house help are found, and money lent and payments to a friend now and then are not. Two SIPs of one fund house are two entries. [recurring.test.ts]
+- AC9.4 Bills that change and one missed month still make an entry; one extra payment does not stop it. Names written differently, and autopay without a name, are found. [recurring.test.ts]
+- AC9.5 Yearly after two payments, and half yearly. Loan EMIs and premium dates from the tracker show until payments are found. Card bills are listed but not in fixed costs. [recurring.test.ts]
+- AC9.6 Food and shopping are not fixed costs. An entry goes when its payments are relabelled. [recurring.test.ts]
+- AC9.7 An entry can be added, changed, marked paid, stopped, followed again and removed, and the changes stay after the next run. A run without changes writes nothing. [recurring.test.ts]
 
 ## F10 Investments
 - AC10.1 CAMS CAS sample gives expected holdings. [test_cas_cams]

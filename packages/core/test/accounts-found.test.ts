@@ -103,7 +103,7 @@ describe("accounts found from messages (CR-025 step 2)", () => {
 
   it("Delete also removes the UPI IDs of that account and releases a pairing", async () => {
     await engine.upsert("accounts", { id: "acc-b", kind: "bank", institution: "ICICI Bank", last4: "9999", is_own: 1 });
-    const d = await record(parsed({ amount_paise: 500000 }));
+    const d = await record(parsed({ amount_paise: 500000, counterparty_raw: null }));
     await engine.upsert("transactions", { id: "c1", account_id: "acc-b", occurred_at: "2026-12-01T10:05:00+05:30", amount_paise: 500000, direction: "credit", source: "sms", source_hash: "hc1" });
     const accId = String(accounts().find((a) => a["last4"] === "1234")!["id"]);
     await engine.upsert("payment_ids", { account_id: accId, kind: "upi", value: "me@hdfcbank" });

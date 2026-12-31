@@ -2,10 +2,10 @@
 // add up to it, because both use the clauses in views/flow.ts.
 import { WANT_KEYS } from "../agents/savings";
 import type { SqlDb } from "../db/types";
-import { EXPENSE, IN_RANGE, INVESTED, MONEY_IN, MONEY_OUT, MOVED, REFUNDED } from "./flow";
+import { EXPENSE, IN_RANGE, INVESTED, LENT, LENT_BACK, MONEY_IN, MONEY_OUT, MOVED, MOVE_FEE, REFUNDED } from "./flow";
 import { activityRows, groupOf, monthRange, type ActivityItem, type FlowGroup } from "./index";
 
-export const TOTALS = ["left", "spent", "expenses", "invested", "income", "moved", "refunds", "wants"] as const;
+export const TOTALS = ["left", "spent", "expenses", "invested", "income", "moved", "refunds", "wants", "lent"] as const;
 export type TotalOf = (typeof TOTALS)[number];
 
 /** A payment with no category, or no payee, as a value for `category` and `payee`. */
@@ -43,6 +43,7 @@ const CLAUSE: Record<TotalOf, string> = {
   moved: MOVED,
   refunds: REFUNDED,
   wants: MONEY_OUT,
+  lent: `((${LENT}) OR (${LENT_BACK}))`,
 };
 
 const DAY_MS = 86_400_000;
@@ -71,21 +72,28 @@ export function totalBehind(db: SqlDb, q: TotalQuery): TotalBehind {
   const expenses = of("expenses");
   const invested = of("investments");
   const refunds = of("refund");
+  const lentOut = add(items.filter((t) => t.list === "lent" && t.direction === "debit"));
+  const outside = (clause: string): number =>
+    db.all<{ n: number }>(`SELECT COALESCE(sum(t.amount_paise), 0) AS n FROM transactions t WHERE t.deleted = 0 AND ${clause} AND ${IN_RANGE}`, [range.from, range.to])[0]?.n ?? 0;
+  const fees = q.of === "moved" ? outside(MOVE_FEE) : 0;
   const parts: TotalBehind["parts"] =
     q.of === "left"
       ? [{ label: "Income", paise: of("income") }, { label: "Expenses", paise: expenses, minus: true }, { label: "Invested", paise: invested, minus: true }, ...(refunds > 0 ? [{ label: "Refunds", paise: refunds }] : [])]
       : q.of === "spent" && !narrow
         ? [{ label: "Expenses", paise: expenses }, { label: "Invested", paise: invested }]
-        : [];
-  const outside = (clause: string): number =>
-    db.all<{ n: number }>(`SELECT COALESCE(sum(t.amount_paise), 0) AS n FROM transactions t WHERE t.deleted = 0 AND ${clause} AND ${IN_RANGE}`, [range.from, range.to])[0]?.n ?? 0;
+        : q.of === "lent"
+          ? [{ label: "Lent", paise: lentOut }, { label: "Came back", paise: of("lent") - lentOut, minus: true }]
+          : q.of === "moved" && fees > 0
+            ? [{ label: "Sent and received", paise: add(items) }, { label: "Bank fees, counted as spending", paise: fees, minus: true }]
+            : [];
   const leftOut =
     q.of !== "spent" || narrow
       ? []
       : [
-          { label: "Moved between your accounts", paise: outside(MOVED) },
+          { label: "Moved between your accounts", paise: outside(MOVED) - outside(MOVE_FEE) },
+          { label: "Lent to people", paise: outside(LENT) },
           { label: "Refunds", paise: outside("t.status != 'excluded' AND t.flow_type = 'refund'") },
           { label: "Marked duplicates", paise: outside("t.duplicate_of IS NOT NULL AND t.direction = 'debit' AND COALESCE(t.flow_type, '') NOT IN ('own_move', 'refund')") },
         ].filter((x) => x.paise > 0);
-  return { totalPaise: q.of === "left" ? of("income") - expenses - invested + refunds : add(items), items, parts, leftOut };
+  return { totalPaise: q.of === "left" ? of("income") - expenses - invested + refunds : q.of === "lent" ? 2 * lentOut - of("lent") : add(items) - fees, items, parts, leftOut };
 }

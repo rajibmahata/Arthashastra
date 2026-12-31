@@ -233,7 +233,7 @@ describe("Excel tracker (AC10.4)", () => {
     await recordCas(env, cas());
     await env.engine.upsert("accounts", { id: "acc-1", kind: "bank", institution: "HDFC", last4: "1234" });
     await env.engine.upsert("transactions", { account_id: "acc-1", occurred_at: "2026-12-10T10:00:00+05:30", amount_paise: 100, direction: "debit", balance_after_paise: 900000, status: "auto", source: "sms", source_hash: "h" });
-    expect(netWorth(env.db)).toEqual({ holdingsPaise: 1495935, otherAssetsPaise: 39500050, cashPaise: 900000, totalPaise: 41895985 });
+    expect(netWorth(env.db)).toEqual({ holdingsPaise: 1495935, otherAssetsPaise: 39500050, cashPaise: 900000, cardsOwedPaise: 0, totalPaise: 41895985 });
     // the tracker changes: the asset is updated, not duplicated
     api.excelAssets = [{ ...ASSETS[0]!, value_paise: 26000000 }, ASSETS[1]!];
     expect(await importExcel(env, FILE)).toMatchObject({ updated: 1, unchanged: 1 });

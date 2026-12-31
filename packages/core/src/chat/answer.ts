@@ -62,9 +62,9 @@ function compose(intent: string, rs: ToolResult[]): string {
       return `${show(f["count"]!)} ${f["count"]!.value === 1 ? "transaction" : "transactions"} ${WHEN(range)}. The latest:${lines}`;
     case "dues":
       if (f["count"]!.value === 0) return "Nothing is due in the next 30 days.";
-      return `${show(f["count"]!)} ${f["count"]!.value === 1 ? "payment is" : "payments are"} due in the next 30 days, ${show(f["total"]!)} in all:\n${r.rows.map((x) => `- ${x.label}: ${show(x.fact)}`).join("\n")}`;
+      return `${show(f["count"]!)} ${f["count"]!.value === 1 ? "payment is" : "payments are"} due in the next 30 days, ${show(f["total"]!)} in all:\n${r.rows.map((x) => `- ${x.label}: ${x.fact.value > 0 ? show(x.fact) : "amount not known"}`).join("\n")}`;
     case "net_worth":
-      return `Your holdings and balances come to ${show(f["total"]!)}. Loans are ${show(f["loans"]!)}, so the net is ${show(f["net"]!)}.`;
+      return `Your holdings and balances come to ${show(f["total"]!)}. Loans and card dues are ${show(f["loans"]!)}, so the net is ${show(f["net"]!)}.`;
     case "compare": {
       const a = f["a"]!.value;
       const b = f["b"]!.value;

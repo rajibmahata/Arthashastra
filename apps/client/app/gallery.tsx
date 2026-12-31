@@ -142,7 +142,7 @@ function Components() {
           ))}
         </Card>
         <SegmentedToggle options={[{ id: "list", label: "List" }, { id: "calendar", label: "Calendar" }] as const} value={view} onChange={setView} />
-        <NetWorthCard netPaise={demo.NET_WORTH} assetsPaise={demo.ASSETS} loansPaise={demo.LOANS} />
+        <NetWorthCard netPaise={demo.NET_WORTH} assetsPaise={demo.ASSETS} owedPaise={demo.LOANS} />
         <Card>
           {demo.HOLDINGS.map((h) => (
             <HoldingRow key={h.id} name={h.name} source={h.source} asOf={h.asOf} valuePaise={h.paise} />

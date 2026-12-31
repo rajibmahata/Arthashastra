@@ -244,7 +244,7 @@ export async function mergeClose(ctx: Ctx, id: string): Promise<string> {
   const at = Date.parse(String(one["occurred_at"]));
   const near = ctx.db
     .all<TxnRow>(
-      `SELECT * FROM transactions WHERE deleted = 0 AND id != ? AND account_id = ? AND amount_paise = ? AND direction = ?`,
+      `SELECT * FROM transactions WHERE deleted = 0 AND id != ? AND account_id = ? AND amount_paise = ? AND direction = ? AND source != 'mirror'`,
       [id, one["account_id"] ?? null, one["amount_paise"] ?? null, one["direction"] ?? null],
     )
     .filter((o) => Math.abs(Date.parse(String(o["occurred_at"])) - at) <= MERGE_WINDOW_MS);
@@ -303,7 +303,7 @@ function counterparts(ctx: Ctx, one: TxnRow, lines: boolean): TxnRow[] {
   const [from, to] = [dayShift(day, -1), dayShift(day, 1)];
   return ctx.db
     .all<TxnRow>(
-      `SELECT * FROM transactions WHERE deleted = 0 AND id != ? AND account_id = ? AND amount_paise = ? AND direction = ?`,
+      `SELECT * FROM transactions WHERE deleted = 0 AND id != ? AND account_id = ? AND amount_paise = ? AND direction = ? AND source != 'mirror'`,
       [one.id, one["account_id"] ?? null, one["amount_paise"] ?? null, one["direction"] ?? null],
     )
     .filter((o) => {
@@ -391,7 +391,7 @@ export function reconcileReport(ctx: Ctx): ReconcileReport {
     spans.set(r.key.slice(COVER.length), JSON.parse(r.value) as [string, string][]);
   }
   const out: ReconcileReport = { statementOnly: [], smsOnly: [] };
-  const rows = ctx.db.all<TxnRow>("SELECT * FROM transactions WHERE deleted = 0 AND account_id IS NOT NULL ORDER BY occurred_at DESC, id");
+  const rows = ctx.db.all<TxnRow>("SELECT * FROM transactions WHERE deleted = 0 AND account_id IS NOT NULL AND source != 'mirror' ORDER BY occurred_at DESC, id");
   for (const t of rows) {
     const sources = sourcesOf(ctx, t.id);
     const item: Unmatched = {

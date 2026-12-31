@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { groupHoldings, wealthView } from "@arthashastra/core/src/views/index";
 import { View } from "react-native";
-import { AccountBalanceRow, Card, EmptyState, HoldingRow, InfoBanner, MixBar, NetWorthCard, SectionHeader, SecondaryButton, StatGridTile, TabScreen, Text } from "../../components";
+import { AccountBalanceRow, Card, CardOwedRow, EmptyState, HoldingRow, InfoBanner, MixBar, NetWorthCard, SectionHeader, SecondaryButton, StatGridTile, TabScreen, Text } from "../../components";
 import { useView } from "../../lib/device";
 import { formatINR } from "../../lib/format";
 
@@ -15,7 +15,7 @@ export default function Wealth() {
         <EmptyState icon="trending_up" title="Nothing here yet" text="Upload a bank statement, add a CAS statement or your Excel tracker, or let the app read your bank messages. Your balances and holdings will appear here." />
       ) : w ? (
         <>
-          <NetWorthCard netPaise={w.netPaise} assetsPaise={w.totalPaise} loansPaise={w.loansPaise}>
+          <NetWorthCard netPaise={w.netPaise} assetsPaise={w.totalPaise} owedPaise={w.loansPaise + w.cardsOwedPaise}>
             <MixBar mix={w.mix} />
           </NetWorthCard>
           {w.mix.length > 1 ? (
@@ -46,6 +46,20 @@ export default function Wealth() {
                   <SecondaryButton label="Upload a statement for the rest" onPress={() => router.push({ pathname: "/upload", params: { kind: "statement" } })} />
                 </View>
               ) : null}
+            </View>
+          ) : null}
+
+          {w.cards.length > 0 ? (
+            <View className="gap-2">
+              <SectionHeader title="Owed on cards" trailing={formatINR(w.cardsOwedPaise, { compact: true })} />
+              <Card>
+                {w.cards.map((c) => (
+                  <CardOwedRow key={c.id} name={c.name} last4={c.last4} owedPaise={c.owedPaise} setDay={c.setDay} onPress={() => router.push("/accounts")} />
+                ))}
+              </Card>
+              <Text variant="body-sm" className="text-on-surface-variant">
+                Purchases less refunds and bill payments the app knows of. Tap a card to type what your bank shows, and it is counted from there.
+              </Text>
             </View>
           ) : null}
 

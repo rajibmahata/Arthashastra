@@ -24,7 +24,7 @@ SQLite on Android (SQLCipher) and in-memory SQLite in the PWA, same schema and m
 | other_assets | kind (fd, rd, ppf, epf, nps, gold, insurance, other), name, value_paise, maturity_on, premium_due_on |
 | alerts | kind, ref_table, ref_id, due_at, payload JSON, status, notified_at |
 | chat_messages | session_id, role, content, tool_calls JSON |
-| settings | key, value JSON (thresholds, alert times, excel mapping, recovery mode) |
+| settings | key, value JSON (thresholds, alert times, excel mapping, recovery mode). `recurring:<series id>` holds what you changed on a repeating payment (name, kind, amount, interval, day, stopped, added by you, paid on) |
 | local_audit | action, entity, entity_id, detail JSON, at |
 | sync_state | last_pulled_seq, pending_count, last_snapshot_seq |
 
@@ -64,7 +64,7 @@ A schema test fails if any server table gains a column for amounts, merchants, t
 
 ## Device migration 4 (CR-025)
 
-`transactions.paired_with` (text, synced): the id of the other leg of a move between two own accounts, or `-` when the owner said it is not an own move. Own moves never count in spending or income (V4).
+`transactions.paired_with` (text, synced): the id of the other leg of a move between two own accounts, or `-` when the owner said it is not an own move. Own moves never count in spending or income (V4). Two kinds of helper rows have fixed ids: `mirror:<id>` (`source` `mirror`) is the side of a move on the account you named, until the bank reports it and the real record takes its place; `fee:<id>` (`source` `move_fee`, no account) is the fee inside a transfer. `recurring_series` ids: `rec:<first payment id>` for one found from payments, `card-bill:<account id>`, `loan-emi:<loan id>`, `premium:<asset id>`, so every device makes the same row. `recurring_series.kind`: emi, subscription, bill, person, sip, card, income; `interval`: weekly, monthly, quarterly, halfyearly, yearly.
 
 `transactions.duplicate_of` (text, synced, device schema v7): the id of the record this one is a copy of, or null. A duplicate keeps `status = 'excluded'`, so spending, income and investment totals count the payment once, and it stays linked to its message so reading messages again does not recreate it. Set automatically only for identical twin messages (same sender, same text, within 10 minutes, same account and amount) and by hand from the payment details; "Not a duplicate" clears it. A copy of a copy points at the original.
 

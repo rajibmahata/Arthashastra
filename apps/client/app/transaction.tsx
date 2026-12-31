@@ -7,7 +7,7 @@ import { unpairOwnMove } from "@arthashastra/core/src/agents/own-moves";
 import { duplicateCandidates, markDuplicate, unmarkDuplicate } from "@arthashastra/core/src/agents/duplicates";
 import { previewRemember } from "@arthashastra/core/src/agents/rules";
 import { categoryOptions, transactionDetail } from "@arthashastra/core/src/views/index";
-import { Card, EmptyState, FormError, Hero, HeroChip, IconTile, InfoBanner, PrimaryButton, SecondaryButton, SectionHeader, ShareRing, Sheet, Skeleton, SubScreen, Text, TextField, ToggleRow } from "../components";
+import { Card, EmptyState, FormError, Hero, HeroChip, IconTile, InfoBanner, MoveSide, PrimaryButton, SecondaryButton, SectionHeader, ShareRing, Sheet, Skeleton, SubScreen, Text, TextField, ToggleRow } from "../components";
 import { useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
 import { formatDay, formatINR } from "../lib/format";
@@ -16,7 +16,7 @@ import { amountOf, KINDS } from "../lib/kind";
 import { backTarget } from "../lib/nav";
 
 const SOURCE_NAME: Record<string, string> = { sms: "bank message", statement: "statement", manual: "added by you", excel: "Excel tracker" };
-const LIST_WORDS = { expenses: "Expenses", investments: "Investments", income: "Income", own: "Own", refund: "All" } as const;
+const LIST_WORDS = { expenses: "Expenses", investments: "Investments", income: "Income", own: "Own", lent: "All", refund: "All" } as const;
 
 const Line = ({ label, value }: { label: string; value: string }) => (
   <View className="flex-row justify-between gap-4 py-1">
@@ -60,7 +60,7 @@ export default function Transaction() {
       // Other investment with a name you typed becomes your own investment category, ready to pick next time
       const key = (typedName ? await ensureInvestmentCategory(device.env!, typedName) : null) ?? chosen;
       const r = await correctLabel(device.env!, t.id, key, { remember });
-      const list = LIST_WORDS[listOf(t.direction, key.split(".")[0]!, "user")];
+      const list = LIST_WORDS[listOf(t.direction, key.split(".")[0]!, "user", `cat:${key}`)];
       setPick(false);
       setChosen(null);
       setOwnName("");
@@ -145,11 +145,12 @@ export default function Transaction() {
           ))}
         </Card>
       ) : null}
+      <MoveSide t={t} onDone={(name) => setNote(`Linked with ${name}`)} />
       {t.pairedWith ? (
         <Card>
           <Text variant="title-md">Moved between your own accounts</Text>
           <Text variant="body-md" className="mt-1 text-on-surface-variant">
-            {t.direction === "debit" ? "Received in" : "Sent from"} {t.pairedWith.account ?? "another account of yours"} on {formatDay(t.pairedWith.day, true)}. This is not spending and not income.
+            {t.direction === "debit" ? "Received in" : "Sent from"} {t.pairedWith.account ?? "another account of yours"} on {formatDay(t.pairedWith.day, true)}. This is not spending and not income.{t.pairedWith.named ? " You named this account. When its bank reports the money too, it is joined and not counted twice." : ""}
           </Text>
           <View className="mt-3 self-start">
             <SecondaryButton

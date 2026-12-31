@@ -49,15 +49,15 @@ interface StateRow extends Row {
 
 /**
  * Whether an incoming row replaces the local one. A label the user set beats an automatic one
- * whatever the clocks say (AC-S2); otherwise the later HLC wins and an equal HLC is a no-op.
+ * whatever the clocks say (AC-S2); otherwise the later HLC wins and an equal HLC is a no-op. A label you took back is
+ * written once as a user label without a category (clearLabel in agents/label-clear.ts), so it can replace your label.
  */
 export function shouldApply(table: string, local: Row | undefined, incoming: Row): boolean {
   if (!local) return true;
   if (table === "transactions") {
-    const localUser = local["label_source"] === "user";
-    const incomingUser = incoming["label_source"] === "user";
-    if (localUser && !incomingUser) return false;
-    if (!localUser && incomingUser) return true;
+    const [mine, theirs] = [local, incoming].map((r) => (r["label_source"] !== "user" ? "none" : r["category_id"] === null ? "cleared" : "yours"));
+    if (mine === "yours" && theirs === "none") return false;
+    if (mine === "none" && theirs === "yours") return true;
   }
   return compareHlc(String(incoming["hlc"]), String(local["hlc"])) > 0;
 }

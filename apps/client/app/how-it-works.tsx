@@ -25,7 +25,7 @@ const SECTIONS: { title: string; steps: string[] }[] = [
     steps: [
       "Home shows what came in, what went out and what is left this month.",
       "Activity lists every transaction. Tap one to see what it is and change it. Every label says how it was decided.",
-      "Recurring shows bills, EMIs and subscriptions that repeat, and what is due soon.",
+      "Recurring shows EMIs, rent, bills, subscriptions and SIPs that repeat, and what is due soon. Tap one to change it or to say you paid it, or add one yourself.",
       "Wealth shows what you own and what you owe.",
       "Ask answers plain questions, such as how much did I spend on food in November. Every number comes from your own transactions.",
       "Monthly report on Home explains the month in a few sentences.",

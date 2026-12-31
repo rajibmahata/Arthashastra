@@ -144,11 +144,11 @@ describe("one payment is counted once", () => {
   });
 
   it("the other leg of a move follows when the line is joined", async () => {
-    lines = [line({ amount_paise: 500000, narration: "IMPS OUT", counterparty_raw: null })];
+    lines = [line({ amount_paise: 500000, narration: "IMPS OUT", counterparty_raw: null, mode: "imps" })];
     await importStatement(env, bank, FILE);
     const credit = await put({ account_id: other, direction: "credit", amount_paise: 500000, occurred_at: "2026-12-10T18:31:00+05:30" });
     expect((await pairOwnMoves(env)).paired).toBe(1);
-    texts.set("s", parsed({ amount_paise: 500000, counterparty_raw: null }));
+    texts.set("s", parsed({ amount_paise: 500000, counterparty_raw: null, mode: "imps" }));
     await sms("s");
     const debit = live().find((t) => t["direction"] === "debit")!;
     expect(live()).toHaveLength(2);

@@ -3,13 +3,15 @@
 import type { LabelEnv } from "./label";
 import { labelPending } from "./label";
 import { labelCardCredits } from "./card-credits";
+import { labelCardBills } from "./card-bills";
 import { applyCashTracking, cashTracking } from "./cash";
 import { markTwinMessages } from "./duplicates";
 import { notifyDue, raiseDueAlerts, type Notifier } from "./alerts";
-import { pairOwnMoves } from "./own-moves";
+import { mergeMirrors, pairOwnMoves, repairMoves } from "./own-moves";
 import { labelOwnNameMoves } from "./own-name";
 import { confirmSips } from "./portfolio";
 import { detectRecurring } from "./recurring";
+import { labelLentBack, labelReturned } from "./returns";
 import { validate } from "./validate";
 
 export interface PipelineReport {
@@ -23,9 +25,14 @@ export interface PipelineReport {
 }
 
 export async function runPipeline(env: LabelEnv, notifier: Notifier, now: number): Promise<PipelineReport> {
+  await repairMoves(env); // a side whose other side is something else now
+  await mergeMirrors(env); // a side you named that its bank has reported since
   await labelOwnNameMoves(env); // money from or to your own name: a move between your accounts, before any other label
   await labelCardCredits(env); // a bill payment or a refund on a card is never income
+  await labelLentBack(env); // before the returns: money you lent is not a failed payment
+  await labelReturned(env);
   const labels = await labelPending(env);
+  const bills = await labelCardBills(env); // only what nothing else could label
   await markTwinMessages(env); // the same message delivered twice counts once
   if (cashTracking(env.db)) await applyCashTracking(env); // ATM withdrawals are cash in hand, not spending
   const moves = await pairOwnMoves(env); // after labels: a match overrides a rule label, never your own
@@ -35,8 +42,8 @@ export async function runPipeline(env: LabelEnv, notifier: Notifier, now: number
   const dues = await raiseDueAlerts(env, now);
   const shown = await notifyDue(env, notifier, now);
   return {
-    labelled: labels.labelled,
-    review: labels.review,
+    labelled: labels.labelled + bills,
+    review: labels.review - bills,
     paired: moves.paired,
     series: recurring.series,
     alertsRaised: validated + recurring.priceChanges + dues,
