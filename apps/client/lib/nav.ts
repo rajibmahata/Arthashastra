@@ -12,9 +12,12 @@ export function backTarget(from: unknown, fallback: string): string {
   return from;
 }
 
-/** The Activity address for a filter and a month, so going back keeps what was chosen. */
-export function activityHref(filter: string, month?: string): string {
-  const q = [...(filter === "all" ? [] : [`filter=${encodeURIComponent(filter)}`]), ...(month ? [`month=${encodeURIComponent(month)}`] : [])];
+/** A real day such as 2026-12-12. An address can hold anything, also 31 February. */
+export const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v);
+
+/** The Activity address for a filter, a month and a day, so going back keeps what was chosen. */
+export function activityHref(filter: string, month?: string, day?: string): string {
+  const q = [...(filter === "all" ? [] : [`filter=${encodeURIComponent(filter)}`]), ...(month ? [`month=${encodeURIComponent(month)}`] : []), ...(day ? [`day=${encodeURIComponent(day)}`] : [])];
   return q.length ? `/activity?${q.join("&")}` : "/activity";
 }
 

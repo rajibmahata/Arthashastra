@@ -25,6 +25,7 @@ export * from "./ScreenParts";
 export * from "./PaymentParts";
 export * from "./MoveSide";
 export * from "./MonthEnd";
+export * from "./DayPicker";
 export * from "./IntroArt";
 export * from "./SetupParts";
 export * from "./PrivacyBar";

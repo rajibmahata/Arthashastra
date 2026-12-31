@@ -26,6 +26,12 @@ export function monthRange(ym: string): { from: string; to: string } {
   return { from: at(ym), to: at(next) };
 }
 
+/** The same for one IST day. */
+export function dayRange(day: string): { from: string; to: string } {
+  const start = Date.parse(`${day}T00:00:00+05:30`);
+  return { from: new Date(start).toISOString(), to: new Date(start + 86_400_000).toISOString() };
+}
+
 export const monthOf = (iso: string): string => istDay(iso).slice(0, 7);
 
 export function shiftMonth(ym: string, by: number): string {
@@ -176,16 +182,16 @@ const FILTER_SQL: Record<ActivityFilter, string> = {
   review: "t.status = 'needs_review'",
 };
 
-/** Newest first. The search matches the payee, the notes and the amount in rupees. */
-export function activityList(db: SqlDb, opts: { filter?: ActivityFilter; query?: string; month?: string; limit?: number } = {}): ActivityItem[] {
+/** Newest first, of one month, or of one day of it. The search matches the payee, the notes and the amount in rupees. */
+export function activityList(db: SqlDb, opts: { filter?: ActivityFilter; query?: string; month?: string; day?: string; limit?: number } = {}): ActivityItem[] {
   // "All" keeps marked duplicates in their place (crossed out), so a mark can be seen and taken back.
   const live = (opts.filter ?? "all") === "all" ? "(t.status != 'excluded' OR t.duplicate_of IS NOT NULL)" : "t.status != 'excluded'";
   const where = [`t.deleted = 0`, live, FILTER_SQL[opts.filter ?? "all"]];
   const params: (string | number)[] = [];
-  // A month lists what counts in it, first the payments moved into it, and also what happened in it but was moved out.
+  // A month or a day lists what counts in it, first the payments moved into it, and also what happened in it but was moved out.
   let movedFirst: string | undefined;
-  if (opts.month) {
-    const { from, to } = monthRange(opts.month);
+  if (opts.day || opts.month) {
+    const { from, to } = opts.day ? dayRange(opts.day) : monthRange(opts.month!);
     where.push(`((${IN_RANGE}) OR (datetime(t.occurred_at) >= datetime(?) AND datetime(t.occurred_at) < datetime(?)))`);
     params.push(from, to, from, to);
     movedFirst = from;
@@ -199,6 +205,12 @@ export function activityList(db: SqlDb, opts: { filter?: ActivityFilter; query?:
     params.push(like, like, like, amount);
   }
   return activityRows(db, where.join(" AND "), params, opts.limit ?? 200, movedFirst);
+}
+
+/** The days of a month that have something in its list, for the dots of the calendar. A payment moved into the month stands
+ * on the 1st, as in the daily graph and in every total of a day. */
+export function activityDays(db: SqlDb, month: string, opts: { filter?: ActivityFilter; query?: string } = {}): Set<string> {
+  return new Set(activityList(db, { ...opts, month, limit: -1 }).map((t) => (t.countsIn === month ? `${month}-01` : t.day)));
 }
 
 /** Payments matching a clause over `t` (and `c` for the payee), newest first. Those moved to the month that starts at

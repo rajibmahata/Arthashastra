@@ -74,6 +74,7 @@ Adopt `design/stitch/kosh_design_system.md` exactly.
 | SetupCard | Home | none; hides itself when all steps are done |
 | TxnRow | Activity | txn (list decides the sign, duplicate crosses it out), onPress, tick?, quickChips?, needsReview |
 | PaymentList, PaymentSheet, SuspectCard | Activity, Payments behind a total | rows, today, from; id; suspects |
+| DayPicker | Activity | day, month (null when closed), lastMonth, today, busy (days with payments), onOpen, onMonth, onClose, onPick (null for the whole month) |
 | RadarAlertCard | Recurring | alerts [] |
 | CommitmentRow | Recurring | group, count, amountPaise, icon |
 | SegmentedToggle | Recurring | options, value |

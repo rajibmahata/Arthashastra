@@ -3,7 +3,7 @@
 import { WANT_KEYS } from "../agents/savings";
 import type { SqlDb } from "../db/types";
 import { EXPENSE, IN_RANGE, INVESTED, LENT, LENT_BACK, MONEY_IN, MONEY_OUT, MOVED, MOVE_FEE, REFUNDED } from "./flow";
-import { activityRows, groupOf, monthRange, type ActivityItem, type FlowGroup } from "./index";
+import { activityRows, dayRange, groupOf, monthRange, type ActivityItem, type FlowGroup } from "./index";
 
 export const TOTALS = ["left", "spent", "expenses", "invested", "income", "moved", "refunds", "wants", "lent"] as const;
 export type TotalOf = (typeof TOTALS)[number];
@@ -46,12 +46,10 @@ const CLAUSE: Record<TotalOf, string> = {
   lent: `((${LENT}) OR (${LENT_BACK}))`,
 };
 
-const DAY_MS = 86_400_000;
 const add = (rows: readonly ActivityItem[]): number => rows.reduce((a, t) => a + t.amountPaise, 0);
 
 export function totalBehind(db: SqlDb, q: TotalQuery): TotalBehind {
-  const start = q.day ? Date.parse(`${q.day}T00:00:00+05:30`) : NaN;
-  const range = q.day ? { from: new Date(start).toISOString(), to: new Date(start + DAY_MS).toISOString() } : monthRange(q.month);
+  const range = q.day ? dayRange(q.day) : monthRange(q.month);
   const where = [CLAUSE[q.of], IN_RANGE];
   const params = [range.from, range.to];
   for (const [column, value] of [["t.category_id", q.category === undefined || q.category === NONE ? q.category : `cat:${q.category}`], ["t.counterparty_id", q.payee]] as const) {
