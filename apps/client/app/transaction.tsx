@@ -12,12 +12,12 @@ import { categoryOptions, transactionDetail } from "@arthashastra/core/src/views
 import { Card, CountBill, CountIn, EmptyState, FormError, Hero, HeroChip, IconTile, InfoBanner, MoveSide, PrimaryButton, SecondaryButton, SectionHeader, ShareRing, Sheet, Skeleton, SubScreen, Text, TextField, ToggleRow } from "../components";
 import { useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
+import { SOURCE_NAME } from "../lib/activity";
 import { formatDay, formatINR } from "../lib/format";
 import { categoryLook } from "../lib/categoryIcon";
 import { amountOf, CHOICES } from "../lib/kind";
 import { backTarget } from "../lib/nav";
 
-const SOURCE_NAME: Record<string, string> = { sms: "bank message", statement: "statement", manual: "added by you", excel: "Excel tracker" };
 const LIST_WORDS = { expenses: "Expenses", investments: "Investments", income: "Income", own: "Own", lent: "All", refund: "All" } as const;
 
 /** Shown once, under Spending. Whether it counts is worked out when it is saved. */

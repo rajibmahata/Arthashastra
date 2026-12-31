@@ -23,6 +23,7 @@ export * from "./KeyboardScroll";
 export * from "./HomeParts";
 export * from "./ScreenParts";
 export * from "./PaymentParts";
+export * from "./Duplicates";
 export * from "./MoveSide";
 export * from "./MonthEnd";
 export * from "./IntroArt";

@@ -181,9 +181,14 @@ export interface SuspectSide {
   id: string;
   day: string;
   time: string;
+  /** Where it was read from: "sms", "statement" and so on. */
+  sources: string[];
+  accountLast4: string | null;
+  refNo: string | null;
+  balanceAfterPaise: number | null;
 }
 
-type SuspectRow = Row & { counterparty_id: string | null; ref_no: string | null; balance_after_paise: number | null; cname: string | null; calias: string | null; srcs: string | null };
+type SuspectRow = Row & { counterparty_id: string | null; ref_no: string | null; balance_after_paise: number | null; cname: string | null; calias: string | null; last4: string | null; source: string | null; srcs: string | null };
 
 const ist = (iso: string): { day: string; time: string } => {
   const s = new Date(Date.parse(iso) + 330 * 60_000).toISOString();
@@ -202,9 +207,9 @@ export function suspectedDuplicates(db: SqlDb, limit = 20): Suspect[] {
   // Grouped first, so a long history is only compared where amounts repeat.
   const rows = db.all<SuspectRow>(
     `SELECT t.id, t.occurred_at, t.amount_paise, t.direction, t.account_id, t.status, t.label_source, t.duplicate_of, t.deleted,
-            t.counterparty_id, t.ref_no, t.balance_after_paise, c.name AS cname, c.alias AS calias,
+            t.counterparty_id, t.ref_no, t.balance_after_paise, c.name AS cname, c.alias AS calias, a.last4, t.source,
             (SELECT group_concat(DISTINCT s.source) FROM transaction_sources s WHERE s.deleted = 0 AND s.transaction_id = t.id) AS srcs
-       FROM transactions t LEFT JOIN counterparties c ON c.id = t.counterparty_id
+       FROM transactions t LEFT JOIN counterparties c ON c.id = t.counterparty_id LEFT JOIN accounts a ON a.id = t.account_id
       WHERE t.deleted = 0 AND t.status != 'excluded' AND t.duplicate_of IS NULL
         AND (t.amount_paise, t.direction) IN (SELECT amount_paise, direction FROM transactions WHERE deleted = 0 AND status != 'excluded' GROUP BY 1, 2 HAVING count(*) > 1)
       ORDER BY t.amount_paise, t.direction, datetime(t.occurred_at), t.id`,
@@ -229,8 +234,8 @@ export function suspectedDuplicates(db: SqlDb, limit = 20): Suspect[] {
       out.push({
         at: Date.parse(copy.occurred_at),
         s: {
-          copy: { id: copy.id, ...ist(copy.occurred_at) },
-          keep: { id: keep.id, ...ist(keep.occurred_at) },
+          copy: side(copy),
+          keep: side(keep),
           payee: keep.calias || keep.cname || copy.calias || copy.cname || "Unknown payee",
           amountPaise: a.amount_paise,
           direction: a.direction === "credit" ? "credit" : "debit",
@@ -241,6 +246,15 @@ export function suspectedDuplicates(db: SqlDb, limit = 20): Suspect[] {
   }
   return out.sort((x, y) => y.at - x.at).slice(0, limit).map((x) => x.s);
 }
+
+const side = (r: SuspectRow): SuspectSide => ({
+  id: r.id,
+  ...ist(r.occurred_at),
+  sources: r.srcs ? r.srcs.split(",") : r.source ? [r.source] : [],
+  accountLast4: r.last4,
+  refNo: r.ref_no,
+  balanceAfterPaise: r.balance_after_paise,
+});
 
 const differ = <T>(a: T | null, b: T | null): boolean => a !== null && b !== null && a !== b;
 

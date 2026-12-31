@@ -71,6 +71,7 @@ Found by checking the whole application on 2026-12-23. Each was a gap and is now
 | G26 | Payment | A payment can be made an expense, with its category, or a credit card bill in one tap, also when the app read it as money received. A card bill is never income, and is not counted on top of the purchases on that card unless you say so |
 | G27 | Wealth | Credit cards and loans are liabilities: each is listed with a minus and taken away from net worth, also when a tracker or an account calls them something else. They are never among the assets. Each section has a total, a graph shows own against owe, and tips explain it the first time |
 | G30 | Payment | An automatic debit for which the bank names no one is labelled once, and the label is remembered for the same account and amount only, never for every such debit |
+| G33 | Payment | A question about a likely duplicate shows both payments with their times and why the app asks, answers a tap at once with a loader and a tick, and offers to mark all of them in one reviewed list that can be undone |
 
 Known and not built: photos and scanned PDFs (no exact reading), XLSB, Word and OFX files, dates written as 20261201 or month first (they can be misread), messages in a foreign currency, removing sold holdings or old tracker rows.
 
