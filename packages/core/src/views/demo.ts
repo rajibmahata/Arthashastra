@@ -115,11 +115,11 @@ export async function seedDemo(env: { db: SqlDb; engine: SyncEngine }, opts: Dem
   // Two payments the agent could not label yet.
   await put(`${thisMonth}-13`, "Unknown payee", R(2100), "debit", "spending", null, "needs_review");
   await put(`${thisMonth}-11`, "Corner Shop", R(340), "debit", "spending", null, "needs_review");
-  // One payment reported twice, so the question about duplicates can be seen.
+  // Payments reported twice, so the question about duplicates can be seen.
   if (opts.twice) {
-    for (const minutes of [0, 3]) {
+    for (const [day, rupees, name, minutes] of [["14", 540, "Corner Cafe", 0], ["14", 540, "Corner Cafe", 3], ["12", 265, "Book Stall", 0], ["12", 265, "Book Stall", 1], ["09", 120, "Tea House", 0], ["09", 120, "Tea House", 0]] as const) {
       n += 1;
-      await engine.upsert("transactions", { account_id: account, occurred_at: new Date(Date.parse(at(`${thisMonth}-14`)) + minutes * 60_000).toISOString(), amount_paise: R(540), direction: "debit", mode: "upi", counterparty_id: await who("Corner Cafe"), flow_type: "spending", category_id: "cat:spending.food_and_dining", confidence: 0.99, rule_id: "demo.seed", label_source: "directory", status: "auto", source: "sms", source_hash: `demo-${n}` });
+      await engine.upsert("transactions", { account_id: account, occurred_at: new Date(Date.parse(at(`${thisMonth}-${day}`)) + minutes * 60_000).toISOString(), amount_paise: R(rupees), direction: "debit", mode: "upi", counterparty_id: await who(name), flow_type: "spending", category_id: "cat:spending.food_and_dining", confidence: 0.99, rule_id: "demo.seed", label_source: "directory", status: "auto", source: "sms", source_hash: `demo-${n}` });
     }
   }
   // The balance the bank last stated.

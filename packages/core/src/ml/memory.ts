@@ -11,9 +11,13 @@
 //    TF-IDF vector; the K closest hand-labelled payments by cosine similarity vote, each vote weighted by its
 //    similarity. A guess needs at least two agreeing neighbours, so one label alone never spreads.
 //
+// An automatic debit for which the bank names no one (agents/autopay-key.ts) looks like every other one, so it never
+// takes part in step 2. Two labels that agree on the same account and the same amount decide instead.
+//
 // Why k-nearest and not a linear model first: it learns from the very first labels, a correction counts
 // the moment it is saved (nothing to train), and it can say which earlier payments it copied. The linear
 // model (ml/index.ts) stays as the backup for common patterns once there are enough labels.
+import { isNamelessAutopay, payeeKey } from "../agents/autopay-key";
 import type { SqlDb, SqlValue } from "../db/types";
 
 export const K = 5;
@@ -27,6 +31,8 @@ export interface MemoryInput {
   mode: string;
   direction: "debit" | "credit";
   codes: readonly string[];
+  /** Set for an automatic debit without a name: its account and amount (payeeKey). */
+  autopay?: string | null;
 }
 
 export interface MemoryGuess {
@@ -44,6 +50,7 @@ interface Example {
   note: string;
   direction: string;
   category: string;
+  autopay: string | null;
   vector: Map<string, number>;
 }
 
@@ -83,7 +90,7 @@ export class LabelMemory {
   private readonly idfOf: (t: string) => number;
 
   constructor(items: (MemoryInput & { category: string })[]) {
-    const tfs = items.map((i) => counts(terms(i)));
+    const tfs = items.map((i) => counts(i.autopay ? [] : terms(i)));
     const df = new Map<string, number>();
     for (const tf of tfs) for (const t of tf.keys()) df.set(t, (df.get(t) ?? 0) + 1);
     const n = items.length;
@@ -91,7 +98,7 @@ export class LabelMemory {
     this.idfOf = (t) => Math.log((1 + n) / (1 + (df.get(t) ?? 0))) + 1;
     items.forEach((i, k) => {
       const vector = weigh(tfs[k]!, this.idfOf);
-      this.examples.push({ payee: i.payee.toUpperCase(), note: normaliseNote(i.note), direction: i.direction, category: i.category, vector });
+      this.examples.push({ payee: i.payee.toUpperCase(), note: normaliseNote(i.note), direction: i.direction, category: i.category, autopay: i.autopay ?? null, vector });
       for (const t of vector.keys()) {
         const list = this.index.get(t);
         if (list) list.push(k);
@@ -107,7 +114,7 @@ export class LabelMemory {
   /** Every payment you labelled by hand, with its payee and note. Reads the device database only. */
   static fromDb(db: SqlDb): LabelMemory {
     const rows = db.all<Record<string, SqlValue>>(
-      `SELECT t.direction, t.mode, t.codes, t.notes, t.category_id, c.normalized
+      `SELECT t.direction, t.mode, t.codes, t.notes, t.category_id, t.account_id, t.amount_paise, c.normalized
          FROM transactions t LEFT JOIN counterparties c ON c.id = t.counterparty_id
         WHERE t.deleted = 0 AND t.rule_id = 'user.manual' AND t.category_id IS NOT NULL`,
     );
@@ -118,13 +125,20 @@ export class LabelMemory {
         mode: typeof r["mode"] === "string" ? r["mode"] : "other",
         direction: r["direction"] === "credit" ? "credit" : "debit",
         codes: typeof r["codes"] === "string" ? (JSON.parse(r["codes"]) as string[]) : [],
+        autopay: isNamelessAutopay(String(r["normalized"] ?? "")) ? payeeKey(String(r["normalized"]), r["account_id"], r["amount_paise"]) : null,
         category: String(r["category_id"]).replace(/^cat:/, ""),
       })),
     );
   }
 
   guess(i: MemoryInput): MemoryGuess | null {
-    return this.byNote(i) ?? this.nearest(i);
+    return this.byNote(i) ?? (i.autopay ? this.sameAutopay(i.autopay) : this.nearest(i));
+  }
+
+  private sameAutopay(key: string): MemoryGuess | null {
+    const same = this.examples.filter((e) => e.autopay === key);
+    if (same.length < 2 || same.some((e) => e.category !== same[0]!.category)) return null;
+    return { category: same[0]!.category, confidence: 1, how: "nearest", support: same.length };
   }
 
   private byNote(i: MemoryInput): MemoryGuess | null {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { duplicatesOf, keepBoth, markDuplicate, suspectedDuplicates, unmarkDuplicate } from "../src/agents/duplicates";
-import { kindsFor, putBack, remember, setKind } from "../src/agents/kind";
+import { markAllDuplicates, undoAll } from "../src/agents/mark-all";
+import { kindsFor, putBack, remember, setKind, type Before } from "../src/agents/kind";
 import { correctLabel, ensureCategories } from "../src/agents/label";
 import { needsAndWants } from "../src/agents/savings";
 import { NONE, totalBehind } from "../src/views/behind";
@@ -82,6 +83,42 @@ describe("likely duplicates are asked about", () => {
     await markDuplicate(env, a, b);
     await unmarkDuplicate(env, a);
     expect(suspectedDuplicates(env.db)).toEqual([]);
+  });
+});
+
+describe("marking all of them (CR-090)", () => {
+  it("says where each side came from, so the two can be compared", async () => {
+    await pay(0, 700, { balance_after_paise: 900 });
+    await pay(300, 700, {}, "statement");
+    const s = suspectedDuplicates(env.db)[0]!;
+    expect([s.keep.sources, s.copy.sources]).toEqual([["sms"], ["statement"]]);
+    expect(s.keep.balanceAfterPaise).toBe(900);
+    expect(s.keep.accountLast4).toMatch(/^\d{4}$/);
+  });
+  it("marks each copy against its own payment, counts each once, and is taken back whole", async () => {
+    for (const p of [100, 200, 300]) {
+      await pay(0, p);
+      await pay(2, p);
+    }
+    const asked = suspectedDuplicates(env.db);
+    const steps: Before[] = [];
+    const seen: string[] = [];
+    expect(await markAllDuplicates(env, asked, (id, b) => { seen.push(id); if (b) steps.push(b); })).toBe(3);
+    expect(seen).toEqual(asked.map((s) => s.copy.id));
+    for (const s of asked) expect(env.engine.get("transactions", s.copy.id)).toMatchObject({ status: "excluded", duplicate_of: s.keep.id });
+    expect(home().spentPaise).toBe(600);
+    expect(suspectedDuplicates(env.db)).toEqual([]);
+    await undoAll(env, steps);
+    expect(home().spentPaise).toBe(1200);
+    expect(suspectedDuplicates(env.db)).toHaveLength(3); // a slip, not "both are real"
+  });
+  it("leaves a pair alone that was answered in the meantime", async () => {
+    await pay(0, 100);
+    await pay(2, 100);
+    const asked = suspectedDuplicates(env.db);
+    await markDuplicate(env, asked[0]!.keep.id, asked[0]!.copy.id); // the other way round, on another device
+    expect(await markAllDuplicates(env, asked, () => undefined)).toBe(0);
+    expect(home().spentPaise).toBe(100); // never both hidden
   });
 });
 

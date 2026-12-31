@@ -14,6 +14,7 @@ import type { SyncEngine } from "../sync/engine";
 import { amountBucket, features, predictText, type Weights } from "../ml/index";
 import { LabelMemory, type MemoryGuess } from "../ml/memory";
 import { CARD_BILL_SPENT, IN_RANGE, MONEY_OUT } from "../views/flow";
+import { isNamelessAutopay, payeeKey } from "./autopay-key";
 import { cardBillCategory, hasCard } from "./card-bills";
 import { SYSTEM_CATEGORIES } from "./categories";
 import { clearOtherSide, linkMove, NOT_OWN, unpairOwnMove } from "./own-moves";
@@ -121,10 +122,10 @@ function item(env: LabelEnv, t: Row): ClassifyItem {
     amount_paise: Number(t["amount_paise"]),
     mode: String(t["mode"] ?? "other"),
     codes: t["codes"] ? (JSON.parse(String(t["codes"])) as string[]) : [],
-    counterparty_hmac: cp.normalized ? env.hash(cp.normalized) : "",
+    counterparty_hmac: cp.normalized ? env.hash(payeeKey(cp.normalized, t["account_id"], t["amount_paise"])) : "",
     own_payment_id_kind: ownKind(env.db, cp.normalized),
     day_of_month: Number.isNaN(at.getTime()) ? 1 : at.getUTCDate(),
-    recurring_kind: typeof t["counterparty_id"] === "string" ? recurringKindOf(env.db, t["counterparty_id"]) : null,
+    recurring_kind: typeof t["counterparty_id"] === "string" && !isNamelessAutopay(cp.normalized) ? recurringKindOf(env.db, t["counterparty_id"]) : null,
   };
 }
 
@@ -148,6 +149,7 @@ function memoryInput(env: Pick<LabelEnv, "db">, t: Row): Parameters<LabelMemory[
     mode: String(t["mode"] ?? "other"),
     direction: t["direction"] === "credit" ? "credit" : "debit",
     codes: t["codes"] ? (JSON.parse(String(t["codes"])) as string[]) : [],
+    autopay: isNamelessAutopay(cp.normalized) ? payeeKey(cp.normalized, t["account_id"], t["amount_paise"]) : null,
   };
 }
 
@@ -209,6 +211,7 @@ export async function labelPending(env: LabelEnv): Promise<LabelReport> {
 
 function guessWithModel(env: LabelEnv, w: Weights, t: Row): { category: string; probability: number } | null {
   const cp = counterpartyName(env.db, t["counterparty_id"] ?? null);
+  if (isNamelessAutopay(cp.normalized)) return null; // the words say nothing about what it is
   const codes = t["codes"] ? (JSON.parse(String(t["codes"])) as string[]) : [];
   return predictText(w, features(cp.normalized, codes, String(t["mode"] ?? "other"), String(t["direction"]), amountBucket(Number(t["amount_paise"]))));
 }
@@ -242,7 +245,8 @@ export function reviewQueue(db: SqlDb): Row[] {
 }
 
 export interface Correction {
-  /** Make a rule from the payee and apply it to the past and the future (AC7.2). */
+  /** Make a rule from the payee and apply it to the past and the future (AC7.2). For an automatic debit without a name
+   * the rule is for its account and amount (autopay-key.ts). */
   remember?: boolean;
 }
 
@@ -272,7 +276,7 @@ export async function correctLabel(env: LabelEnv, transactionId: string, categor
     const t = env.engine.get("transactions", transactionId);
     const cp = counterpartyName(env.db, t?.["counterparty_id"] ?? null);
     if (cp.normalized) {
-      const hash = env.hash(cp.normalized);
+      const hash = env.hash(payeeKey(cp.normalized, t?.["account_id"], t?.["amount_paise"]));
       const direction = String(t?.["direction"]);
       const ruleId = await upsertUserRule(env, hash, categoryKey, direction);
       relabelled = await reapplyRule(env, ruleId, hash, categoryKey, direction);
@@ -366,7 +370,7 @@ async function reapplyRule(env: LabelEnv, ruleId: string, hash: string, category
   const rows = env.db.all<Row>("SELECT t.* FROM transactions t WHERE t.deleted = 0 AND t.counterparty_id IS NOT NULL AND (t.rule_id IS NULL OR t.rule_id != ?)", [MANUAL]);
   for (const t of rows) {
     const cp = counterpartyName(env.db, t["counterparty_id"] ?? null);
-    if (!cp.normalized || env.hash(cp.normalized) !== hash) continue;
+    if (!cp.normalized || env.hash(payeeKey(cp.normalized, t["account_id"], t["amount_paise"])) !== hash) continue;
     if (isCardBill(categoryKey) && t["direction"] !== direction) continue;
     if (t["category_id"] === categoryId(categoryKey) && t["rule_id"] === `user.${ruleId}`) continue;
     await releaseMove(env, String(t["id"]), categoryKey);
@@ -397,7 +401,7 @@ export async function retrainIfDue(env: LabelEnv, minNew = MIN_LABELS): Promise<
   const examples: TrainExample[] = [];
   for (const t of rows) {
     const cp = counterpartyName(env.db, t["counterparty_id"] ?? null);
-    if (!cp.normalized) continue;
+    if (!cp.normalized || isNamelessAutopay(cp.normalized)) continue;
     examples.push({
       text: cp.normalized,
       mode: String(t["mode"] ?? "other"),

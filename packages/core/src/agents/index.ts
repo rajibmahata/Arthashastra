@@ -7,6 +7,7 @@ export * from "./capture";
 export * from "./sms-sync";
 export * from "./statement";
 export * from "./label";
+export * from "./autopay-key";
 export { SYSTEM_CATEGORIES, CATEGORIES_VERSION } from "./categories";
 export * from "./days";
 export * from "./alerts";
