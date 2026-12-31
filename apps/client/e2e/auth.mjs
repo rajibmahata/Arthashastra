@@ -93,6 +93,8 @@ const demo = process.env.E2E_DEMO === "1";
 const tab = async (name, title) => {
   await page.getByRole("tab", { name, exact: true }).click();
   await (title === "Home" ? home() : heading(title));
+  // For an instant both tabs are on the page. A click on what every tab has, such as the avatar, needs the old one gone.
+  await page.getByRole("button", { name: /^Account .*, menu$/ }).nth(1).waitFor({ state: "detached" });
 };
 const TABS = [["Home", "Home"], ["Activity", "Activity"], ["Recurring", "Recurring radar"], ["Wealth", "Wealth"], ["Ask", "Ask"]];
 const text = (t) => wait(page.getByText(t).first(), `text "${t}"`);
