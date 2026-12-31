@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +16,6 @@ from arthashastra.config import Settings
 from .conftest import AppUser, Clock, bearer, login
 
 pytestmark = pytest.mark.integration
-# ruff: noqa: ASYNC240
 API = "/api/v1"
 FIXTURES = Path(__file__).parents[3] / "fixtures" / "sms"
 
@@ -143,12 +141,13 @@ async def test_process_endpoints_stateless(
     settings: Settings,
     caplog: pytest.LogCaptureFixture,
     capsys: pytest.CaptureFixture[str],
+    own_temp: Path,
 ) -> None:
     """AC-P1: no new rows, no temp files, and no input text, amount or payee in logs."""
     headers = bearer(await login(client, user, clock))
     caplog.set_level(logging.DEBUG)
     items = _fixtures()
-    temp = Path(tempfile.gettempdir())
+    temp = own_temp
     files_before = {p.name for p in temp.iterdir()}
     capsys.readouterr()
     rows_before = _row_counts(settings.conninfo)
