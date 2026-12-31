@@ -188,7 +188,7 @@ async function uploadFlow() {
   await fill("New UPI ID", "asha@demobank");
   await press("Add UPI ID");
   await text("as***@demobank");
-  // A detail is changed where it stands (CR-086).
+  // A detail is changed where it stands (CR-088).
   await page.getByRole("button", { name: /^Nickname/ }).click();
   await fill("Nickname", "Salary 1234567890");
   await press("Save");
@@ -655,7 +655,7 @@ try {
     await check("card-owed-editor");
     await press("Cancel");
     await check("accounts-owed");
-    // Check balance: the number of a bank on the list, the page of one without a number, advice for an unknown one (CR-086)
+    // Check balance: the number of a bank on the list, the page of one without a number, advice for an unknown one (CR-088)
     const cardOf = (last4) => page.getByRole("button", { name: new RegExp(`^Last 4 digits\\s*${last4}$`) }).locator("xpath=ancestor::*[.//*[text()='Check balance']][1]");
     const setBank = async (last4, from, to) => {
       await cardOf(last4).getByRole("button", { name: new RegExp(`^Bank or wallet\\s*${from}$`) }).click();

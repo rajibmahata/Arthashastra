@@ -1,4 +1,4 @@
-// The pieces of the Accounts page (CR-086): a detail you tap and edit where it stands, and the ways to ask a bank for a balance.
+// The pieces of the Accounts page (CR-088): a detail you tap and edit where it stands, and the ways to ask a bank for a balance.
 import { useState } from "react";
 import { Linking, Platform, Pressable, View } from "react-native";
 import { BANKS_CHECKED, wayLink, type BalanceWay, type BalanceWayKind, type BankContact } from "@arthashastra/core/src/banks";

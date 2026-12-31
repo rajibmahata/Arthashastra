@@ -1,5 +1,5 @@
 /**
- * How to ask each bank for a balance (CR-086, docs/decisions/026).
+ * How to ask each bank for a balance (CR-088, docs/decisions/028).
  *
  * RULE: a number goes in only after it was read on the own website of that bank, and `page` is where. Never take one
  * from a search result, a blog or a message: fake bank numbers are a common scam. A bank whose site shows no number,

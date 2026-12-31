@@ -1,6 +1,6 @@
-# 026 Asking a bank for the balance
+# 028 Asking a bank for the balance
 
-Date: 2026-12-31 (CR-086). The owner asked for a professional accounts page, edited in place, and a quick balance check by missed call or voice number for common Indian and international banks.
+Date: 2026-12-31 (CR-088). The owner asked for a professional accounts page, edited in place, and a quick balance check by missed call or voice number for common Indian and international banks.
 
 ## Decided
 - **Only numbers read on the own website of the bank.** The owner suggested Google; fake bank numbers in search results are a common scam. `packages/core/src/banks.ts` keeps the page beside each number and one date for the check. A bank whose page shows no number, or could not be read, has a link and no number.

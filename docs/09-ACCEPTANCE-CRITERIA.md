@@ -102,7 +102,7 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 - AC-M4 The month-end card is shown from the last two days of a month to the 7th, moves only what is ticked and does not ask twice about a payment. [month-end.test.ts, e2e]
 - AC-M5 The choice syncs to the other device. [month-end.test.ts]
 
-## Balance check (CR-086)
+## Balance check (CR-088)
 - AC-B1 The reply of the bank updates the balance, also over one typed before it. A reply with several accounts updates each. [balance-check.test.ts]
 - AC-B2 A reply without an account number is used only within 30 minutes of a check, and only when that bank has one account in the app. [balance-check.test.ts]
 - AC-B3 Every number and link belongs to a page on the website of that bank. The app opens the dialler and never calls or sends by itself, so it has no call permission. [balance-check.test.ts, play-store.test.ts]

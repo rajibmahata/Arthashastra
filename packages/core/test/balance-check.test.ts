@@ -10,7 +10,7 @@ import { FakeServer, device, newKey } from "./helpers";
 const START = Date.parse("2026-12-31T10:00:00+05:30");
 const at = (minutes: number): Date => new Date(START + minutes * 60_000);
 
-describe("the list of banks (CR-086)", () => {
+describe("the list of banks (CR-088)", () => {
   it("gives every bank a page of its own bank, over https, in house style", () => {
     for (const b of BANKS) {
       expect(new URL(b.page).protocol).toBe("https:");

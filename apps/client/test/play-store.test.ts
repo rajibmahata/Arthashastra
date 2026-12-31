@@ -18,7 +18,7 @@ describe("Google Play release settings", () => {
     }
   });
 
-  it("opens the dialler for a balance check without asking to make calls or send messages (CR-086)", () => {
+  it("opens the dialler for a balance check without asking to make calls or send messages (CR-088)", () => {
     expect(expo.android.permissions.join(" ")).not.toMatch(/CALL|SEND_SMS|PHONE/);
   });
 
