@@ -56,7 +56,7 @@ export function AccountMenu({ visible, onClose }: { visible: boolean; onClose: (
           </View>
           <View>
             <NavRow icon="account_balance" title="Sources and security" sub="Bank messages, statements, accounts, devices" onPress={go("/sources")} />
-            <NavRow icon="receipt_long" tone="success" title="Monthly report" sub="The last month in a few sentences" onPress={go(`/report?month=${reportMonthFor(device.now())}`)} />
+            <NavRow icon="bar_chart" tone="success" title="Monthly report" sub="Graphs, details and a PDF to share" onPress={go(`/report?month=${reportMonthFor(device.now())}`)} />
             <NavRow icon="notifications" tone="alert" title="Notifications" sub="Which alerts to be told about" onPress={go("/notifications")} />
             <NavRow icon="shield_lock" title="Password and sessions" sub="Fingerprint, password, where you are signed in" onPress={go("/security")} />
             <NavRow icon="help" tone="neutral" title="How this app works" sub="Step by step, in plain words" onPress={go("/how-it-works")} />

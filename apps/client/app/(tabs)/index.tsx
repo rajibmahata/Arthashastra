@@ -1,14 +1,14 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
-import { reportMonthFor } from "@arthashastra/core/src/insights/index";
-import { homeView, latestMonth, monthOf, shiftMonth, upcomingDues, type FlowGroup } from "@arthashastra/core/src/views/index";
+import { reportFor } from "@arthashastra/core/src/insights/index";
+import { homeView, latestMonth, monthOf, shiftMonth, upcomingDues } from "@arthashastra/core/src/views/index";
 import { dismissSuggestion, needsAndWants, setWantsTarget, suggestionsFor } from "@arthashastra/core/src/agents/savings";
 import { NONE, type TotalQuery } from "@arthashastra/core/src/views/behind";
 import { categorySpend, dailySpend } from "@arthashastra/core/src/views/spend";
 import { findUnusual, markFine } from "@arthashastra/core/src/agents/unusual";
 import { istDay } from "@arthashastra/core/src/agents/ledger";
-import { AddPayments, AppNews, BiggestDays, CategoryBars, CategoryTiles, Card, ChipButton, DailyBars, DueRow, FirstHome, FormError, HeroCard, Icon, InsightCard, InsightRow, Loader, MonthSwitcher, NeedsWantsBar, PrimaryButton, PrivacyBar, QuickActions, SavingsCard, SecondaryButton, SetupCard, Sheet, TabScreen, TargetBar, Text, TextField, Money, WeekStrip, type Segment, type SegmentTone } from "../../components";
+import { AddPayments, AppNews, BiggestDays, CategoryBars, CategoryTiles, Card, ChipButton, DailyBars, DueRow, FirstHome, FormError, HeroCard, Icon, InsightCard, InsightRow, Loader, MonthSwitcher, NavRow, NeedsWantsBar, PrimaryButton, PrivacyBar, QuickActions, SavingsCard, SecondaryButton, SetupCard, Sheet, TabScreen, TargetBar, Text, TextField, Money, WeekStrip } from "../../components";
 import { useAction } from "../../lib/account";
 import { useAuth } from "../../lib/auth-context";
 import { useDevice, useView } from "../../lib/device";
@@ -16,20 +16,10 @@ import { firstLook } from "../../lib/first-look";
 import { formatDay, formatINR, formatMonth } from "../../lib/format";
 import { monthPace, savingsChange, weekAhead } from "../../lib/home";
 import { kv } from "../../lib/kv";
-import { paymentsHref } from "../../lib/nav";
+import { paymentsHref, reportHref } from "../../lib/nav";
 import { kindLook } from "../../lib/recurring";
 import { smsSupported } from "../../lib/sms";
-import { splitPercent } from "../../lib/split";
-
-const LABEL: Record<FlowGroup, { flow: string; tone: SegmentTone }> = {
-  fixed: { flow: "Fixed costs", tone: "primary" },
-  investments: { flow: "Investments", tone: "tertiary" },
-  daily: { flow: "Food and daily", tone: "secondary" },
-  lifestyle: { flow: "Shopping and fun", tone: "warning" },
-  transfers: { flow: "Transfers", tone: "outline" },
-  other: { flow: "Other", tone: "neutral" },
-};
-const ORDER: FlowGroup[] = ["fixed", "investments", "daily", "lifestyle", "transfers", "other"];
+import { moneySegments } from "../../lib/segments";
 
 export default function Home() {
   const router = useRouter();
@@ -80,16 +70,9 @@ export default function Home() {
   const { error: targetError, setError: setTargetError, run } = useAction();
   const { data: unusual } = useView((db, now) => findUnusual(db, now));
 
-  const segments: Segment[] = [];
-  if (h) {
-    const parts = [...ORDER.map((g) => h.groups[g]), Math.max(0, h.leftPaise)];
-    const pct = splitPercent(parts);
-    ORDER.forEach((g, i) => {
-      if (h.groups[g] > 0) segments.push({ ...LABEL[g], group: g, paise: h.groups[g], pct: pct[i] ?? 0 });
-    });
-    if (h.leftPaise > 0) segments.push({ flow: "Left over", paise: h.leftPaise, pct: pct[ORDER.length] ?? 0, tone: "success" });
-  }
+  const segments = h ? moneySegments(h) : [];
   const today = istDay(new Date(device.now()).toISOString());
+  const reportMonth = reportFor(month, device.now(), (before?.spentPaise ?? 0) + (before?.incomePaise ?? 0) > 0);
   const pace = monthPace({ month, today, incomePaise: h?.incomePaise ?? 0, spentPaise: h?.spentPaise ?? 0 });
   const saving = h ? savingsChange(h, before ?? null) : { savedPct: null, changePoints: null };
   const spotted = (unusual?.length ?? 0) + (h?.insights.length ?? 0) + (tips?.length ?? 0);
@@ -141,6 +124,11 @@ export default function Home() {
               { label: "Ask", icon: "auto_awesome", tone: "warning", onPress: () => router.navigate("/ask") },
             ]}
           />
+          {nothing ? null : (
+            <Card>
+              <NavRow icon="bar_chart" title="Monthly report" sub={`${formatMonth(reportMonth)}, graphs and a PDF`} onPress={() => router.push(reportHref(reportMonth, here) as never)} />
+            </Card>
+          )}
           <SetupCard />
           {spotted > 0 ? (
             <>
@@ -291,11 +279,6 @@ export default function Home() {
               h.dues.map((d) => <DueRow key={d.id} name={d.name} sub={d.accountLast4 ? `xx${d.accountLast4}` : undefined} amountPaise={d.amountPaise} daysUntil={d.daysUntil} icon={kindLook(d.kind).icon} onPress={() => router.push({ pathname: "/recurring-item", params: { id: d.id, from: here } } as never)} tone={d.daysUntil < 0 ? "bad" : "neutral"} />)
             )}
           </Card>
-          <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: "/report", params: { month: reportMonthFor(device.now()) } })} className="min-h-[44px] justify-center">
-            <Text variant="label-lg" className="text-primary">
-              See your monthly report
-            </Text>
-          </Pressable>
         </>
       ) : null}
       <Sheet visible={settingTarget} title="Monthly limit for wants" onClose={() => setSettingTarget(false)}>

@@ -21,6 +21,9 @@ export function activityHref(filter: string, month?: string, day?: string): stri
   return q.length ? `/activity?${q.join("&")}` : "/activity";
 }
 
+/** The address of a monthly report, and where its back arrow goes. */
+export const reportHref = (month: string, from?: string): string => `/report?month=${month}${from ? `&from=${encodeURIComponent(from)}` : ""}`;
+
 /** The address of the payments behind a total: which total, narrowed how, what to call it and where back goes. */
 export type TotalParams = Partial<Record<"of" | "month" | "day" | "category" | "group" | "payee" | "name" | "from", string>>;
 
