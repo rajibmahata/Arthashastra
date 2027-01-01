@@ -99,6 +99,7 @@ https://github.com/rajibmahata/Arthashastra/pull/N. Secrets and personal data ne
 | CR-091 | 2026-12-31 | Raise the Android version after the open pull requests are merged | Merged. 1.5.0 (versionCode 11). Signed on the owner computer | #98 | One build and one website deploy bring everything of CR-079 to CR-090 |
 | CR-095 | 2027-01-01 | In the payment popup, a tap on Own account also shows the available accounts, and a tap leads to the account | In review | PRNUM | Requirement G37, tests in `account-moves.test.ts`. The app version was not raised. Also fixed: invested amounts in Activity were black in dark mode. Not tried on a real phone |
 | CR-092 | 2027-01-01 | A transfer from my HDFC account to my other HDFC account is added to the monthly income, sometimes several times. It must only change the account balances. Money to an account that is not mine is an expense. Find the bugs and gaps, and fix them after my approval | Merged. All 4 problems approved and fixed on 2027-01-01. Android 1.5.1 (versionCode 12) | #99 | The first one came with CR-079. Decision 030, requirement G34, tests `own-transfers.test.ts`. Made-up HDFC messages only, no real message or phone tried |
+| CR-096 | 2027-01-01 | The recurring page does not look good and is slow to read. Show it month by month, with the recurring cost of that month and when and how much each was last paid. What is the best way to show it? | Waiting for approval of the sample | - | The monthly report must show the same recurring figures for a month |
 
 ## Standing items the owner has to do
 
