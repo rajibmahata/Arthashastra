@@ -421,6 +421,7 @@ export { seedDemo } from "./demo";
 export * from "./alerts";
 export * from "./flow";
 export * from "./recurring";
+export * from "./recurring-month";
 
 // ------------------------------------------------------------------ accounts
 

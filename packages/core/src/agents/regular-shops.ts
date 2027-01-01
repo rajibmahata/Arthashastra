@@ -15,6 +15,9 @@ import { DAILY_CATEGORIES, purposeOfCategory, sideOf, type Purpose, type Side } 
 import { allRecurringEdits } from "./recurring";
 import { seenFromStart, usualMonth } from "./usual-month";
 
+/** A payment that can be a visit to a shop: money out that is not part of an entry with a due date. */
+export const SHOP_PAYMENT = `${MONEY_OUT} AND t.direction = 'debit' AND t.recurring_id IS NULL AND COALESCE(t.flow_type, '') != 'emi' AND t.source != 'move_fee' AND COALESCE(t.category_id, '') != '${CARD_BILL_SPENT}'`;
+
 const MONTHS_BACK = 3;
 export const SHOP = "shop:";
 export const isShopId = (id: string): boolean => id.startsWith(SHOP);
@@ -65,8 +68,7 @@ export function regularShops(db: SqlDb, now: number, only?: string): RegularShop
   const rows = db.all<ShopRow>(
     `SELECT t.id, t.counterparty_id AS payee, c.name, c.alias, c.normalized, t.occurred_at, t.amount_paise, t.category_id
        FROM transactions t JOIN counterparties c ON c.id = t.counterparty_id
-      WHERE ${MONEY_OUT} AND t.direction = 'debit' AND t.recurring_id IS NULL AND COALESCE(t.flow_type, '') != 'emi' AND t.source != 'move_fee'
-        AND COALESCE(t.category_id, '') != '${CARD_BILL_SPENT}' AND datetime(t.occurred_at) >= datetime(?) ${only === undefined ? "" : "AND t.counterparty_id = ?"}
+      WHERE ${SHOP_PAYMENT} AND datetime(t.occurred_at) >= datetime(?) ${only === undefined ? "" : "AND t.counterparty_id = ?"}
       ORDER BY datetime(t.occurred_at) DESC, t.id DESC`,
     [`${back(MONTHS_BACK)}-01T00:00:00+05:30`, ...(only === undefined ? [] : [only.slice(SHOP.length)])],
   );
