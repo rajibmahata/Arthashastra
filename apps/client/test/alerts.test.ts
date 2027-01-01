@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AlertDue, AlertRegular } from "@arthashastra/core/src/views/index";
 import { dayChip, dueLine, lastLine, planLine, rangeWords, visitLine } from "../lib/alerts";
+import { firedIds, planSlots, readPlan } from "../lib/plan";
 import { addSeen, claimPopup, freePopup, readSeen } from "../lib/popup";
 
 const due: AlertDue = { seriesId: "s", name: "Index Fund", kind: "sip", amountPaise: 500000, dueOn: "2026-12-19", daysUntil: 2, interval: "monthly", accountLast4: "1234", lastPaidOn: "2026-11-19", lastPaidPaise: 500000, range: null };
@@ -42,5 +43,14 @@ describe("one pop-up at a time", () => {
     expect(readSeen("{}")).toEqual([]);
     expect(addSeen(["a", "b"], ["b", "c"])).toEqual(["a", "b", "c"]);
     expect(addSeen(Array.from({ length: 60 }, (_, i) => `x${i}`), ["new"])).toHaveLength(60);
+  });
+});
+
+describe("notifications handed to the phone", () => {
+  it("knows which were shown, and forgets them after a week", () => {
+    const slots = planSlots([{ alertIds: ["c"], at: 2_000, title: "", body: "" }], [{ at: 1_000, ids: ["a", "b"] }], 1_500);
+    expect(firedIds(slots, 1_500)).toEqual(["a", "b"]);
+    expect(planSlots([], slots, 1_000 + 8 * 86_400_000)).toEqual([]);
+    expect(readPlan([JSON.stringify(slots[0]), null, "{}", "x"])).toEqual([{ at: 1_000, ids: ["a", "b"] }]);
   });
 });

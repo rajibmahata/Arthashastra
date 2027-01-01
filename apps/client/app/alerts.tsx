@@ -2,10 +2,12 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { alertList, type AlertGroup, type AlertRegular } from "@arthashastra/core/src/views/index";
-import { AlertCard, Card, EmptyState, Hero, HeroStat, ManageCostSheet, NavRow, SectionHeader, Skeleton, SubScreen } from "../components";
+import { ActionBanner, AlertCard, Card, EmptyState, Hero, HeroStat, ManageCostSheet, NavRow, SectionHeader, Skeleton, SubScreen } from "../components";
 import { weekTotals } from "../lib/alerts";
 import { useView } from "../lib/device";
 import { formatINR } from "../lib/format";
+import { notificationPermission } from "../lib/notifier";
+import { useOnReturn } from "../lib/use-on-return";
 
 const GROUPS: readonly { id: AlertGroup; title: string }[] = [
   { id: "investments", title: "Upcoming investments" },
@@ -19,10 +21,13 @@ export default function Alerts() {
   const router = useRouter();
   const { data: alerts } = useView((db, now) => alertList(db, now));
   const [shop, setShop] = useState<AlertRegular | null>(null);
+  const [off, setOff] = useState(false);
+  useOnReturn(() => void notificationPermission().then((p) => setOff(p === "default" || p === "denied"), () => undefined));
   const week = weekTotals(alerts ?? []);
   const total = week.investPaise + week.payPaise;
   return (
     <SubScreen title="Alerts" back="/(tabs)">
+      {off ? <ActionBanner icon="notifications" title="Notifications are off" text="Turn them on to be told in time" onPress={() => router.push("/notifications?from=%2Falerts" as never)} /> : null}
       {alerts === null ? <Skeleton height={160} /> : null}
       {total > 0 ? (
         <Hero label="Going out in the next 7 days" value={formatINR(total, { compact: true })}>

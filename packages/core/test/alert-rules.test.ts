@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { addDays, ALERT_KINDS, detectRecurring, findHabits, notifyDue, openAlerts, quietHabits, raiseAlert, raiseDueAlerts, setHabitChoice, setKindMuted, setRecurringStopped, textFor, usualRange, type Notification } from "../src/agents/index";
+import { addDays, ALERT_KINDS, detectRecurring, findHabits, notifyDue, openAlerts, planAhead, quietHabits, raiseAlert, raiseDueAlerts, setHabitChoice, setKindMuted, setRecurringStopped, snoozeAlert, dismissAlert, textFor, usualRange, type Notification, type PlannedNotification } from "../src/agents/index";
 import type { SqlDb } from "../src/db/types";
 import type { SyncEngine } from "../src/sync/engine";
 import { alertList, popupAlerts } from "../src/views/index";
@@ -123,6 +123,47 @@ describe("upcoming investments (CR-093)", () => {
     await raiseDueAlerts(env, now);
     expect(alertList(env.db, now).map((a) => a.group)).toEqual(["investments", "regular"]);
     expect(popupAlerts(env.db, now, []).items).toEqual([]);
+  });
+});
+
+describe("notifications while the app is closed (CR-093)", () => {
+  const plans: PlannedNotification[][] = [];
+  const phone = (told: string[]) => ({ ...notifier, told: async () => told, plan: async (l: PlannedNotification[]) => void plans.push(l) });
+
+  it("hands the phone what is coming, without a name or an amount", async () => {
+    now = at("2026-12-14");
+    await sip("23");
+    await chicken();
+    const plan = planAhead(env.db, now);
+    expect(plan.map((p) => [p.title, p.at])).toEqual([
+      ["A regular expense is coming up", at("2026-12-19", "18:00:00")],
+      ["Your upcoming investment", at("2026-12-20", "08:00:00")],
+    ]);
+    expect(JSON.stringify(plan.map((p) => [p.title, p.body]))).not.toMatch(/Chicken|Flexi|Rs|₹|5,000/);
+  });
+  it("is not shown a second time when the app opens later, and the details are then in the list", async () => {
+    await sip("23");
+    await notifyDue(env, phone([]), now);
+    const ids = plans.pop()![0]!.alertIds;
+    now = at("2026-12-20", "09:00:00");
+    await raiseDueAlerts(env, now);
+    expect(await notifyDue(env, phone(ids), now)).toBe(0);
+    expect(shown).toHaveLength(0);
+    expect(alertList(env.db, now)).toHaveLength(1);
+    expect(plans.pop()).toEqual([]);
+    expect(await notifyDue(env, phone([]), now)).toBe(0); // remembered in the alert itself
+  });
+  it("leaves out what you dismissed or switched off, and follows a snooze", async () => {
+    await sip("23");
+    await raiseDueAlerts(env, now);
+    const id = alertList(env.db, now)[0]!.id;
+    await snoozeAlert(env, id, new Date(at("2026-12-21")).toISOString());
+    expect(planAhead(env.db, now)[0]!.at).toBe(at("2026-12-21"));
+    await setKindMuted(env, "investment_due", true);
+    expect(planAhead(env.db, now)).toEqual([]);
+    await setKindMuted(env, "investment_due", false);
+    await dismissAlert(env, id);
+    expect(planAhead(env.db, now)).toEqual([]);
   });
 });
 

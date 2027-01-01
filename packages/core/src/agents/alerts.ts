@@ -145,8 +145,21 @@ export interface Notification {
   body: string;
 }
 
+/** An alert that is still to come, handed to the phone so that it shows also when the app stays closed. */
+export interface PlannedNotification {
+  /** The alerts it stands for. */
+  alertIds: string[];
+  at: number;
+  title: string;
+  body: string;
+}
+
 export interface Notifier {
   show(n: Notification): Promise<void> | void;
+  /** Alerts the phone has already shown from the plan. */
+  told?(now: number): Promise<string[]>;
+  /** Replaces the whole plan. */
+  plan?(list: PlannedNotification[]): Promise<void>;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -253,7 +266,8 @@ export async function notifyDue(env: AlertEnv, notifier: Notifier, now: number):
   );
   const due = waiting.filter((a) => stillTrue(env.db, a, now)).map((a) => ({ id: String(a["id"]), kind: alertKind(env.db, a), payload: payloadOf(a) }));
   const muted = new Set(mutedKinds(env.db));
-  const told = due.filter((a) => !muted.has(a.kind));
+  const already = new Set((await notifier.told?.(now)) ?? []);
+  const told = due.filter((a) => !muted.has(a.kind) && !already.has(a.id));
   // Several regular shops on one day are one notification, so they never pile up.
   const regular = told.filter((a) => a.kind === "regular_spend");
   let shown = 0;
@@ -266,7 +280,48 @@ export async function notifyDue(env: AlertEnv, notifier: Notifier, now: number):
     shown += 1;
   }
   for (const a of due) await env.engine.upsert("alerts", { id: a.id, status: "pending", notified_at: new Date(now).toISOString() });
+  await notifier.plan?.(planAhead(env.db, now));
   return shown;
+}
+
+const PLAN_DAYS = 30;
+const PLAN_MOST = 12;
+
+/**
+ * The notifications of the next 30 days, known from the due dates and the regular shops. They wait in the phone outside
+ * the encrypted database, so they name no payee and no amount.
+ */
+export function planAhead(db: SqlDb, now: number): PlannedNotification[] {
+  const today = istDay(new Date(now).toISOString());
+  const muted = new Set(mutedKinds(db));
+  const found: { id: string; kind: string; at: string; day: string }[] = [];
+  const add = (key: string, kind: string, at: string, day: string): void => {
+    const id = `alert:${key}`;
+    const have = db.all<Row>("SELECT status, due_at, notified_at FROM alerts WHERE id = ? AND deleted = 0", [id])[0];
+    if (muted.has(kind) || have?.["status"] === "dismissed" || (have !== undefined && have["notified_at"] !== null)) return;
+    found.push({ id, kind, at: typeof have?.["due_at"] === "string" ? have["due_at"] : at, day });
+  };
+  for (const s of dueSeries(db)) {
+    const due = String(s["next_due_on"]);
+    if (due >= today) add(`due_soon:${String(s["id"])}:${due}`, s["kind"] === "sip" ? "investment_due" : "due_soon", at8am(addDays(due, -DUE_SOON_DAYS)), due);
+  }
+  for (const h of findHabits(db, now)) if (!habitChoice(db, h.payeeId).off) add(`regular_spend:${h.payeeId}:${h.nextOn}`, "regular_spend", at6pm(addDays(h.nextOn, -1)), h.nextOn);
+  const groups = new Map<string, typeof found>();
+  for (const f of found) {
+    const at = Date.parse(f.at);
+    if (at <= now || at > now + PLAN_DAYS * 86_400_000) continue;
+    const key = `${f.kind}|${at}`;
+    groups.set(key, [...(groups.get(key) ?? []), f]);
+  }
+  const words = (kind: string, n: number, day: string): { title: string; body: string } => {
+    if (kind === "investment_due") return { title: n === 1 ? "Your upcoming investment" : `${n} upcoming investments`, body: `Going out on ${dayWords(day)}. Open Arthashastra to see the details.` };
+    if (kind === "regular_spend") return { title: n === 1 ? "A regular expense is coming up" : `${n} regular expenses are coming up`, body: `${weekdayName(day)} is your usual day. Open Arthashastra to see what it usually costs.` };
+    return { title: n === 1 ? "Payment due soon" : `${n} payments due soon`, body: `Due on ${dayWords(day)}. Open Arthashastra to see the details.` };
+  };
+  return [...groups.values()]
+    .map((g) => ({ alertIds: g.map((f) => f.id), at: Date.parse(g[0]!.at), ...words(g[0]!.kind, g.length, g.map((f) => f.day).sort()[0]!) }))
+    .sort((a, b) => a.at - b.at)
+    .slice(0, PLAN_MOST);
 }
 
 export async function dismissAlert(env: AlertEnv, id: string): Promise<void> {

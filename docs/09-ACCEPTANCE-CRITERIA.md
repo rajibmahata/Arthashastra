@@ -133,6 +133,7 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 - AC11.3 Alerts can be dismissed and snoozed; state syncs. [e2e_alerts]
 - AC11.4 A shop paid on most Sundays is announced once on Saturday at 18:00 with its usual range and monthly cost, in words that never say to stop. [alert-rules.test.ts]
 - AC11.5 A SIP due in 3 days shows as an upcoming investment and pops up once on Home. [alert-rules.test.ts, e2e demo]
+- AC11.7 With the app closed and notifications allowed, investments, bills and regular shops still notify, naming no payee and no amount, and only once. [alert-rules.test.ts]
 - AC11.6 A paid, stopped or outdated alert leaves the list by itself. [alert-rules.test.ts]
 
 ## F12 Dashboard
