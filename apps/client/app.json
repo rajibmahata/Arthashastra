@@ -3,7 +3,7 @@
     "name": "Arthashastra",
     "slug": "arthashastra",
     "scheme": "arthashastra",
-    "version": "1.6.0",
+    "version": "1.7.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "platforms": [
@@ -64,7 +64,7 @@
     ],
     "android": {
       "package": "in.rajiblabs.arthashastra",
-      "versionCode": 13,
+      "versionCode": 14,
       "permissions": [
         "READ_SMS",
         "RECEIVE_SMS",
