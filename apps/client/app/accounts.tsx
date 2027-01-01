@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { ACCOUNT_KINDS, deleteAccount, keepAccount, removeUpiId, saveUpiId, updateAccount, type AccountChanges, type AccountKind } from "@arthashastra/core/src/agents/accounts";
 import { askBalance, balanceCheck, clearAccountBalance, rupeesToPaise, setAccountBalance } from "@arthashastra/core/src/agents/balances";
 import { CASH_INSTITUTION } from "@arthashastra/core/src/agents/cash";
@@ -11,6 +11,7 @@ import { BalanceWays, Card, EditTile, EmptyState, FilterChips, FormError, Hero, 
 import { useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
 import { formatDay, formatINR, maskLast4 } from "../lib/format";
+import { backTarget } from "../lib/nav";
 import { hasSmsPermission } from "../lib/sms";
 import { useOnReturn } from "../lib/use-on-return";
 
@@ -285,6 +286,7 @@ function OwnNames() {
 export default function Accounts() {
   const { device, env } = useEnv();
   const router = useRouter();
+  const { account, from } = useLocalSearchParams<{ account?: string; from?: string }>();
   const { data: accounts } = useView((db, now) => accountList(db, monthOf(new Date(now).toISOString())));
   const [adding, setAdding] = useState(false);
   const [kind, setKind] = useState<AccountKind>("bank");
@@ -297,8 +299,9 @@ export default function Accounts() {
   const { error, setError, run } = useAction();
   const isCash = (a: AccountItem) => a.kind === "wallet" && a.institution === CASH_INSTITUTION && a.last4 === null;
   const known = accounts?.filter((a) => !isCash(a)) ?? [];
-  const found = known.filter((a) => a.needsReview);
-  const mine = known.filter((a) => !a.needsReview);
+  const opened = known.find((a) => a.id === account); // opened from a payment: this one comes first
+  const found = known.filter((a) => a.needsReview && a !== opened);
+  const mine = known.filter((a) => !a.needsReview && a !== opened);
   const withMoney = known.filter((a) => a.balancePaise !== null);
   const missing = known.filter((a) => a.kind !== "card" && a.balancePaise === null).length;
   const owed = known.reduce((sum, a) => sum + (a.owedPaise ?? 0), 0);
@@ -323,7 +326,7 @@ export default function Accounts() {
     });
 
   return (
-    <SubScreen title="Accounts and UPI IDs">
+    <SubScreen title="Accounts and UPI IDs" back={backTarget(from, "/sources")}>
       {known.length > 0 ? (
         <Hero
           label="In your accounts now"
@@ -339,6 +342,12 @@ export default function Accounts() {
       <Text variant="body-md" className="text-on-surface-variant">
         Tap any detail to change it. Moves between these accounts are not counted as spending. Only the last 4 digits are kept.
       </Text>
+      {opened ? (
+        <>
+          <SectionHeader title="The account you opened" />
+          <AccountCard key={opened.id} a={opened} readsReply={readsReply} />
+        </>
+      ) : null}
       {found.length > 0 ? (
         <>
           <SectionHeader title="Found from your messages" />
@@ -347,7 +356,7 @@ export default function Accounts() {
         </>
       ) : null}
       {accounts && known.length === 0 ? <EmptyState icon="account_balance" title="No accounts yet" text="Accounts are added when bank messages arrive, or add one yourself." /> : null}
-      {mine.length > 0 ? <SectionHeader title="Your accounts" /> : null}
+      {mine.length > 0 ? <SectionHeader title={opened ? "Your other accounts" : "Your accounts"} /> : null}
       {mine.map((a) => <AccountCard key={a.id} a={a} readsReply={readsReply} />)}
       {accounts?.some(isCash) ? (
         <Card>

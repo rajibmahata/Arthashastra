@@ -17,7 +17,7 @@ import { cardBillCategory, countBillsOnce } from "./card-bills";
 import { categoryId, isCardBill, joinsOtherSide, setLabel, suggestFromMemory } from "./label";
 import { clearLabel } from "./label-clear";
 import { giveMonth, monthChoice } from "./month-choice";
-import { clearOtherSide, FEE_SOURCE, linkMove, NOT_OWN, repairMoves, unpairOwnMove } from "./own-moves";
+import { clearOtherSide, FEE_SOURCE, linkMove, linkToAccount, MIRROR_SOURCE, NOT_OWN, repairMoves, sideOn, unpairOwnMove } from "./own-moves";
 
 export interface KindEnv {
   db: SqlDb;
@@ -54,11 +54,19 @@ export function remember(env: KindEnv, id: string): Before {
   const fees = env.db.all<{ id: string }>(`SELECT id FROM transactions WHERE deleted = 0 AND source = '${FEE_SOURCE}' AND paired_with IN (?, ?)`, [id, other[0] ?? id]).map((r) => r.id);
   return [id, ...other, ...copies, ...fees].flatMap((x) => {
     const r = env.engine.get("transactions", x);
-    return r ? [{ id: x, values: Object.fromEntries(FIELDS.map((f) => [f, r[f] ?? null])), moved: monthChoice(env.engine, x) !== null }] : [];
+    return r ? [{ id: x, values: Object.fromEntries([...FIELDS, ...(r["source"] === MIRROR_SOURCE ? ["account_id"] : [])].map((f) => [f, r[f] ?? null])), moved: monthChoice(env.engine, x) !== null }] : [];
   });
 }
 
+/** Several taps are undone together: how it was before the first one, and the payments only a later tap touched. A side or
+ * a fee that an earlier tap wrote was not there at the start. */
+export const beforeAll = (first: Before, next: Before): Before => [...first, ...next.filter((b) => !/^(mirror|fee):/.test(b.id) && !first.some((f) => f.id === b.id))];
+
 export async function putBack(env: KindEnv, before: Before): Promise<void> {
+  const were = new Set(before.map((b) => b.id));
+  for (const b of before) {
+    for (const r of env.db.all<{ id: string }>(`SELECT id FROM transactions WHERE deleted = 0 AND paired_with = ? AND source IN ('${MIRROR_SOURCE}', '${FEE_SOURCE}')`, [b.id])) if (!were.has(r.id)) await env.engine.remove("transactions", r.id);
+  }
   for (const b of before) {
     // Marking a duplicate gave its chosen month to the payment it copies: take it back.
     const keeper = env.engine.get("transactions", b.id)?.["duplicate_of"];
@@ -106,6 +114,15 @@ async function write(env: KindEnv, id: string, category: string, before: Before)
     before.push(...remember(env, other));
     await linkMove(env, id, other);
   }
+}
+
+/** "The other side was this account", or this payment. Said again, it changes. Returns what undoes it. */
+export async function setOtherSide(env: KindEnv, id: string, side: { account: string } | { payment: string }): Promise<Before> {
+  const before = remember(env, id);
+  const real = "payment" in side ? side.payment : sideOn(env.db, id, side.account);
+  if (real !== null) before.push(...remember(env, real).filter((r) => !before.some((b) => b.id === r.id)));
+  await ("payment" in side ? linkMove(env, id, side.payment) : linkToAccount(env, id, side.account));
+  return before;
 }
 
 /** One tap on a spending category in the popup. Returns what undoes it. */
