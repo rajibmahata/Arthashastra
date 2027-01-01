@@ -131,6 +131,9 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 - AC11.1 EMI due in 3 days: Android local notification at 08:00 IST once, even if the app was closed. [maestro_alert_background]
 - AC11.2 Upcoming dues above last known balance trigger a low-balance alert. [test_low_balance]
 - AC11.3 Alerts can be dismissed and snoozed; state syncs. [e2e_alerts]
+- AC11.4 A shop paid on most Sundays is announced once on Saturday at 18:00 with its usual range and monthly cost, in words that never say to stop. [alert-rules.test.ts]
+- AC11.5 A SIP due in 3 days shows as an upcoming investment and pops up once on Home. [alert-rules.test.ts, e2e demo]
+- AC11.6 A paid, stopped or outdated alert leaves the list by itself. [alert-rules.test.ts]
 
 ## F12 Dashboard
 - AC12.1 Money-flow split equals the sum of local transactions per flow type (excluding own_move). [test_dashboard_totals]

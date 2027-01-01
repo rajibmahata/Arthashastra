@@ -1,6 +1,8 @@
 // One invented dataset for tests, design QA and the screenshots. No real names, numbers or
 // merchants. It is written through the sync engine like any other data, then the recurring
 // agent finds the series, so the screens show what the real pipeline produces.
+import { raiseDueAlerts } from "../agents/alerts";
+import { addDays, addMonths } from "../agents/days";
 import { detectRecurring } from "../agents/recurring";
 import { ensureCategories } from "../agents/label";
 import { istDay } from "../agents/ledger";
@@ -53,6 +55,8 @@ export interface DemoOptions {
   twice?: boolean;
   /** Add payments on the last day of each month. */
   monthEnd?: boolean;
+  /** Add a SIP due in two days and a shop paid on the weekday of tomorrow, so their alerts can be seen. */
+  upcoming?: boolean;
   /** Epoch ms of "now"; the latest month is the month of this day. */
   now: number;
 }
@@ -122,6 +126,10 @@ export async function seedDemo(env: { db: SqlDb; engine: SyncEngine }, opts: Dem
       await engine.upsert("transactions", { account_id: account, occurred_at: new Date(Date.parse(at(`${thisMonth}-${day}`)) + minutes * 60_000).toISOString(), amount_paise: R(rupees), direction: "debit", mode: "upi", counterparty_id: await who(name), flow_type: "spending", category_id: "cat:spending.food_and_dining", confidence: 0.99, rule_id: "demo.seed", label_source: "directory", status: "auto", source: "sms", source_hash: `demo-${n}` });
     }
   }
+  if (opts.upcoming) {
+    for (const back of [3, 2, 1]) await put(addMonths(addDays(today, 2), -back), "Flexi Cap SIP", R(5000), "debit", "investment", "investment.mutual_funds");
+    for (const [i, rupees] of [520, 560, 610, 540, 500, 580, 600, 550, 530, 590, 560, 540].entries()) await put(addDays(today, 1 - 7 * (12 - i)), "Fresh Chicken Corner", R(rupees), "debit", "spending", "spending.groceries");
+  }
   // The balance the bank last stated.
   const last = db.all<{ id: string }>("SELECT id FROM transactions WHERE deleted = 0 ORDER BY occurred_at DESC, id DESC LIMIT 1")[0];
   if (last) await engine.upsert("transactions", { id: last.id, balance_after_paise: R(184500) });
@@ -137,4 +145,5 @@ export async function seedDemo(env: { db: SqlDb; engine: SyncEngine }, opts: Dem
   await engine.upsert("loans", { account_id: account, lender: "Demo Bank home loan", principal_paise: R(570000), emi_paise: R(18500) });
 
   await detectRecurring(env, opts.now);
+  if (opts.upcoming) await raiseDueAlerts(env, opts.now);
 }

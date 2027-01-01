@@ -4,7 +4,8 @@ import type { Row, SqlDb, SqlValue } from "../db/types";
 import { istDay } from "../agents/ledger";
 import { institutionName } from "../agents/sms-headers";
 import { payeeWords } from "./payee";
-import { openAlerts, textFor } from "../agents/alerts";
+import { openAlerts } from "../agents/alerts";
+import { alertText } from "./alerts";
 import { cashInHand } from "../agents/cash";
 import { duplicatesOf } from "../agents/duplicates";
 import { accountBalance, owedOnCard, type BalanceBasis } from "../agents/balances";
@@ -415,28 +416,9 @@ export function groupHoldings(items: HoldingItem[]): HoldingGroup[] {
 // ------------------------------------------------------------------ alerts
 
 /** The same words as the notification, with the rupee sign the screens use. */
-function alertText(db: SqlDb, a: Row): { title: string; body: string } {
-  const t = textFor(db, str(a["kind"]), JSON.parse(str(a["payload"]) || "{}") as Record<string, unknown>);
-  return { title: t.title, body: t.body.replace(/\bRs /g, "₹") };
-}
 
-export interface AlertItem {
-  id: string;
-  kind: string;
-  title: string;
-  body: string;
-  dueAt: string | null;
-}
-
-export function alertList(db: SqlDb, now: number): AlertItem[] {
-  return openAlerts(db, now).map((a) => ({
-    id: str(a["id"]),
-    kind: str(a["kind"]),
-    ...alertText(db, a),
-    dueAt: typeof a["due_at"] === "string" ? a["due_at"] : null,
-  }));
-}
 export { seedDemo } from "./demo";
+export * from "./alerts";
 export * from "./flow";
 export * from "./recurring";
 

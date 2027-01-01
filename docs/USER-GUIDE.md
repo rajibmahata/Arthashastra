@@ -43,7 +43,7 @@ Arthashastra keeps track of your money on your own phone. Follow these steps in 
 ## 4. Keep it right
 
 - Check lists items the app was not sure about. Confirm or fix them and the app learns your rules.
-- Alerts (the bell) reminds you about bills, a low balance or anything odd. They are made on your device.
+- Alerts (the bell) shows upcoming investments, bills, the usual cost of shops you go to every week, and anything odd. They are made on your device.
 
 ## 5. More than one device
 

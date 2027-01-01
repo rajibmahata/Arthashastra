@@ -1,17 +1,22 @@
+import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Linking, Platform } from "react-native";
 import { ALERT_KINDS, mutedKinds, setKindMuted } from "@arthashastra/core/src/agents/alerts";
+import { quietHabits, setHabitChoice } from "@arthashastra/core/src/agents/habits";
 import { Card, InfoBanner, PrimaryButton, SecondaryButton, SubScreen, Text, ToggleRow } from "../components";
 import { askNotificationPermission, notificationPermission, type Permission } from "../lib/notifier";
 import { backgroundEnabled, backgroundSupported, disableBackground, enableBackground } from "../lib/background";
 import { useAuth } from "../lib/auth-context";
 import { useAction } from "../lib/account";
+import { backTarget } from "../lib/nav";
 import { useDevice, useView } from "../lib/device";
 import { useOnReturn } from "../lib/use-on-return";
 
 /** S10: which alerts you want to be told about. Alerts are checked at 08:00 IST on Android and whenever the app opens on the web. */
 export default function Notifications() {
   const device = useDevice();
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const { data: quiet } = useView((db) => quietHabits(db));
   const { data: muted } = useView((db) => mutedKinds(db));
   const [perm, setPerm] = useState<Permission>("unsupported");
   const { error, run } = useAction();
@@ -22,9 +27,9 @@ export default function Notifications() {
     void notificationPermission().then(setPerm);
   });
   return (
-    <SubScreen title="Notifications">
+    <SubScreen title="Notifications" back={backTarget(from, "/sources")}>
       <Text variant="body-md" className="text-on-surface-variant">
-        Choose what the app tells you about. Alerts you switch off still show in the Alerts list, but no notification pops up.
+        Choose what the app tells you about. Each line says when the alert comes. Alerts you switch off still show in the Alerts list, but nothing pops up.
       </Text>
       {perm === "granted" ? (
         <InfoBanner tone="success" text={Platform.OS === "web" ? "Notifications are allowed in this browser" : "Notifications are allowed on this phone"} />
@@ -67,6 +72,13 @@ export default function Notifications() {
           />
         ))}
       </Card>
+      {quiet && quiet.length > 0 ? (
+        <Card>
+          {quiet.map((q) => (
+            <ToggleRow key={q.payeeId} icon="receipt_long" title={q.name} sub="Alerts for this shop are off" value={false} onChange={() => void run(async () => { await setHabitChoice(device.env!, q.payeeId, { off: false }); device.refresh(); })} />
+          ))}
+        </Card>
+      ) : null}
       {error ? <InfoBanner tone="alert" text={error} /> : null}
     </SubScreen>
   );

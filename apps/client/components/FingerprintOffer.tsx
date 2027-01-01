@@ -5,6 +5,7 @@ import { biometrics } from "../lib/biometrics";
 import { useView } from "../lib/device";
 import { NO_MEMORY, offerDue, opened, readMemory, refused, type OfferMemory } from "../lib/fingerprint-offer";
 import { kv } from "../lib/kv";
+import { claimPopup, freePopup } from "../lib/popup";
 import { PrimaryButton, SecondaryButton } from "./Buttons";
 import { Sheet } from "./Chrome";
 import { FormError } from "./Screen";
@@ -69,17 +70,22 @@ export function FingerprintOffer() {
         m = opened(m);
       }
       await keep(m);
-      if (!gone && offerDue(m, { possible, on, hasPayments })) timer = setTimeout(() => setShow(true), SHOW_AFTER_MS);
+      if (!gone && offerDue(m, { possible, on, hasPayments })) timer = setTimeout(() => claimPopup("fingerprint") && setShow(true), SHOW_AFTER_MS);
     })().catch(() => undefined);
     return () => {
       gone = true;
       if (timer) clearTimeout(timer);
+      freePopup("fingerprint");
     };
   }, [session, email, hasPayments, key, keep]);
 
   if (!session || !email) return null;
-  const no = (): void => {
+  const close = (): void => {
     setShow(false);
+    freePopup("fingerprint");
+  };
+  const no = (): void => {
+    close();
     void keep(refused(memory));
   };
   const yes = async (): Promise<void> => {
@@ -87,7 +93,7 @@ export function FingerprintOffer() {
     setFailed(false);
     const on = await biometrics.enable(email, session.dk).catch(() => false);
     setBusy(false);
-    if (on) setShow(false);
+    if (on) close();
     else setFailed(true);
   };
   return (

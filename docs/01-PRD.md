@@ -76,6 +76,7 @@ Found by checking the whole application on 2026-12-23. Each was a gap and is now
 | G31 | Accounts | Every detail of an account and its UPI IDs is changed where it stands. Check balance opens the dialler with the number the bank prints on its own website, and the SMS reply updates the balance. A bank without a confirmed number gets a note and a link to its page |
 | G32 | Activity | A day can be picked in a small calendar at the top of Activity. The list and its totals then show that day only, and the whole month when no day is picked |
 | G33 | Payment | A question about a likely duplicate shows both payments with their times and why the app asks, answers a tap at once with a loader and a tick, and offers to mark all of them in one reviewed list that can be undone |
+| G35 | Alerts | Upcoming investments have their own alert and a pop-up on Home. A shop paid on the same day of most weeks gets a note with its usual cost and an optional plan, never advice to stop. Alerts leave by themselves once paid or no longer true, and every rule is listed with a switch |
 
 Known and not built: photos and scanned PDFs (no exact reading), XLSB, Word and OFX files, dates written as 20261201 or month first (they can be misread), messages in a foreign currency, removing sold holdings or old tracker rows.
 
