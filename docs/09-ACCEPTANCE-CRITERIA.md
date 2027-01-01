@@ -99,6 +99,8 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 - AC9.8 Expenses and investments are never in one total, and each item stands under its purpose. [recurring-purpose.test.ts]
 - AC9.9 A food or grocery shop paid in each of the last 3 full months shows a usual month, with no due date. It is never counted twice when it becomes a commitment. [recurring-purpose.test.ts]
 - AC9.10 Changing the purpose relabels the payments and later ones follow. A payment without a label is in neither total until you choose. [recurring-purpose.test.ts, e2e demo]
+- AC9.11 A month counts real payments in full, in the month they count in. This month also shows what is still to come, the late ones first. Expenses and investments add up to the total. [recurring-month.test.ts]
+- AC9.12 A past month has nothing still to come, and each item says how it differs from the month before. An item that ended still counts in its own months, and one you stopped counts in none. [recurring-month.test.ts, recurring.test.ts (client), e2e demo]
 
 ## Autopay alerts and payee names (CR-083, CR-084)
 - AC-N1 An autopay alert changes no total and no balance; the real deduction counts once. [test_sms_autopay_and_payee, autopay-and-payee.test.ts]

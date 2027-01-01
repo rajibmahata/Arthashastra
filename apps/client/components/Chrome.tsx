@@ -30,10 +30,10 @@ export function AppHeader({ hideTitle = false, title = "Arthashastra", alertCoun
   );
 }
 
-export function MonthSwitcher({ month, onPrev, onNext, canNext = true }: { month: string; onPrev: () => void; onNext: () => void; canNext?: boolean }) {
+export function MonthSwitcher({ month, onPrev, onNext, canPrev = true, canNext = true }: { month: string; onPrev: () => void; onNext: () => void; canPrev?: boolean; canNext?: boolean }) {
   return (
     <View className="flex-row items-center justify-between">
-      <IconButton icon="chevron_left" label="Previous month" onPress={onPrev} />
+      {canPrev ? <IconButton icon="chevron_left" label="Previous month" onPress={onPrev} /> : <View className="h-11 w-11" />}
       <Text variant="title-lg" accessibilityRole="header">
         {formatMonth(month)}
       </Text>
