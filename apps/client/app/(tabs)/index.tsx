@@ -8,7 +8,7 @@ import { NONE, type TotalQuery } from "@arthashastra/core/src/views/behind";
 import { categorySpend, dailySpend } from "@arthashastra/core/src/views/spend";
 import { findUnusual, markFine } from "@arthashastra/core/src/agents/unusual";
 import { istDay } from "@arthashastra/core/src/agents/ledger";
-import { AddPayments, BiggestDays, CategoryBars, CategoryTiles, Card, ChipButton, DailyBars, DueRow, FirstHome, FormError, HeroCard, Icon, InsightCard, InsightRow, Loader, MonthSwitcher, NeedsWantsBar, PrimaryButton, PrivacyBar, QuickActions, SavingsCard, SecondaryButton, SetupCard, Sheet, TabScreen, TargetBar, Text, TextField, Money, WeekStrip, type Segment, type SegmentTone } from "../../components";
+import { AddPayments, AppNews, BiggestDays, CategoryBars, CategoryTiles, Card, ChipButton, DailyBars, DueRow, FirstHome, FormError, HeroCard, Icon, InsightCard, InsightRow, Loader, MonthSwitcher, NeedsWantsBar, PrimaryButton, PrivacyBar, QuickActions, SavingsCard, SecondaryButton, SetupCard, Sheet, TabScreen, TargetBar, Text, TextField, Money, WeekStrip, type Segment, type SegmentTone } from "../../components";
 import { useAction } from "../../lib/account";
 import { useAuth } from "../../lib/auth-context";
 import { useDevice, useView } from "../../lib/device";
@@ -96,6 +96,7 @@ export default function Home() {
 
   return (
     <TabScreen title={first ? "Let us add your payments" : "Home"} top={<PrivacyBar />}>
+      <AppNews />
       {nothing && skipped === null ? null : first ? (
         // A second device of the same person has nothing until the first sync is in: do not ask them to start again.
         !looked ? <Loader title="Looking for your records" /> : <FirstHome {...add} onSkip={skip} />

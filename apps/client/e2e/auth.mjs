@@ -96,7 +96,7 @@ const tab = async (name, title) => {
   // For an instant both tabs are on the page. A click on what every tab has, such as the avatar, needs the old one gone.
   await page.getByRole("button", { name: /^Account .*, menu$/ }).nth(1).waitFor({ state: "detached" });
 };
-const TABS = [["Home", "Home"], ["Activity", "Activity"], ["Recurring", "Recurring radar"], ["Wealth", "Wealth"], ["Ask", "Ask"]];
+const TABS = [["Home", "Home"], ["Activity", "Activity"], ["Recurring", /^Recurring$/], ["Wealth", "Wealth"], ["Ask", "Ask"]];
 const text = (t) => wait(page.getByText(t).first(), `text "${t}"`);
 const slug = (n) => n.toLowerCase().replace(/\W+/g, "-");
 
@@ -491,7 +491,7 @@ try {
     if (await page.getByText("Not synced").count()) throw new Error("sync failed on a fresh account");
     await tabsTour("light");
     // Tabs that are not showing must not be in the page for a screen reader either.
-    for (const other of ["Home", "Activity", "Recurring radar", "Wealth"]) {
+    for (const other of ["Home", "Activity", /^Recurring$/, "Wealth"]) {
       if (await page.getByRole("heading", { name: other }).count()) throw new Error(`the ${other} tab is still in the page behind Ask`);
     }
     await tab("Home", "Home");
@@ -505,7 +505,7 @@ try {
     if (!demo) return;
     await text("Left to spend this month");
     await text("₹1.2L"); // income of the demo month, short form on the hero card (CR-042)
-    await text("2 payments need a label");
+    await text("6 payments need a label"); // four are an autopay that names no one
     await tabsTour("light");
     await tab("Activity", "Activity");
     await page.getByRole("radio", { name: "Needs a label", exact: true }).click();
@@ -515,8 +515,10 @@ try {
     await text("Aarav Stores");
     await page.getByLabel("Search", { exact: true }).fill("zzzz-none");
     await text("Nothing matches");
-    await tab("Recurring", "Recurring radar");
-    await text("Fixed costs a month");
+    await tab("Recurring", /^Recurring$/);
+    await text("Goes out every month");
+    await heading("Recurring expenses");
+    await heading("Recurring investments");
     await text("Radar alerts");
     await page.getByRole("radio", { name: "Calendar", exact: true }).click();
     await text("payments,");
@@ -850,8 +852,34 @@ try {
     await text("Total in bank and cash");
     if (await page.getByText("Tip 1 of 3").count()) throw new Error("the tips came back");
 
-    await tab("Recurring", "Recurring radar");
-    await text("Rent, family and help");
+    await tab("Recurring", /^Recurring$/);
+    // expenses and investments apart, shops with a usual month, and one tap for what the app does not know (CR-094)
+    await heading("Home and rent");
+    await heading("Mutual funds");
+    await text("What are these for?");
+    await check("recurring-sections");
+    await page.getByRole("heading", { name: "Recurring investments" }).scrollIntoViewIfNeeded();
+    await check("recurring-investments");
+    await press("Investment");
+    await page.getByText("What are these for?").waitFor({ state: "detached" });
+    await page.getByRole("button", { name: /^NACH debit/ }).first().waitFor();
+    await page.getByRole("button", { name: /^Aarav Stores/ }).first().click();
+    await heading("Aarav Stores");
+    await text("Recurring expense · Daily needs");
+    await text("So far, ");
+    await check("recurring-shop");
+    await press("Stop following");
+    await text("It is in no total");
+    await press("Follow it again");
+    await text("Followed again");
+    await back();
+    await page.getByRole("button", { name: /^Fitness Club/ }).first().click();
+    await heading("Fitness Club");
+    await page.getByRole("radio", { name: "Health", exact: true }).click();
+    await text("Recurring expense · Health");
+    await check("recurring-purpose");
+    await back();
+    await heading(/^Health$/);
     await page.getByRole("button", { name: /^Rent to landlord/ }).first().click();
     await heading("Rent to landlord");
     await text("around the 3rd");
@@ -874,14 +902,14 @@ try {
     await fill("Amount in rupees (leave empty if it changes)", "3500");
     await fill("Next due date (year-month-day)", "2026-12-18"); // the demo day is 16 December 2026
     await press("Add it");
-    await heading("Recurring radar");
+    await heading(/^Recurring$/);
     await page.getByRole("button", { name: /^Society maintenance/ }).first().click();
     await press("I paid this");
     await text("Marked as paid");
     await page.emulateMedia({ colorScheme: "dark" });
     await check("recurring-item-dark");
     await back();
-    await heading("Recurring radar");
+    await heading(/^Recurring$/);
     await check("recurring-list-dark");
     await page.emulateMedia({ colorScheme: "light" });
     await tab("Home", "Home");
@@ -924,7 +952,7 @@ try {
     await page.mouse.wheel(0, 760); // past the question about a duplicate, to the payments
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${out}/activity.png` });
-    await tab("Recurring", "Recurring radar");
+    await tab("Recurring", /^Recurring$/);
     await page.screenshot({ path: `${out}/recurring.png` });
     await page.goto(`${base}/gallery?show=guide`, { waitUntil: "networkidle" });
     await page.evaluate(() => [...document.querySelectorAll('[role="heading"]')].filter((h) => h.textContent === "guide").forEach((h) => (h.textContent = "Get the file from your bank")));
@@ -964,6 +992,24 @@ try {
     await sourcesPage("How this app works", "How this app works");
     await page.getByText("After, in December").scrollIntoViewIfNeeded();
     await check("how-month-end");
+  });
+  await step("Home tells about a new version and what is new in it (CR-094)", async () => {
+    if (!demo) return;
+    for (const [kind, title, button] of [["ready", "Version 1.5.1 is ready", "Later"], ["updated", "Updated to version 1.5.1", "Got it"]]) {
+      await page.evaluate((k) => localStorage.setItem("demo.update", k), kind);
+      await page.goto(base);
+      await fill("Password", PW);
+      await press("Unlock");
+      await home();
+      await heading(title);
+      for (const scheme of ["dark", "light"]) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.waitForTimeout(150);
+        await check(`app-news-${kind}-${scheme}`);
+      }
+      await press(button);
+      if (await page.getByRole("heading", { name: title }).count()) throw new Error("the card is still there");
+    }
   });
   if (demo) throw new Error("demo run ends here");
 

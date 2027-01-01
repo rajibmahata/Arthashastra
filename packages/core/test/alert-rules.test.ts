@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { addDays, ALERT_KINDS, detectRecurring, findHabits, notifyDue, openAlerts, planAhead, quietHabits, raiseAlert, raiseDueAlerts, setHabitChoice, setKindMuted, setRecurringStopped, snoozeAlert, dismissAlert, textFor, usualRange, type Notification, type PlannedNotification } from "../src/agents/index";
+import { addDays, ALERT_KINDS, detectRecurring, findHabits, notifyDue, openAlerts, planAhead, quietHabits, raiseAlert, raiseDueAlerts, regularShops, saveRecurringEdit, setHabitChoice, setKindMuted, setRecurringStopped, snoozeAlert, dismissAlert, textFor, usualRange, type Notification, type PlannedNotification } from "../src/agents/index";
 import type { SqlDb } from "../src/db/types";
 import type { SyncEngine } from "../src/sync/engine";
 import { alertList, popupAlerts } from "../src/views/index";
@@ -100,6 +100,22 @@ describe("regular shops (CR-093)", () => {
     expect(quietHabits(env.db)).toEqual([{ payeeId: id, name: "Chicken Corner" }]);
     await setHabitChoice(env, id, { off: false, planPaise: null });
     expect(alertList(env.db, now)[0]!.regular!.planPaise).toBeNull();
+  });
+});
+
+describe("together with the regular shops of Recurring (CR-094)", () => {
+  it("gives the same name and month, and is quiet once the shop is stopped there", async () => {
+    await chicken();
+    for (const d of ["2026-09-06", "2026-09-13", "2026-09-20"]) await pay("Chicken Corner", d, 550);
+    await raiseDueAlerts(env, now);
+    const shop = regularShops(env.db, now)[0]!;
+    const note = alertList(env.db, now)[0]!.regular!;
+    expect({ name: note.name, monthly: note.monthlyPaise }).toEqual({ name: shop.name, monthly: shop.monthlyPaise });
+    await saveRecurringEdit(env, shop.id, { stopped: true });
+    expect(alertList(env.db, now)).toEqual([]);
+    expect(planAhead(env.db, now)).toEqual([]);
+    await saveRecurringEdit(env, shop.id, { stopped: false });
+    expect(alertList(env.db, now)).toHaveLength(1);
   });
 });
 

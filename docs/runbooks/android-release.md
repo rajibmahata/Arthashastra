@@ -55,4 +55,4 @@ cannot use a cable.
 3. Turn on fingerprint unlock, close the app fully, open it, unlock with the fingerprint.
 
 ## Updates
-Raise `versionCode` in `app.json` (`android.versionCode`) for every release, build, replace the APK and the `.sha256`.
+Raise `versionCode` in `app.json` (`android.versionCode`) and add a release note (see docs/play-store/README.md) for every release, build, replace the APK and the `.sha256`.

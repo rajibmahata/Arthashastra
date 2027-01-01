@@ -24,7 +24,7 @@ SQLite on Android (SQLCipher) and in-memory SQLite in the PWA, same schema and m
 | other_assets | kind (fd, rd, ppf, epf, nps, gold, insurance, other), name, value_paise, maturity_on, premium_due_on |
 | alerts | kind, ref_table, ref_id, due_at, payload JSON, status, notified_at |
 | chat_messages | session_id, role, content, tool_calls JSON |
-| settings | key, value JSON (thresholds, alert times, excel mapping, recovery mode). `regular:<payee id>` holds your plan for a regular shop, or that its alerts are off. `recurring:<series id>` holds what you changed on a repeating payment (name, kind, amount, interval, day, stopped, added by you, paid on) |
+| settings | key, value JSON (thresholds, alert times, excel mapping, recovery mode). `regular:<payee id>` holds your plan for a regular shop, or that its alerts are off. `recurring:<series id>` holds what you changed on a repeating payment (name, kind, purpose, amount, interval, day, stopped, added by you, paid on). `recurring:shop:<payee id>` says that you follow or stopped a regular shop |
 | local_audit | action, entity, entity_id, detail JSON, at |
 | sync_state | last_pulled_seq, pending_count, last_snapshot_seq |
 
@@ -64,7 +64,7 @@ A schema test fails if any server table gains a column for amounts, merchants, t
 
 ## Device migration 4 (CR-025)
 
-`transactions.paired_with` (text, synced): the id of the other leg of a move between two own accounts, or `-` when the owner said it is not an own move. Own moves never count in spending or income (V4). Two kinds of helper rows have fixed ids: `mirror:<id>` (`source` `mirror`) is the side of a move on the account you named, until the bank reports it and the real record takes its place; `fee:<id>` (`source` `move_fee`, no account) is the fee inside a transfer. `recurring_series` ids: `rec:<first payment id>` for one found from payments, `card-bill:<account id>`, `loan-emi:<loan id>`, `premium:<asset id>`, so every device makes the same row. `recurring_series.kind`: emi, subscription, bill, person, sip, card, income; `interval`: weekly, monthly, quarterly, halfyearly, yearly.
+`transactions.paired_with` (text, synced): the id of the other leg of a move between two own accounts, or `-` when the owner said it is not an own move. Own moves never count in spending or income (V4). Two kinds of helper rows have fixed ids: `mirror:<id>` (`source` `mirror`) is the side of a move on the account you or the bank message named (CR-092), until the bank reports it and the real record takes its place; `fee:<id>` (`source` `move_fee`, no account) is the fee inside a transfer. `recurring_series` ids: `rec:<first payment id>` for one found from payments, `card-bill:<account id>`, `loan-emi:<loan id>`, `premium:<asset id>`, so every device makes the same row. `recurring_series.kind`: emi, subscription, bill, person, sip, card, income; `interval`: weekly, monthly, quarterly, halfyearly, yearly.
 
 Not a payment (CR-083): `status = 'excluded'` with `duplicate_of` null. Settings rows with a fixed id hold two choices of the owner: `payment.real:<id>` (it is a payment, do not mark it again) and `payee:<id>` (the payee was typed, reading the message again keeps it). A payee renamed for all payments is `counterparties.alias`.
 

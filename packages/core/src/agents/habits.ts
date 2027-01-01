@@ -11,6 +11,9 @@ import { CARD_BILL_SPENT, EXPENSE } from "../views/flow";
 import { isNamelessAutopay } from "./autopay-key";
 import { addDays, addMonths, dayDiff, median, toMs } from "./days";
 import { istDay } from "./ledger";
+import { allRecurringEdits } from "./recurring";
+import { SHOP } from "./regular-shops";
+import { seenFromStart, toTen, usualMonth } from "./usual-month";
 
 /** Looked at: the last 8 of that weekday. Paid on at least 5 of them, and on one of the last 2. */
 export const HABIT_WEEKS = 8;
@@ -55,8 +58,6 @@ export interface HabitChoice {
 }
 
 const weekdayOf = (day: string): number => new Date(toMs(day)).getUTCDay();
-const TEN_RUPEES = 1000;
-const toTen = (paise: number): number => (paise < 10 * TEN_RUPEES ? Math.round(paise) : Math.round(paise / TEN_RUPEES) * TEN_RUPEES);
 
 /** What most of the amounts lie between: without the smallest and the largest, in round tens. */
 export function usualRange(amounts: readonly number[]): { lowPaise: number; highPaise: number } {
@@ -92,8 +93,7 @@ function habitOf(visits: Visit[], today: string): Omit<Habit, "payeeId" | "name"
   const months: MonthCost[] = [];
   for (let back = MONTHS_BACK; back >= 1; back--) {
     const month = addMonths(`${thisMonth}-01`, -back).slice(0, 7);
-    // A month counts when it was seen from its first week, or the average would be too low.
-    if (first <= `${month}-07`) months.push({ month, paise: sumOf(month) });
+    if (seenFromStart(first, month)) months.push({ month, paise: sumOf(month) });
   }
   return {
     weekday,
@@ -101,7 +101,7 @@ function habitOf(visits: Visit[], today: string): Omit<Habit, "payeeId" | "name"
     nextOn,
     ...usualRange(amounts),
     months,
-    monthlyPaise: toTen(months.length > 0 ? months.reduce((a, m) => a + m.paise, 0) / months.length : (median(amounts) * 52) / 12),
+    monthlyPaise: usualMonth(months) ?? toTen((median(amounts) * 52) / 12),
     thisMonthPaise: sumOf(thisMonth),
   };
 }
@@ -126,10 +126,11 @@ export function findHabits(db: SqlDb, now: number, only?: string): Habit[] {
     if (g) g.push(r);
     else groups.set(r.payee, [r]);
   }
+  const edits = allRecurringEdits(db);
   const out: Habit[] = [];
   for (const [payeeId, list] of groups) {
     const last = list[list.length - 1]!;
-    if (last.recurring_id !== null) continue;
+    if (last.recurring_id !== null || edits.get(SHOP + payeeId)?.stopped) continue; // one you stopped in Recurring is quiet here too
     const habit = habitOf(list.map((r) => ({ day: istDay(r.occurred_at), paise: r.amount_paise })).filter((v) => v.day <= today), today);
     if (habit) out.push({ payeeId, name: last.alias || last.name, category: last.category_id, ...habit });
   }

@@ -45,7 +45,7 @@ describe("finding what repeats (gaps 14 to 21)", () => {
     await monthly("LAKSHMI", 5, [3000, 3000, 3000, 3000], label("transfer_person.other_person"));
     await monthly("RAHUL", 12, [500, 900, 700, 1200], label("transfer_person.friends"));
     const list = await find();
-    expect(list.map((e) => [e.name, e.group, e.amountPaise])).toEqual([["MR SHARMA", "people", 1650000], ["LAKSHMI", "people", 300000]]);
+    expect(list.map((e) => [e.name, e.purpose, e.amountPaise])).toEqual([["MR SHARMA", "home", 1650000], ["LAKSHMI", "family", 300000]]);
     expect(recurringView(env.db, now).fixedCostsPaise).toBe(1950000);
   });
   it("14: money lent is not a commitment", async () => {
@@ -102,7 +102,7 @@ describe("finding what repeats (gaps 14 to 21)", () => {
     expect(textFor(env.db, "due_soon", JSON.parse(alert.payload) as Record<string, unknown>).body).toBe("LIC Jeevan policy is due on 24 Dec 2026.");
     await monthly("HDFC LTD HOME EMI", 5, [25000, 25000, 25000, 25000], label("emi.home_loan"));
     list = await find();
-    expect(list.filter((e) => e.group === "emis").map((e) => e.source)).toEqual(["payments"]);
+    expect(list.filter((e) => e.purpose === "loans").map((e) => e.source)).toEqual(["payments"]);
     expect(env.engine.get("recurring_series", `loan-emi:${loan}`)?.["deleted"]).toBe(1);
   });
   it("20: the monthly card bill is listed, but not in fixed costs", async () => {
@@ -110,7 +110,7 @@ describe("finding what repeats (gaps 14 to 21)", () => {
     await monthly("CRED CLUB", 9, [12000, 31000, 18000, 22000]);
     await runPipeline(env, { show: () => undefined }, now);
     const v = recurringView(env.db, now);
-    expect(v.entries.map((e) => [e.name, e.group, e.dueOn])).toEqual([["ICICI Bank xx9999 bill", "cards", "2027-01-09"]]);
+    expect(v.entries.map((e) => [e.name, e.list, e.dueOn])).toEqual([["ICICI Bank xx9999 bill", "card", "2027-01-09"]]);
     expect(v.fixedCostsPaise).toBe(0);
   });
   it("21: habits are not fixed costs, and an entry goes when its payments change", async () => {
@@ -169,7 +169,7 @@ describe("what you can do (gap 22)", () => {
     await monthly("ACME PAYROLL", 1, [90000, 90000, 90000, 90000], { direction: "credit", ...label("income.salary") });
     await monthly("JIO", 31, [299, 299, 299], label("spending.bills_and_utilities"), "2026-08");
     const v = await find();
-    expect(v.find((e) => e.group === "income")).toMatchObject({ amountPaise: 9000000, dueOn: "2027-01-01" });
+    expect(v.find((e) => e.list === "income")).toMatchObject({ amountPaise: 9000000, dueOn: "2027-01-01" });
     expect(dueCalendar(env.db, "2026-07").count).toBe(0);
     expect(dueCalendar(env.db, "2027-02").weeks.flat().filter((c) => c?.items.length).map((c) => c!.dayOfMonth)).toEqual([28]);
   });

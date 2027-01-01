@@ -77,6 +77,9 @@ Found by checking the whole application on 2026-12-23. Each was a gap and is now
 | G32 | Activity | A day can be picked in a small calendar at the top of Activity. The list and its totals then show that day only, and the whole month when no day is picked |
 | G33 | Payment | A question about a likely duplicate shows both payments with their times and why the app asks, answers a tap at once with a loader and a tick, and offers to mark all of them in one reviewed list that can be undone |
 | G35 | Alerts | Upcoming investments have their own alert and a pop-up on Home. A shop paid on the same day of most weeks gets a note with its usual cost and an optional plan, never advice to stop. Alerts leave by themselves once paid or no longer true, and every rule is listed with a switch |
+| G36 | App updates | When Google Play can install a newer version, the phone says so once in a notification with its short release note, and Home shows it with an Update button. After an update both say what is new. A version that is still in review is never announced |
+| G36 | Recurring | Recurring expenses and recurring investments are two sections with their own totals, grouped by purpose. Regular shops for daily needs are in the expenses with a usual month. The purpose of an item can be changed, and its payments change with it. What the app cannot label is in neither total until you choose |
+| G34 | Own accounts | A transfer between two accounts of yours never counts as income or spending, also when the bank names only the account number, tells one credit in two messages or reports one side only. Both balances move once. A payment to an account that is not yours is spending, also when the bank confirms that it arrived |
 
 Known and not built: photos and scanned PDFs (no exact reading), XLSB, Word and OFX files, dates written as 20261201 or month first (they can be misread), messages in a foreign currency, removing sold holdings or old tracker rows.
 

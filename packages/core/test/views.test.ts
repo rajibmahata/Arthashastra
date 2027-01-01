@@ -80,20 +80,22 @@ describe("recurring", () => {
     r = recurringView(db, NOW);
   });
   it("finds EMIs, subscriptions, bills and the SIP apart from fixed costs", () => {
-    const g = Object.fromEntries(r.groups.map((x) => [x.id, x]));
-    expect(g["emis"]).toMatchObject({ count: 2, monthlyPaise: 2_750_000 });
-    expect(g["subscriptions"]?.count).toBe(5);
-    expect(g["bills"]).toMatchObject({ count: 4, monthlyPaise: 800_000 });
-    expect(g["sips"]).toMatchObject({ count: 1, monthlyPaise: 1_500_000 });
-    expect(g["people"]).toMatchObject({ count: 1, monthlyPaise: 1_080_000 }); // rent to the landlord
-    expect(g["income"]?.count).toBe(1);
-    expect(r.fixedCostsPaise).toBe(g["emis"]!.monthlyPaise + g["subscriptions"]!.monthlyPaise + g["bills"]!.monthlyPaise + g["people"]!.monthlyPaise);
+    const g = Object.fromEntries(r.expenses.groups.map((x) => [x.id, x]));
+    expect(g["loans"]).toMatchObject({ monthlyPaise: 2_750_000, entries: { length: 2 } });
+    expect(g["subscriptions"]?.entries).toHaveLength(5);
+    expect(g["bills"]).toMatchObject({ monthlyPaise: 800_000, entries: { length: 4 } });
+    expect(g["home"]).toMatchObject({ monthlyPaise: 1_080_000, entries: { length: 1 } }); // rent to the landlord
+    expect(r.investments).toMatchObject({ monthlyPaise: 1_500_000, groups: [{ id: "investment.mutual_funds", name: "Mutual funds" }] });
+    expect(r.entries.filter((e) => e.list === "income")).toHaveLength(1);
+    // the sections add up, and no investment is in the expenses
+    expect(r.expenses.monthlyPaise).toBe(r.expenses.groups.reduce((a, x) => a + x.monthlyPaise, 0));
+    expect(r.fixedCostsPaise).toBe(r.expenses.monthlyPaise - r.expenses.groups.flatMap((x) => x.shops).reduce((a, x) => a + x.monthlyPaise, 0));
   });
   it("raises a radar card for the price change", () => {
     expect(r.radar.some((a) => a.text.includes("Video Streaming"))).toBe(true);
   });
   it("upcoming includes the next cycle of what was paid this month", () => {
-    expect(upcomingDues(db, "2026-12-16", 62).length).toBeGreaterThan(r.groups.filter((g) => g.id !== "income").length - 1);
+    expect(upcomingDues(db, "2026-12-16", 62).length).toBeGreaterThan(r.expenses.groups.length);
   });
 });
 
