@@ -2,48 +2,15 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { istDay } from "@arthashastra/core/src/agents/ledger";
-import { dueCalendar, monthOf, recurringView, shiftMonth, type GroupId, type RecurringEntry } from "@arthashastra/core/src/views/index";
-import { Card, DueRow, EmptyState, Hero, HeroStat, Icon, IconTile, InsightCard, InsightRow, Money, SecondaryButton, SectionHeader, SegmentedToggle, StatGridTile, TabScreen, Tappable, Text, WeekStrip } from "../../components";
-import type { IconName, RingTone, TileTone } from "../../components";
+import { setSide } from "@arthashastra/core/src/agents/set-purpose";
+import { dueCalendar, monthOf, recurringView, shiftMonth } from "@arthashastra/core/src/views/index";
+import { Card, DueRow, EmptyState, EntryRow, Icon, InsightCard, InsightRow, RecurringHero, SecondaryButton, SectionHeader, SegmentedToggle, ShopRow, SideSection, TabScreen, Text, UnsortedCard, WeekStrip } from "../../components";
 import { useDevice, useView } from "../../lib/device";
-import { formatINR, percent } from "../../lib/format";
+import { formatINR } from "../../lib/format";
 import { weekAhead } from "../../lib/home";
-import { amountWords, entryWords, GROUP_NAME, kindLook } from "../../lib/recurring";
+import { kindLook } from "../../lib/recurring";
 
-const TILES = [
-  { id: "emis", icon: "real_estate_agent", tone: "teal", ring: "primary" },
-  { id: "bills", icon: "bolt", tone: "warning", ring: "warning" },
-  { id: "people", icon: "person", tone: "teal", ring: "primary" },
-  { id: "subscriptions", icon: "subscriptions", tone: "alert", ring: "secondary" },
-  { id: "sips", icon: "savings", tone: "success", ring: "success" },
-] as const satisfies readonly { id: GroupId; icon: IconName; tone: TileTone; ring: RingTone }[];
-const ORDER: readonly GroupId[] = ["emis", "people", "bills", "subscriptions", "sips", "cards", "income"];
 const WEEK = 6;
-
-function EntryRow({ e, onPress }: { e: RecurringEntry; onPress: () => void }) {
-  const late = !e.stopped && e.daysUntil !== null && e.daysUntil < 0;
-  const words = e.stopped ? "Stopped" : entryWords(e);
-  return (
-    <Tappable onPress={onPress} label={`${e.name}, ${amountWords(e.amountPaise)}, ${words}`} className="min-h-[60px] flex-row items-center gap-3 py-2">
-      <IconTile icon={kindLook(e.kind).icon} tone={late ? "alert" : e.stopped ? "neutral" : "teal"} />
-      <View className="flex-1">
-        <Text variant="title-md" numberOfLines={1}>
-          {e.name}
-        </Text>
-        <Text variant="body-sm" className={late ? "text-error" : "text-on-surface-variant"}>
-          {words}
-        </Text>
-      </View>
-      {e.amountPaise > 0 ? (
-        <Money text={formatINR(e.amountPaise)} />
-      ) : (
-        <Text variant="body-sm" className="text-on-surface-variant">
-          {amountWords(0)}
-        </Text>
-      )}
-    </Tappable>
-  );
-}
 
 export default function Recurring() {
   const router = useRouter();
@@ -55,11 +22,12 @@ export default function Recurring() {
   const { data: cal } = useView((db, now) => dueCalendar(db, month ?? monthOf(new Date(now).toISOString())), [month]);
   const open = (id: string): void => router.push({ pathname: "/recurring-item", params: { id, from: "/recurring" } } as never);
   const add = <SecondaryButton icon="add" label="Add one yourself" onPress={() => router.push("/recurring-item?from=%2Frecurring" as never)} />;
-  const group = (id: GroupId) => r?.groups.find((g) => g.id === id);
-  const planned = (r?.fixedCostsPaise ?? 0) + (group("sips")?.monthlyPaise ?? 0);
+  const unsorted = (r?.entries ?? []).filter((e) => e.list === "unsorted");
+  const cards = (r?.entries ?? []).filter((e) => e.list === "card");
+  const income = (r?.entries ?? []).filter((e) => e.list === "income");
   const soon = (r?.upcoming ?? []).filter((d) => d.daysUntil <= WEEK);
   return (
-    <TabScreen title="Recurring radar">
+    <TabScreen title="Recurring">
       {r?.empty ? (
         <>
           <EmptyState icon="event_repeat" title="Nothing repeats yet" text="After three payments to the same place at a steady gap, Arthashastra spots the pattern and shows it here. You can also add rent, bills or an EMI yourself." />
@@ -67,17 +35,28 @@ export default function Recurring() {
         </>
       ) : r ? (
         <>
-          <Hero label="Fixed costs a month" value={formatINR(r.fixedCostsPaise, { compact: true })} sub="EMIs, bills, subscriptions, rent and family. SIPs and card bills are not counted">
-            <View className="flex-row gap-2">
-              <HeroStat label="Due this week" paise={r.weekPaise} />
-              {r.overdue.length > 0 ? <HeroStat label="Not seen yet" paise={r.overduePaise} /> : <HeroStat label="SIPs a month" paise={group("sips")?.monthlyPaise ?? 0} />}
-            </View>
-          </Hero>
+          <RecurringHero expensesPaise={r.expenses.monthlyPaise} investmentsPaise={r.investments.monthlyPaise} />
           <SegmentedToggle options={[{ id: "list", label: "List" }, { id: "calendar", label: "Calendar" }] as const} value={view} onChange={setView} />
           {view === "calendar" && cal ? (
             <Calendar cal={cal} onShift={(n) => setMonth(shiftMonth(cal.month, n))} onOpen={open} />
           ) : (
             <>
+              <SideSection
+                side="expense"
+                section={r.expenses}
+                empty="Nothing repeats here yet."
+                note={r.fixedCostsPaise < r.expenses.monthlyPaise && r.fixedCostsPaise > 0 ? `${formatINR(r.fixedCostsPaise)} of this has a due date. Shops are your average of the last months.` : undefined}
+                onOpen={open}
+              />
+              <SideSection side="investment" section={r.investments} empty="No SIP, PPF or other regular investment found yet." onOpen={open} />
+              {unsorted.length > 0 ? (
+                <View className="gap-3">
+                  <SectionHeader title="What are these for?" trailing={String(unsorted.length)} />
+                  {unsorted.map((e) => (
+                    <UnsortedCard key={e.id} e={e} onOpen={() => open(e.id)} onChoose={async (side) => { await setSide(device.env!, e.id, side, device.now()); device.refresh(); }} />
+                  ))}
+                </View>
+              ) : null}
               {r.radar.length > 0 ? (
                 <View className="gap-3">
                   <SectionHeader title="Radar alerts" trailing={`${r.radar.length} ${r.radar.length === 1 ? "alert" : "alerts"}`} />
@@ -101,7 +80,7 @@ export default function Recurring() {
                   </Text>
                 </View>
               ) : null}
-              <SectionHeader title="Next 7 days" />
+              <SectionHeader title="Next 7 days" trailing={r.weekPaise > 0 ? `${formatINR(r.weekPaise)} due` : undefined} />
               <WeekStrip days={week} />
               <Card>
                 {soon.length === 0 ? (
@@ -113,38 +92,38 @@ export default function Recurring() {
                   <DueRow key={d.id} icon={kindLook(d.kind).icon} name={d.name} sub={d.accountLast4 ? `xx${d.accountLast4}` : undefined} amountPaise={d.amountPaise} daysUntil={d.daysUntil} onPress={() => open(d.id)} />
                 ))}
               </Card>
-              <SectionHeader title="Monthly commitments" />
-              <View className="flex-row flex-wrap justify-between gap-y-3">
-                {TILES.map((t) => {
-                  const g = group(t.id);
-                  return g && g.count > 0 ? <StatGridTile key={t.id} icon={t.icon} tone={t.tone} pct={percent(g.monthlyPaise, planned)} ringTone={t.ring} value={formatINR(g.monthlyPaise, { compact: true })} label={`${GROUP_NAME[t.id]} · ${g.count}`} /> : null;
-                })}
-              </View>
-              {ORDER.map((id) => {
-                const mine = r.entries.filter((e) => e.group === id);
-                if (mine.length === 0) return null;
-                return (
-                  <View key={id} className="gap-2">
-                    <SectionHeader title={GROUP_NAME[id]} trailing={`${formatINR(group(id)?.monthlyPaise ?? 0, { compact: true })} a month`} />
-                    <Card>
-                      {mine.map((e) => (
-                        <EntryRow key={e.id} e={e} onPress={() => open(e.id)} />
-                      ))}
-                    </Card>
-                    {id === "cards" ? (
-                      <Text variant="body-sm" className="text-on-surface-variant">
-                        The usual size of the bill. It is not added to fixed costs, because the purchases on the card are already counted.
-                      </Text>
-                    ) : null}
-                  </View>
-                );
-              })}
-              {r.stopped.length > 0 ? (
+              {cards.length > 0 ? (
+                <View className="gap-2">
+                  <SectionHeader title="Card bills, not in the totals" />
+                  <Card>
+                    {cards.map((e) => (
+                      <EntryRow key={e.id} e={e} onPress={() => open(e.id)} />
+                    ))}
+                  </Card>
+                  <Text variant="body-sm" className="text-on-surface-variant">
+                    The usual size of the bill. It is not added, because the purchases on the card are already counted.
+                  </Text>
+                </View>
+              ) : null}
+              {income.length > 0 ? (
+                <View className="gap-2">
+                  <SectionHeader title="Money coming in" />
+                  <Card>
+                    {income.map((e) => (
+                      <EntryRow key={e.id} e={e} onPress={() => open(e.id)} />
+                    ))}
+                  </Card>
+                </View>
+              ) : null}
+              {r.stopped.length + r.stoppedShops.length > 0 ? (
                 <View className="gap-2">
                   <SectionHeader title="Stopped by you" />
                   <Card>
                     {r.stopped.map((e) => (
                       <EntryRow key={e.id} e={e} onPress={() => open(e.id)} />
+                    ))}
+                    {r.stoppedShops.map((s) => (
+                      <ShopRow key={s.id} s={s} onPress={() => open(s.id)} />
                     ))}
                   </Card>
                 </View>
