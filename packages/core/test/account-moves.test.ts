@@ -234,7 +234,7 @@ describe("balances (gaps 10 to 12)", () => {
     expect(accountBalance(env.db, kotak).balancePaise).toBe(1_000_000);
     expect(home().income).toBe(0);
   });
-  it("the chosen account can be changed, and both taps are undone together (CR-095)", async () => {
+  it("the chosen account can be changed, and both taps are undone together (CR-097)", async () => {
     const third = await env.engine.upsert("accounts", { kind: "bank", institution: "SBI", last4: "3333", is_own: 1 });
     await setAccountBalance(env, third, 0, at("2026-12-01"));
     const d = await pay("SOMETHING", "2026-12-02", 5000, label("spending.shopping"));
@@ -255,7 +255,7 @@ describe("balances (gaps 10 to 12)", () => {
     expect(balances()).toEqual([15000, 10000]);
     expect(env.db.all("SELECT 1 FROM transactions WHERE deleted = 0 AND source = 'mirror'")).toHaveLength(0);
   });
-  it("changing the account frees the payment it was linked with, and undo links it again (CR-095)", async () => {
+  it("changing the account frees the payment it was linked with, and undo links it again (CR-097)", async () => {
     const third = await env.engine.upsert("accounts", { kind: "bank", institution: "SBI", last4: "3333", is_own: 1 });
     const d = await pay(null, "2026-12-02", 5000);
     const c = await pay(null, "2026-12-02", 5000, { ...IN, account_id: kotak });
@@ -270,7 +270,7 @@ describe("balances (gaps 10 to 12)", () => {
     expect([row(d)["paired_with"], row(c)["paired_with"]]).toEqual([c, d]);
     expect(balances()).toEqual([15000, 15000]);
   });
-  it("undo of a change goes back to the account named before (CR-095)", async () => {
+  it("undo of a change goes back to the account named before (CR-097)", async () => {
     const third = await env.engine.upsert("accounts", { kind: "bank", institution: "SBI", last4: "3333", is_own: 1 });
     const d = await pay("SOMETHING", "2026-12-02", 5000);
     await linkToAccount(env, d, kotak);

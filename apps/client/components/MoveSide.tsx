@@ -20,7 +20,7 @@ function about(a: AccountItem): string {
   return [a.last4 ? `xx${a.last4}` : null, figure].filter(Boolean).join(" · ");
 }
 
-/** "Which account was the other side?" Your accounts, with the chosen one ticked (CR-095). One tap moves both balances, and
+/** "Which account was the other side?" Your accounts, with the chosen one ticked (CR-097). One tap moves both balances, and
  * another tap changes it. `onPick` runs the change; `from` is where the Accounts page goes back to. */
 export function MoveSide({ t, from, onPick, onLeave }: { t: TransactionDetail; from: string; onPick: (act: (env: KindEnv) => Promise<Before>, name: string) => void; onLeave?: () => void }) {
   const router = useRouter();
