@@ -55,6 +55,9 @@ export function axisTop(peak: number): number {
   for (let mag = 100; ; mag *= 10) for (const d of [10, 15, 20, 30, 40, 60, 80]) if (d * mag >= peak) return d * mag;
 }
 
+/** The room a table asks for: all of it when it is short, so it stays on one page, otherwise its first rows. */
+const tableRoom = (rows: number): number => (rows <= 20 ? 48 + rows * 17 : 60);
+
 const changeWords = (c: { changePct: number | null }): string => (c.changePct === null ? "new" : c.changePct === 0 ? "same" : `${c.changePct > 0 ? "+" : ""}${c.changePct}%`);
 
 interface Column {
@@ -270,7 +273,7 @@ function daily(r: Report, d: ReportDetails): void {
 function categoryTable(r: Report, d: ReportDetails): void {
   if (d.categories.length === 0) return;
   const before = monthName(d.previous.month).split(" ")[0]!;
-  r.heading("Every category", 60);
+  r.heading("Every category", tableRoom(d.categories.length));
   r.table(
     [
       { title: "Category", x: M + 6, max: 170 },
@@ -287,7 +290,7 @@ function categoryTable(r: Report, d: ReportDetails): void {
 
 function lineTable(r: Report, title: string, first: string, rows: { label: string; paise: number; sharePct: number }[], name: (s: string) => string, total?: string[]): void {
   if (rows.length === 0) return;
-  r.heading(title, 50);
+  r.heading(title, tableRoom(rows.length));
   r.table([{ title: first, x: M + 6, max: 300 }, { title: "Share", x: M + 400, max: 50, right: true }, { title: "Amount", x: RIGHT - 4, max: 100, right: true }], rows.map((l) => [name(l.label), `${l.sharePct}%`, inr(l.paise)]), total);
 }
 
@@ -297,7 +300,7 @@ function recurring(r: Report, d: ReportDetails, names: boolean): void {
   for (const [title, part] of [["Recurring expenses", d.recurring.expenses], ["Recurring investments", d.recurring.investments]] as const) {
     if (part.paidPaise === 0 && part.toComePaise === 0) continue;
     const amount = { title: "Paid", x: RIGHT - 4, max: 100, right: true };
-    r.heading(title, 56, part.toComePaise > 0 ? `Still to come this month: about ${inr(part.toComePaise)}` : undefined);
+    r.heading(title, tableRoom(names ? part.lines.length : part.purposes.length), part.toComePaise > 0 ? `Still to come this month: about ${inr(part.toComePaise)}` : undefined);
     if (names) {
       r.table(
         [{ title: "Name", x: M + 6, max: 190 }, { title: "What it is for", x: M + 210, max: 140 }, { title: "Last paid", x: M + 420, max: 60, right: true }, amount],

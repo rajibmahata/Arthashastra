@@ -164,6 +164,19 @@ describe("the PDF", () => {
     expect(w).not.toMatch(/NaN|undefined|Infinity/);
   });
 
+  it("keeps a short table on one page, with its heading", () => {
+    const t = text(pdf(november, false));
+    const pages = [...t.matchAll(/stream\n([\s\S]*?)\nendstream/g)].map((m) => m[1]!);
+    for (const title of ["Every category", "Recurring expenses", "Recurring investments", "Where the income came from"]) {
+      const body = pages.find((p) => p.includes(`(${title}) Tj`))!;
+      const from = body.indexOf(`(${title}) Tj`);
+      expect(body.slice(from)).toMatch(/\((Total|Spent|Income)\) Tj/);
+    }
+    const purposes = november.recurring!.expenses.purposes;
+    const page = pages.find((p) => p.includes("(Recurring expenses) Tj"))!;
+    for (const p of purposes) expect(page).toContain(`(${p.name}) Tj`);
+  });
+
   it("names the file after the month, and nothing else", () => {
     expect(reportFileName("2026-12")).toBe("Arthashastra-report-2026-12.pdf");
   });
