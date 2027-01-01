@@ -60,6 +60,7 @@ const SECTIONS: { title: string; steps: string[] }[] = [
       "Recurring shows what goes out every month in two sections: expenses, such as rent, EMIs, bills and your regular shops, and investments, such as SIPs. Tap one to change what it is for or to say you paid it, or add one yourself.",
       "Wealth shows what you own and what you owe, with a total for each part and a graph of both. Credit cards and loans are liabilities: they have a minus and are taken away from your net worth.",
       "In Activity, tap a payment and say what it is in one tap: Expense and what it was for, Credit card bill, Income, Own account and more. A credit card bill is never income. When the purchases on the card are in the app, the bill is not counted a second time. You can change that on the payment.",
+      "Own account shows your accounts. Tap the one the money went to or came from, and both balances follow. Tap another to change it.",
       "Ask answers plain questions, such as how much did I spend on food in November. Every number comes from your own transactions.",
       "Paid or received on the last two days of a month, but meant for the next one? In Activity tap the small button under the amount, such as Move to Jan, or open the payment and choose the month under Count it in. At the month end a card lets you tick several and move them together. The bank date and your balances stay the same.",
       "Monthly report on Home explains the month in a few sentences.",

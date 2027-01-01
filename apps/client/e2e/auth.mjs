@@ -60,7 +60,7 @@ const axeFindings = [];
 async function check(name) {
   await page.screenshot({ path: `${shots}/${name}.png` });
   await page.evaluate(axeSource);
-  const v = await page.evaluate(async () => (await axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] })).violations.map((x) => ({ id: x.id, impact: x.impact, help: x.help, sample: x.nodes[0]?.html.slice(0, 140) })));
+  const v = await page.evaluate(async () => (await axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] })).violations.map((x) => ({ id: x.id, impact: x.impact, help: x.help, sample: x.nodes[0]?.html.slice(0, 140), why: x.nodes[0]?.failureSummary?.slice(0, 260) })));
   for (const x of v) if (x.impact === "serious" || x.impact === "critical") axeFindings.push({ screen: name, ...x });
 }
 /** Wait for a locator; on a timeout say what was awaited, so a failing run names the missing text. */
@@ -810,10 +810,19 @@ try {
     await text("Which account did it go to?");
     await page.waitForTimeout(400);
     await check("move-other-side");
-    await popup.getByRole("button", { name: /^Second Bank/ }).click();
+    await popup.getByRole("radio", { name: /^Second Bank/ }).click();
     await text("Received in Second Bank xx5678");
+    await popup.getByRole("radio", { name: /^Second Bank/, checked: true }).waitFor({ timeout: 5000 });
+    await text("Saved as Own account, Second Bank xx5678");
     await check("move-linked");
-    await closePopup();
+    await page.emulateMedia({ colorScheme: "dark" });
+    await check("move-linked-dark");
+    await page.emulateMedia({ colorScheme: "light" });
+    await press("Open Second Bank in Accounts"); // and the account is first on the Accounts page
+    await text("The account you opened");
+    await check("account-opened");
+    await back();
+    await heading("Activity");
     await page.getByRole("button", { name: /Spice Kitchen/ }).first().click();
     await page.getByRole("radio", { name: "Lent" }).click();
     await text("Saved as Lent");

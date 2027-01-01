@@ -531,6 +531,21 @@ function getLeg(db: SqlDb, id: string): { leg: Leg; direction: string } {
   return { leg: toLeg(row), direction };
 }
 
+/** The side this payment was linked with is free again, because you say the other side is something else. */
+async function freeOldSide(env: OwnMoveEnv, id: string, keep: string | null): Promise<void> {
+  const old = env.engine.get("transactions", id)?.["paired_with"];
+  if (typeof old !== "string" || old === NOT_OWN || old === keep) return;
+  const row = env.engine.get("transactions", old);
+  if (!row || row["deleted"] === 1 || row["source"] === MIRROR_SOURCE || row["paired_with"] !== id) return;
+  await env.engine.upsert("transactions", { id: old, paired_with: null, ...(row["label_source"] === "user" ? {} : UNLABELLED) });
+}
+
+/** The payment on that account that is clearly the other side of this one, or null. */
+export function sideOn(db: SqlDb, id: string, accountId: string): string | null {
+  const real = moveCandidates(db, id).filter((c) => c.accountId === accountId && !c.otherName);
+  return real.length === 1 ? real[0]!.id : null;
+}
+
 /** "These two are one move." Both sides change together. */
 export async function linkMove(env: OwnMoveEnv, id: string, otherId: string, rule = YOU_RULE): Promise<void> {
   const a = getLeg(env.db, id);
@@ -538,6 +553,8 @@ export async function linkMove(env: OwnMoveEnv, id: string, otherId: string, rul
   if (a.direction === b.direction) throw new Error("A move has one side that went out and one that came in");
   const [d, c] = a.direction === "debit" ? [a.leg, b.leg] : [b.leg, a.leg];
   if (d.amount !== c.amount && !isFee(d, c)) throw new Error("The two amounts are too far apart to be one move");
+  await freeOldSide(env, d.id, c.id);
+  await freeOldSide(env, c.id, d.id);
   await dropHelpers(env, [d.id, c.id]);
   const sure = rule === YOU_RULE ? 1 : 0.95;
   await link(env, d, c, rule, sure);
@@ -598,18 +615,23 @@ export async function mergeMirrors(env: OwnMoveEnv): Promise<number> {
 }
 
 /** "The other side was this account." An unlinked payment there is linked. When there is none, the side is written as a
- * mirror, so the balance of that account moves too, until the bank reports it. */
+ * mirror, so the balance of that account moves too, until the bank reports it. Can be said again with another account. */
 export async function linkToAccount(env: OwnMoveEnv, id: string, accountId: string): Promise<void> {
   const { leg, direction } = getLeg(env.db, id);
   const account = env.engine.get("accounts", accountId);
   if (!account || account["deleted"] === 1) throw new Error("This account is no longer here");
   if (accountId === leg.accountId) throw new Error("Choose the other account, not the one this payment is on");
-  const real = moveCandidates(env.db, id).filter((c) => c.accountId === accountId && !c.otherName);
-  if (real.length === 1) return linkMove(env, id, real[0]!.id);
-  await dropHelpers(env, [id]);
+  const now = env.engine.get("transactions", id)?.["paired_with"];
+  const linked = typeof now === "string" && now !== NOT_OWN;
+  if (linked && env.engine.get("transactions", now)?.["account_id"] === accountId) return;
+  const real = sideOn(env.db, id, accountId);
   const card = account["kind"] === "card" || leg.accountKind === "card";
   const key = card ? "own_move.credit_card_bill" : account["kind"] === "wallet" && direction === "debit" ? "own_move.wallet_top_up" : SELF;
-  await setLabel(env, id, key, YOU_RULE, 1, "user", "confirmed");
+  // The label came from the account it was linked with before: a card bill is none when the money went to a bank account.
+  if (real === null || linked) await setLabel(env, id, key, YOU_RULE, 1, "user", "confirmed");
+  if (real !== null) return linkMove(env, id, real);
+  await freeOldSide(env, id, null);
+  await dropHelpers(env, [id]);
   await writeMirror(env, leg, direction, accountId, categoryId(key), YOU_RULE, 1);
 }
 

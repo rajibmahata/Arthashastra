@@ -7,7 +7,7 @@ const colors = Object.fromEntries([...Object.keys(tokens.colors.light), ...Objec
 
 const px = (v) => String(v).replace("px", "");
 module.exports = {
-  content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
+  content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./lib/**/*.{ts,tsx}"],
   presets: [require("nativewind/preset")],
   darkMode: "class",
   theme: {

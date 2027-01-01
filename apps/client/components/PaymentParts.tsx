@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { duplicateCandidates, markDuplicate, unmarkDuplicate } from "@arthashastra/core/src/agents/duplicates";
-import { countCardBill, kindNow, kindsFor, putBack, remember, setKind, setSpendingCategory, type Before, type Kind } from "@arthashastra/core/src/agents/kind";
+import { beforeAll, countCardBill, kindNow, kindsFor, putBack, remember, setKind, setSpendingCategory, type Before, type Kind } from "@arthashastra/core/src/agents/kind";
 import { flowTotals, monthRange, shiftMonth, spendingCategories, transactionDetail, type ActivityItem } from "@arthashastra/core/src/views/index";
 import { totalBehind } from "@arthashastra/core/src/views/behind";
 import { useAction } from "../lib/account";
@@ -118,7 +118,7 @@ export function PaymentList({ rows, today, from, month }: { rows: readonly Activ
 export function PaymentSheet({ id, from, onClose }: { id: string | null; from: string; onClose: () => void }) {
   const router = useRouter();
   const { env, refresh } = useEnv();
-  const { error, run } = useAction();
+  const { busy, error, run } = useAction();
   const { error: tickError, note, toggle, working } = useDuplicateTick();
   const [undo, setUndo] = useState<{ id: string; before: Before } | null>(null);
   const tour = useTips("payment", [id !== null]);
@@ -143,7 +143,7 @@ export function PaymentSheet({ id, from, onClose }: { id: string | null; from: s
     void run(async () => {
       if (!env) return;
       const before = await act(env);
-      setUndo((u) => (u?.id === t.id ? u : { id: t.id, before })); // after several taps, undo goes back to how it was
+      setUndo((u) => ({ id: t.id, before: u?.id === t.id ? beforeAll(u.before, before) : before })); // after several taps, undo goes back to how it was
       refresh();
     });
   const pick = (k: Kind): void => {
@@ -193,15 +193,15 @@ export function PaymentSheet({ id, from, onClose }: { id: string | null; from: s
           {kind === "bill" ? <CountBill spent={t.list === "expenses" || t.pairedWith?.counted === true} there={t.pairedWith?.counted === true} onChange={(spent) => change((e) => countCardBill(e, t.id, spent))} /> : null}
         </View>
       )}
+      <MoveSide key={`side-${t.id}`} t={t} from={from} onPick={(act) => { if (!busy) change(act); }} onLeave={close} />
       {undo?.id === t.id ? (
         <InfoBanner
           tone="success"
-          text={`Saved as ${kind === "expenses" && t.categoryName ? `${KINDS.expenses.name}, ${t.categoryName}` : CHOICES[kind].name}`}
+          text={`Saved as ${kind === "expenses" && t.categoryName ? `${KINDS.expenses.name}, ${t.categoryName}` : `${CHOICES[kind].name}${kind === "own" && t.pairedWith?.account ? `, ${t.pairedWith.account}` : ""}`}`}
           actionLabel="Undo"
           onAction={() => void run(async () => { if (env) await putBack(env, undo.before); setUndo(null); refresh(); })}
         />
       ) : null}
-      {t.notPayment ? null : <MoveSide key={t.id} t={t} />}
       {t.pairedWith && !t.duplicateOf ? (
         <Text variant="body-sm" className="text-on-surface-variant">
           {t.direction === "debit" ? "Received in" : "Sent from"} {t.pairedWith.account ?? "another account of yours"}, {formatDay(t.pairedWith.day)}

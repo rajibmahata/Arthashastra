@@ -50,7 +50,7 @@ export default function Transaction() {
   const [ownName, setOwnName] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [notes, setNotes] = useState<string | null>(null);
-  const { error, run } = useAction();
+  const { busy, error, run } = useAction();
 
   if (t === null && device.phase === "ready") return <SubScreen title="Transaction" back={back}><EmptyState icon="receipt_long" title="Not found" text="This transaction is no longer on this device." /></SubScreen>;
   if (!t) return <SubScreen title="Transaction" back={back}><Skeleton height={160} /><Skeleton height={96} /></SubScreen>;
@@ -158,7 +158,7 @@ export default function Transaction() {
         </Card>
       ) : null}
       {t.duplicateOf ? null : <NotPayment id={t.id} on={t.notPayment} onChange={() => setNote(null)} />}
-      {t.notPayment ? null : <MoveSide t={t} onDone={(name) => setNote(`Linked with ${name}`)} />}
+      <MoveSide t={t} from={`/transaction?id=${encodeURIComponent(t.id)}${from ? `&from=${encodeURIComponent(from)}` : ""}`} onPick={(act, name) => { if (!busy) void run(async () => { await act({ db: device.db!, engine: device.engine! }); setNote(`Linked with ${name}`); device.refresh(); }); }} />
       {t.pairedWith ? (
         <Card>
           <Text variant="title-md">{t.pairedWith.counted ? "Paid from your own account" : "Moved between your own accounts"}</Text>

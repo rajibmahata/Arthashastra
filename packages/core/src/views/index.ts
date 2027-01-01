@@ -580,6 +580,7 @@ export interface TransactionDetail {
   direction: "debit" | "credit";
   day: string;
   time: string;
+  accountId: string | null;
   account: string | null;
   mode: string;
   codes: string[];
@@ -596,7 +597,7 @@ export interface TransactionDetail {
   notes: string;
   balancePaise: number | null;
   /** The other leg of a move between your own accounts, or null. */
-  pairedWith: { id: string; account: string | null; day: string; /** You named the account; its bank has not reported it yet. */ named: boolean; /** A card bill that counts as spending on that side (CR-086). */ counted: boolean } | null;
+  pairedWith: { id: string; accountId: string | null; account: string | null; day: string; /** You named the account; its bank has not reported it yet. */ named: boolean; /** A card bill that counts as spending on that side (CR-086). */ counted: boolean } | null;
   list: ListName;
   /** Only a message about a payment, such as an autopay alert: it is not counted (agents/not-payment.ts). */
   notPayment: boolean;
@@ -638,6 +639,7 @@ export function transactionDetail(db: SqlDb, id: string): TransactionDetail | nu
     direction: t["direction"] === "credit" ? "credit" : "debit",
     day: istDay(at),
     time: istTime(at),
+    accountId: typeof t["account_id"] === "string" ? t["account_id"] : null,
     account: t["last4"] ? `${str(t["aname"]) || str(t["ainst"])} xx${str(t["last4"])}` : null,
     mode: MODE_WORDS[str(t["mode"])] ?? "Other",
     codes,
@@ -665,11 +667,11 @@ export function transactionDetail(db: SqlDb, id: string): TransactionDetail | nu
 function pairedLeg(db: SqlDb, id: SqlValue | undefined): TransactionDetail["pairedWith"] {
   if (typeof id !== "string" || id === "-") return null;
   const o = db.all<Row>(
-    `SELECT t.occurred_at, t.category_id, a.last4, a.display_name, a.institution FROM transactions t LEFT JOIN accounts a ON a.id = t.account_id
+    `SELECT t.occurred_at, t.category_id, a.id AS aid, a.last4, a.display_name, a.institution FROM transactions t LEFT JOIN accounts a ON a.id = t.account_id
       WHERE t.id = ? AND t.deleted = 0`,
     [id],
   )[0];
   if (!o) return null;
-  return { id, account: o["last4"] ? `${str(o["display_name"]) || str(o["institution"])} xx${str(o["last4"])}` : null, day: istDay(str(o["occurred_at"])), named: id.startsWith("mirror:"), counted: o["category_id"] === CARD_BILL_SPENT };
+  return { id, accountId: typeof o["aid"] === "string" ? o["aid"] : null, account: o["last4"] ? `${str(o["display_name"]) || str(o["institution"])} xx${str(o["last4"])}` : null, day: istDay(str(o["occurred_at"])), named: id.startsWith("mirror:"), counted: o["category_id"] === CARD_BILL_SPENT };
 }
 

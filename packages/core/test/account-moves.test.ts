@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   accountBalance, cashInHand, correctLabel, deleteAccount, ensureCategories, linkMove, linkToAccount, moveCandidates, owedOnCard, pairOwnMoves, putBack, recordParsed, runPipeline,
-  setAccountBalance, setCashTracking, setKind, setOwnNames, unpairOwnMove, type LabelEnv, type ParsedTxn, type ProcessApi,
+  setAccountBalance, setCashTracking, setKind, setOtherSide, setOwnNames, beforeAll as joinUndo, unpairOwnMove, type LabelEnv, type ParsedTxn, type ProcessApi,
 } from "../src/agents/index";
 import { searchHasher } from "../src/crypto/index";
 import type { SqlValue } from "../src/db/types";
@@ -233,6 +233,55 @@ describe("balances (gaps 10 to 12)", () => {
     await run();
     expect(accountBalance(env.db, kotak).balancePaise).toBe(1_000_000);
     expect(home().income).toBe(0);
+  });
+  it("the chosen account can be changed, and both taps are undone together (CR-095)", async () => {
+    const third = await env.engine.upsert("accounts", { kind: "bank", institution: "SBI", last4: "3333", is_own: 1 });
+    await setAccountBalance(env, third, 0, at("2026-12-01"));
+    const d = await pay("SOMETHING", "2026-12-02", 5000, label("spending.shopping"));
+    let undo = await setKind(env, d, "own");
+    const tap = async (account: string) => { undo = joinUndo(undo, await setOtherSide(env, d, { account })); };
+    await tap(kotak);
+    expect(balances()).toEqual([15000, 15000]);
+    await tap(third);
+    expect([...balances(), accountBalance(env.db, third).balancePaise]).toEqual([15000, 10000, 500_000]);
+    expect(transactionDetail(env.db, d)!.pairedWith).toMatchObject({ accountId: third, account: "SBI xx3333" });
+    await tap(card); // a card makes it a bill, and a bank account makes it a move again
+    expect(row(d)["category_id"]).toBe("cat:own_move.credit_card_bill");
+    await tap(kotak);
+    expect(row(d)["category_id"]).toBe("cat:own_move.self_transfer");
+    await putBack(env, undo);
+    await run();
+    expect(row(d)).toMatchObject({ paired_with: null, category_id: "cat:spending.shopping" });
+    expect(balances()).toEqual([15000, 10000]);
+    expect(env.db.all("SELECT 1 FROM transactions WHERE deleted = 0 AND source = 'mirror'")).toHaveLength(0);
+  });
+  it("changing the account frees the payment it was linked with, and undo links it again (CR-095)", async () => {
+    const third = await env.engine.upsert("accounts", { kind: "bank", institution: "SBI", last4: "3333", is_own: 1 });
+    const d = await pay(null, "2026-12-02", 5000);
+    const c = await pay(null, "2026-12-02", 5000, { ...IN, account_id: kotak });
+    await run();
+    expect(row(d)["paired_with"]).toBe(c);
+    const undo = await setOtherSide(env, d, { account: third });
+    await run();
+    expect(row(c)).toMatchObject({ paired_with: null, flow_type: null });
+    expect(transactionDetail(env.db, d)!.pairedWith?.accountId).toBe(third);
+    await putBack(env, undo);
+    await run();
+    expect([row(d)["paired_with"], row(c)["paired_with"]]).toEqual([c, d]);
+    expect(balances()).toEqual([15000, 15000]);
+  });
+  it("undo of a change goes back to the account named before (CR-095)", async () => {
+    const third = await env.engine.upsert("accounts", { kind: "bank", institution: "SBI", last4: "3333", is_own: 1 });
+    const d = await pay("SOMETHING", "2026-12-02", 5000);
+    await linkToAccount(env, d, kotak);
+    await putBack(env, await setOtherSide(env, d, { account: third }));
+    await run();
+    expect(transactionDetail(env.db, d)!.pairedWith?.accountId).toBe(kotak);
+    expect(balances()).toEqual([15000, 15000]);
+    const e = await pay("OTHER", "2026-12-03", 100, label("own_move.self_transfer", "user"));
+    await putBack(env, await setOtherSide(env, e, { account: kotak }));
+    expect(row(e)["paired_with"]).toBeNull();
+    expect(balances()).toEqual([14900, 15000]);
   });
   it("10: refuses the account the payment is on", async () => {
     await expect(linkToAccount(env, await pay(null, "2026-12-02", 5000), hdfc)).rejects.toThrow(/other account/);
