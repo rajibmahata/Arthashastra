@@ -420,6 +420,17 @@ try {
     a = await signUpAndSetup(email, demo ? "admin" : "code");
     await check("home");
   });
+  await step("an upcoming investment opens in a pop-up, once (CR-093)", async () => {
+    if (!demo) return;
+    await heading("Your upcoming investment");
+    await text("Flexi Cap SIP");
+    await page.waitForTimeout(400); // the popup has finished sliding in
+    await check("popup-upcoming");
+    await press("Got it");
+    await page.getByRole("button", { name: "Got it" }).waitFor({ state: "detached" });
+    // The invented data is made again at each load, so later ones are closed as they come.
+    await page.addLocatorHandler(page.getByRole("dialog").getByRole("button", { name: "Got it" }), async (b) => b.click());
+  });
   await step("no request carried the password or the recovery words (AC-K1)", async () => {
     if (demo) return;
     const all = sent.join("\n");
@@ -522,7 +533,23 @@ try {
     // Alerts is opened from the bell in the header, not from a tab.
     await page.getByRole("button", { name: /^Alerts/ }).first().click();
     await heading("Alerts");
+    for (const must of ["Upcoming investments", "Upcoming payments", "Regular expenses", "Fresh Chicken Corner", "Worth a look"]) await text(must);
     await check("alerts");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await check("alerts-dark");
+    await page.emulateMedia({ colorScheme: "light" });
+    await press("Manage this cost");
+    await fill("Amount in rupees", "2500");
+    await page.waitForTimeout(400); // the popup has finished sliding in
+    await check("manage-cost");
+    await press("Save my plan");
+    await text("Your plan is ₹2,500");
+    await page.getByRole("button", { name: /^Alert rules/ }).click();
+    await heading("Notifications");
+    await text("The evening before a shop you pay on the same day of most weeks");
+    await check("alert-rules");
+    await back();
+    await heading("Alerts");
     await page.getByRole("button", { name: "Dismiss", exact: true }).first().click();
     await back();
     // Ask: answers are worked out on the device from the demo data.

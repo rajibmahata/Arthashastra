@@ -137,7 +137,7 @@ function ShopItem({ id, from }: { id: string; from: string | undefined }) {
         ))}
       </Card>
       <Text variant="body-sm" className="text-on-surface-variant">
-        The usual month is the average of the last full months. There is no due date and no reminder.
+        The usual month is the average of the last full months. There is no due date. If you pay here on the same day of most weeks, Alerts tells you the evening before.
       </Text>
       <SectionHeader title="Payments" trailing={String(data.payments.length)} />
       <Card>

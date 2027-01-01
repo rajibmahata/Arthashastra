@@ -17,3 +17,6 @@ export async function askNotificationPermission(): Promise<Permission> {
   if (typeof Notification === "undefined") return "unsupported";
   return Notification.requestPermission();
 }
+
+/** A browser cannot show anything while the app is closed, so nothing is planned. */
+export const clearPlanned = async (): Promise<void> => {};

@@ -1,7 +1,8 @@
 /**
  * regular shops: where you buy daily needs every month, such as the chicken shop, milk or groceries (CR-094, decision 032).
  *
- * They are not commitments (recurring.ts leaves them out): they have no due date and give no reminder. Recurring shows what
+ * They are not commitments (recurring.ts leaves them out): they have no due date. One you pay on
+ * the same weekday has a note the evening before (habits.ts). Recurring shows what
  * a month there usually costs. A shop is regular when you paid it in each of the last 3 full months, or when you said that
  * a repeating payment is for daily needs. Reads only; your choice is the settings row recurring:shop:<payee id>.
  */
@@ -12,6 +13,7 @@ import { addMonths } from "./days";
 import { istDay } from "./ledger";
 import { DAILY_CATEGORIES, purposeOfCategory, sideOf, type Purpose, type Side } from "./purposes";
 import { allRecurringEdits } from "./recurring";
+import { seenFromStart, usualMonth } from "./usual-month";
 
 const MONTHS_BACK = 3;
 export const SHOP = "shop:";
@@ -42,9 +44,6 @@ export interface RegularShop {
   payments: { id: string; day: string; amountPaise: number }[];
   stopped: boolean;
 }
-
-/** In round tens, as the note about a weekly shop says it. */
-const toTen = (paise: number): number => (paise < 10_000 ? Math.round(paise) : Math.round(paise / 1000) * 1000);
 
 interface ShopRow {
   id: string;
@@ -92,19 +91,17 @@ export function regularShops(db: SqlDb, now: number, only?: string): RegularShop
     const full = [1, 2, 3].map((n) => cost(back(n)));
     const daily = category !== null && (DAILY_CATEGORIES as readonly string[]).includes(category);
     if (!edit?.manual && !edit?.stopped && !(daily && full.every((m) => m.visits > 0))) continue;
-    // A month counts when it was seen from its first week, or the average would be too low.
     const first = payments[payments.length - 1]!.day;
-    const seen = full.filter((m) => first <= `${m.month}-07`);
+    const seen = full.filter((m) => seenFromStart(first, m.month));
     const usual = seen.length > 0 ? seen : [...full, cost(thisMonth)].filter((m) => m.visits > 0);
-    const average = (of: (m: ShopMonth) => number): number => usual.reduce((a, m) => a + of(m), 0) / usual.length;
     const purpose = purposeOfCategory(category) ?? "daily";
     out.push({
       id,
       name: list[0]!.alias || list[0]!.name,
       purpose,
       side: sideOf(purpose),
-      monthlyPaise: toTen(average((m) => m.paise)),
-      visits: Math.max(1, Math.round(average((m) => m.visits))),
+      monthlyPaise: usualMonth(usual) ?? 0,
+      visits: Math.max(1, Math.round(usual.reduce((a, m) => a + m.visits, 0) / usual.length)),
       months: full,
       thisMonth: cost(thisMonth),
       payments,

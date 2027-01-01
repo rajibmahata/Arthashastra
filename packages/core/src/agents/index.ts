@@ -11,6 +11,7 @@ export * from "./autopay-key";
 export { SYSTEM_CATEGORIES, CATEGORIES_VERSION } from "./categories";
 export * from "./days";
 export * from "./alerts";
+export * from "./habits";
 export * from "./recurring";
 export * from "./purposes";
 export * from "./regular-shops";

@@ -35,5 +35,6 @@ export * from "./PrivacyBar";
 export * from "./FirstSteps";
 export * from "./FingerprintOffer";
 export * from "./AccountParts";
+export * from "./AlertParts";
 export * from "./AppNews";
 export * from "./RecurringParts";

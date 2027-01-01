@@ -23,6 +23,7 @@ import {
 import { ADMIN_PUBLIC_KEY, API_URL } from "./config";
 import { biometrics } from "./biometrics";
 import { disableBackground } from "./background";
+import { clearPlanned } from "./notifier";
 import { freshToken, renewOnce } from "./fresh-token";
 import { kv } from "./kv";
 import { accountApi } from "@arthashastra/core/src/account/index";
@@ -246,6 +247,7 @@ export function AuthProvider({ children, api: injected }: { children: ReactNode;
         }
         if (vault) await biometrics.disable(vault.email);
         await disableBackground().catch(() => undefined);
+        await clearPlanned().catch(() => undefined);
         await vaultStore.clear();
         setSession(null);
         setVault(null);

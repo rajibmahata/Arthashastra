@@ -135,6 +135,10 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 - AC11.1 EMI due in 3 days: Android local notification at 08:00 IST once, even if the app was closed. [maestro_alert_background]
 - AC11.2 Upcoming dues above last known balance trigger a low-balance alert. [test_low_balance]
 - AC11.3 Alerts can be dismissed and snoozed; state syncs. [e2e_alerts]
+- AC11.4 A shop paid on most Sundays is announced once on Saturday at 18:00 with its usual range and monthly cost, in words that never say to stop. [alert-rules.test.ts]
+- AC11.5 A SIP due in 3 days shows as an upcoming investment and pops up once on Home. [alert-rules.test.ts, e2e demo]
+- AC11.7 With the app closed and notifications allowed, investments, bills and regular shops still notify, naming no payee and no amount, and only once. [alert-rules.test.ts]
+- AC11.6 A paid, stopped or outdated alert leaves the list by itself. [alert-rules.test.ts]
 
 ## App updates (CR-094)
 - AC-U1 The version in app.json always has a short release note, in house style, that fits Google Play. [app-news.test.ts]
