@@ -42,6 +42,7 @@ export default function Report() {
   const { data: r } = useView((db, now) => reportDetails(db, month, now), [month]);
   const { data: newest } = useView((db) => latestMonth(db));
   const [sharing, setSharing] = useState(false);
+  const [allRecurring, setAllRecurring] = useState(false);
   const last = newest && newest > today.slice(0, 7) ? newest : today.slice(0, 7); // next month, once a payment is moved there
   const open = (to: string): void => router.setParams({ month: to });
   const show = (q: Omit<TotalQuery, "month">, name?: string): void => router.push(paymentsHref({ ...q, month }, { name, from: here }) as never);
@@ -101,6 +102,39 @@ export default function Report() {
               <Card>
                 <DailyBars data={r.daily} today={today} onPick={(day) => show({ of: "spent", day })} />
               </Card>
+            </>
+          ) : null}
+          {r.recurring ? (
+            <>
+              <SectionHeader title="Recurring costs" trailing="Open Recurring" onTrailing={() => router.navigate("/recurring")} />
+              {([["Recurring expenses", r.recurring.expenses, "bg-secondary"], ["Recurring investments", r.recurring.investments, "bg-success"]] as const).map(([title, part, tone]) =>
+                part.paidPaise > 0 || part.toComePaise > 0 ? (
+                  <Card key={title}>
+                    <View className="flex-row items-center gap-2 pb-1">
+                      <View className={`h-2.5 w-2.5 rounded-full ${tone}`} />
+                      <Text variant="title-md" className="flex-1">
+                        {title}
+                      </Text>
+                      <Money text={formatINR(part.paidPaise)} variant="title-lg" />
+                    </View>
+                    {part.toComePaise > 0 ? (
+                      <Text variant="body-sm" className="text-on-surface-variant">
+                        About {formatINR(part.toComePaise)} still to come this month
+                      </Text>
+                    ) : null}
+                    {(allRecurring ? part.lines : part.lines.slice(0, 5)).map((l) => (
+                      <Line key={l.id} label={l.name} sub={l.day ? `${l.purpose} · ${formatDay(l.day)}` : l.purpose} paise={l.paise} onPress={() => router.push({ pathname: "/recurring-item", params: { id: l.id, from: here } } as never)} />
+                    ))}
+                    {part.lines.length > 5 ? (
+                      <Pressable accessibilityRole="button" onPress={() => setAllRecurring((v) => !v)} className="min-h-[44px] justify-center">
+                        <Text variant="label-lg" className="text-primary">
+                          {allRecurring ? "Show fewer" : `Show all ${part.lines.length}`}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </Card>
+                ) : null,
+              )}
             </>
           ) : null}
           {r.incomeLines.length > 0 ? (

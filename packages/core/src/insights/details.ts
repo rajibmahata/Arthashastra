@@ -8,6 +8,7 @@ import { totalBehind } from "../views/behind";
 import { COUNTS_AT, IN_RANGE, INVESTED, MONEY_IN, MONEY_OUT } from "../views/flow";
 import { monthRange, shiftMonth, type ActivityItem } from "../views/index";
 import { categorySpend, dailySpend, NOT_LABELLED, type CategorySpend, type DailySpend } from "../views/spend";
+import { recurringMonth, type MonthSection } from "../views/recurring-month";
 import { monthlyReport, type MonthlyReport, type ReportLine } from "./index";
 
 export interface TrendMonth {
@@ -16,6 +17,17 @@ export interface TrendMonth {
   /** As on Home: investments are part of it. */
   spentPaise: number;
   investedPaise: number;
+}
+
+export interface RecurringPart {
+  /** Really paid in the month. */
+  paidPaise: number;
+  /** Expected before the month ends, kept apart. 0 for a month that is over. */
+  toComePaise: number;
+  /** What was paid, the largest first. `id` opens the item on the Recurring page. */
+  lines: { id: string; name: string; purpose: string; paise: number; day: string | null }[];
+  /** The same by what it is for, so a shared summary needs no names. */
+  purposes: { name: string; paise: number }[];
 }
 
 export interface ReportDetails extends MonthlyReport {
@@ -30,6 +42,8 @@ export interface ReportDetails extends MonthlyReport {
   trend: TrendMonth[];
   /** Where the income came from. */
   incomeLines: ReportLine[];
+  /** The recurring cost of the month, the same as on the Recurring page (CR-096). Null when there is none. */
+  recurring: { expenses: RecurringPart; investments: RecurringPart } | null;
   /** The payees that got the most, up to 10. */
   payees: ReportLine[];
   /** Every payment in the totals, oldest first. They add up to what is left. */
@@ -76,6 +90,22 @@ function incomeByCategory(db: SqlDb, month: string, incomePaise: number): Report
     }));
 }
 
+function recurringPart(s: MonthSection): RecurringPart {
+  const lines = s.lines
+    .filter((l) => l.paidPaise > 0) // the others are only still to come
+    .map((l) => ({ id: l.id, name: l.name, purpose: l.purposeName, paise: l.paidPaise, day: l.last?.day ?? null }))
+    .sort((a, b) => b.paise - a.paise || (a.id < b.id ? -1 : 1));
+  const by = new Map<string, number>();
+  for (const l of lines) by.set(l.purpose, (by.get(l.purpose) ?? 0) + l.paise);
+  return { paidPaise: s.paidPaise, toComePaise: s.toComePaise, lines, purposes: [...by].map(([name, paise]) => ({ name, paise })).sort((a, b) => b.paise - a.paise) };
+}
+
+function recurringOf(db: SqlDb, month: string, now: number): ReportDetails["recurring"] {
+  const r = recurringMonth(db, now, month);
+  if (r.month !== month || (r.paidPaise === 0 && r.toComePaise === 0)) return null; // a month to come has none
+  return { expenses: recurringPart(r.expenses), investments: recurringPart(r.investments) };
+}
+
 export function reportDetails(db: SqlDb, month: string, now: number): ReportDetails {
   const report = monthlyReport(db, month, now);
   const today = istDay(new Date(now).toISOString());
@@ -88,6 +118,7 @@ export function reportDetails(db: SqlDb, month: string, now: number): ReportDeta
     daily: dailySpend(db, month, now),
     trend: monthTrend(db, month),
     incomeLines: incomeByCategory(db, month, report.home.incomePaise),
+    recurring: recurringOf(db, month, now),
     payees: topMerchants(db, monthRangeOf(month, monthName(month)), 10).rows.map((m) => ({ label: m.label, paise: m.fact.value, sharePct: spent > 0 ? Math.round((m.fact.value * 100) / spent) : 0, key: m.key ?? null })),
     payments: totalBehind(db, { of: "left", month }).items.reverse(),
   };

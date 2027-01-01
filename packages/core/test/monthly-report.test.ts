@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { inr } from "../src/chat/index";
 import { monthTrend, reportDetails, type ReportDetails } from "../src/insights/details";
+import { recurringMonth } from "../src/views/recurring-month";
 import { reportFor } from "../src/insights/index";
 import { axisRs, axisTop, reportFileName, reportPdf, safeName } from "../src/insights/pdf";
 import { fit, plain, textWidth, wrap } from "../src/insights/pdf-writer";
@@ -66,6 +67,35 @@ describe("the details add up to Home (AC13.1)", () => {
     expect(reportFor("2027-01", at("2027-01-08"), true)).toBe("2027-01");
     expect(reportFor("2027-01", at("2027-01-01"), false)).toBe("2027-01");
     expect(reportFor("2026-10", at("2027-01-01"), true)).toBe("2026-10");
+  });
+});
+
+describe("the recurring cost of the month", () => {
+  it("is what the Recurring page shows, with expenses and investments apart", () => {
+    for (const month of ["2026-11", "2026-12"]) {
+      const r = reportDetails(env.db, month, NOW).recurring!;
+      const page = recurringMonth(env.db, NOW, month);
+      for (const side of ["expenses", "investments"] as const) {
+        expect([r[side].paidPaise, r[side].toComePaise]).toEqual([page[side].paidPaise, page[side].toComePaise]);
+        expect(r[side].lines.reduce((a, l) => a + l.paise, 0)).toBe(r[side].paidPaise);
+        expect(r[side].purposes.reduce((a, l) => a + l.paise, 0)).toBe(r[side].paidPaise);
+        expect(r[side].lines.every((l) => l.paise > 0)).toBe(true);
+      }
+      expect(r.investments.lines.map((l) => l.name)).toEqual(["Index Fund SIP"]);
+    }
+    expect(november.recurring!.expenses.toComePaise).toBe(0);
+    expect(reportDetails(env.db, "2026-12", NOW).recurring!.expenses.toComePaise).toBeGreaterThan(0);
+    expect(reportDetails(env.db, "2027-01", NOW).recurring).toBeNull();
+    expect(reportDetails(env.db, "2019-01", NOW).recurring).toBeNull();
+  });
+
+  it("is in the PDF: by purpose in the summary, by name with the details", () => {
+    const total = rs(november.recurring!.expenses.paidPaise);
+    const summary = words(pdf(november, false));
+    for (const s of ["Recurring expenses", "Recurring investments", "Loans and EMIs", total]) expect(summary).toContain(s);
+    expect(summary).not.toContain("Car Loan EMI");
+    expect(words(pdf(november, true))).toContain("Last paid");
+    expect(words(pdf(reportDetails(env.db, "2026-12", NOW), false))).toContain("Still to come this month: about Rs");
   });
 });
 

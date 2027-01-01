@@ -14,7 +14,7 @@ import { Text } from "./Text";
 
 const MIME = "application/pdf";
 const INSIDE = {
-  summary: "Totals, graphs, every category and where the income came from. No payee is named.",
+  summary: "Totals, graphs, every category, recurring costs and where the income came from. No payee is named.",
   full: "All of the summary, plus the names of your payees and every payment with its date.",
 } as const;
 

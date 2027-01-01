@@ -291,6 +291,23 @@ function lineTable(r: Report, title: string, first: string, rows: { label: strin
   r.table([{ title: first, x: M + 6, max: 300 }, { title: "Share", x: M + 400, max: 50, right: true }, { title: "Amount", x: RIGHT - 4, max: 100, right: true }], rows.map((l) => [name(l.label), `${l.sharePct}%`, inr(l.paise)]), total);
 }
 
+/** Recurring expenses and investments, each with its own total. By purpose, or by name when names are wanted. */
+function recurring(r: Report, d: ReportDetails, names: boolean): void {
+  if (!d.recurring) return;
+  for (const [title, part] of [["Recurring expenses", d.recurring.expenses], ["Recurring investments", d.recurring.investments]] as const) {
+    if (part.paidPaise === 0 && part.toComePaise === 0) continue;
+    const amount = { title: "Paid", x: RIGHT - 4, max: 100, right: true };
+    r.heading(title, 56, part.toComePaise > 0 ? `Still to come this month: about ${inr(part.toComePaise)}` : undefined);
+    if (names) {
+      r.table(
+        [{ title: "Name", x: M + 6, max: 190 }, { title: "What it is for", x: M + 210, max: 140 }, { title: "Last paid", x: M + 420, max: 60, right: true }, amount],
+        part.lines.map((l) => [payeeName(l.name), categoryName(l.purpose), l.day ? shortDay(l.day) : "", inr(l.paise)]),
+        ["Total", "", "", inr(part.paidPaise)],
+      );
+    } else r.table([{ title: "What it is for", x: M + 6, max: 300 }, amount], part.purposes.map((p) => [categoryName(p.name), inr(p.paise)]), ["Total", inr(part.paidPaise)]);
+  }
+}
+
 function everyPayment(r: Report, d: ReportDetails): void {
   if (d.payments.length === 0) return;
   const out = (p: ReportDetails["payments"][number]): boolean => p.list === "expenses" || p.list === "investments";
@@ -320,6 +337,7 @@ export function reportPdf(d: ReportDetails, { details, madeOn }: PdfOptions): Ui
   trend(r, d);
   daily(r, d);
   categoryTable(r, d);
+  recurring(r, d, details);
   lineTable(r, "Where the income came from", "Income", d.incomeLines, categoryName, ["Income", "", inr(d.home.incomePaise)]);
   if (details) {
     lineTable(r, "Paid the most", "Payee", d.payees, payeeName);

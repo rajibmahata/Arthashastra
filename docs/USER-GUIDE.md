@@ -38,7 +38,7 @@ Arthashastra keeps track of your money on your own phone. Follow these steps in 
 - Lent money: open a payment to a person and choose Lent. It then stands on its own line on Home, not in spending, and what comes back from that person is not income.
 - Wealth shows what you own and what you owe.
 - Ask answers plain questions, such as how much did I spend on food in November. Every number comes from your own transactions.
-- Monthly report opens from Home (the card under the round buttons), from Activity, from the account menu and, on a laptop, from the list on the left. It shows income, spending and what was kept, the last 6 months, where the money went, every day, the payees and the biggest payments. Tap an amount to see its payments.
+- Monthly report opens from Home (the card under the round buttons), from Activity, from the account menu and, on a laptop, from the list on the left. It shows income, spending and what was kept, the last 6 months, where the money went, every day, the recurring costs, the payees and the biggest payments. Tap an amount to see its payments.
 - Share as PDF makes a file in one standard layout. Summary has the totals, graphs and categories. Full details adds payee names and every payment. Neither holds full account numbers, UPI IDs or your notes. The file is not locked, so anyone who gets it can read it. On Android the share sheet opens; in a browser the file is saved, or shared where the browser can.
 
 ## 4. Keep it right

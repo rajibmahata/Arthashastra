@@ -575,6 +575,8 @@ try {
     await check("report");
     await page.getByRole("button", { name: /^November 2026, income/ }).click();
     await text("In November 2026 you earned");
+    await text("Recurring expenses");
+    await text("Recurring investments");
     const savePdf = async () => {
       const [file] = await Promise.all([page.waitForEvent("download"), press("Save PDF")]);
       if (file.suggestedFilename() !== "Arthashastra-report-2026-11.pdf") throw new Error(`report saved as ${file.suggestedFilename()}`);
