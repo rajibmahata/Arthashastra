@@ -15,6 +15,7 @@ import type { SyncEngine } from "../sync/engine";
 import { institutionName, isInstitution } from "./sms-headers";
 import type { ParsedTxn } from "./process-api";
 import { giveMonth } from "./month-choice";
+import { namesNobody } from "./names";
 import { keepPayee, payeeChosen } from "./payee-choice";
 
 /** Payments read from your own list (an expense sheet), not from a bank. */
@@ -242,6 +243,9 @@ export async function refreshParsed(ctx: Ctx, transactionId: string, p: ParsedTx
 const compatible = (a: TxnRow, b: TxnRow): boolean =>
   (["ref_no", "balance_after_paise"] as const).every((k) => a[k] === null || b[k] === null || a[k] === b[k]);
 
+/** No payee, or only words such as "IMPS transfer". */
+const unnamed = (ctx: Ctx, t: TxnRow): boolean => namesNobody(ctx.db.all<{ normalized: string }>("SELECT normalized FROM counterparties WHERE id = ?", [t["counterparty_id"] ?? null])[0]?.normalized ?? null);
+
 /** The id that now stands for this payment. */
 export async function mergeClose(ctx: Ctx, id: string): Promise<string> {
   const one = ctx.engine.get("transactions", id) as TxnRow | undefined;
@@ -249,6 +253,8 @@ export async function mergeClose(ctx: Ctx, id: string): Promise<string> {
   const sources = sourcesOf(ctx, id);
   if (sources.length > 0 && sources.every((s) => s === "statement")) return id; // no time of day
   const at = Date.parse(String(one["occurred_at"]));
+  // Two messages about one credit often name it differently: "IMPS transfer" and your name (CR-092).
+  const payee = (t: TxnRow): SqlValue => (t["direction"] === "credit" && unnamed(ctx, t) ? null : (t["counterparty_id"] ?? null));
   const near = ctx.db
     .all<TxnRow>(
       `SELECT * FROM transactions WHERE deleted = 0 AND id != ? AND account_id = ? AND amount_paise = ? AND direction = ? AND source != 'mirror' AND ${A_PAYMENT}`,
@@ -260,7 +266,7 @@ export async function mergeClose(ctx: Ctx, id: string): Promise<string> {
     return (
       // Exactly one report has a reference: two without one are as likely two purchases.
       (one["ref_no"] === null) !== (o["ref_no"] === null) &&
-      (one["counterparty_id"] === null || o["counterparty_id"] === null || one["counterparty_id"] === o["counterparty_id"]) &&
+      (payee(one) === null || payee(o) === null || payee(one) === payee(o)) &&
       compatible(one, o) &&
       !(os.length > 0 && os.every((s) => s === "statement"))
     );
@@ -286,7 +292,8 @@ async function absorb(ctx: Ctx, keep: TxnRow, drop: TxnRow): Promise<void> {
   await giveMonth(ctx.engine, drop.id, keep.id);
   const codes = typeof drop["codes"] === "string" && drop["codes"] ? (JSON.parse(drop["codes"]) as string[]) : [];
   const named = payeeChosen(ctx.engine, drop.id) && !payeeChosen(ctx.engine, keep.id); // the payee you typed stays too
-  await ctx.engine.upsert("transactions", { ...filled(keep, drop, codes), ...carried(keep, drop), ...(named ? { counterparty_id: drop["counterparty_id"] ?? null } : {}) });
+  const better = !payeeChosen(ctx.engine, keep.id) && drop["counterparty_id"] !== null && unnamed(ctx, keep) && !unnamed(ctx, drop); // a real name beats "IMPS transfer"
+  await ctx.engine.upsert("transactions", { ...filled(keep, drop, codes), ...carried(keep, drop), ...(named || better ? { counterparty_id: drop["counterparty_id"] ?? null } : {}) });
   if (named) await keepPayee(ctx.engine, keep.id);
   // What pointed at the record that goes points at the one that stays: the other leg of a move, a marked copy.
   for (const column of ["paired_with", "duplicate_of"] as const) {

@@ -73,6 +73,7 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 - AC-G7 A tracker loan lowers net worth; two rows with one name both count.
 - AC-G8 A SIP less stamp duty is confirmed, another amount is not.
 - AC-G9 The 13 cases of CR-079 for moves between accounts, balances and lent money, each with the totals it must give. A second run writes nothing. [account-moves.test.ts]
+- AC-G10 The four problems of CR-092, each from the message text to the income, spending, moved and balance totals, also on two devices and after a second run. [own-transfers.test.ts]
 
 ## F7 Classification
 - AC7.1 Accuracy >= 95% overall, >= 99% own_move and emi. [make accuracy]
@@ -93,8 +94,11 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 - AC9.3 Rent and house help are found, and money lent and payments to a friend now and then are not. Two SIPs of one fund house are two entries. [recurring.test.ts]
 - AC9.4 Bills that change and one missed month still make an entry; one extra payment does not stop it. Names written differently, and autopay without a name, are found. [recurring.test.ts]
 - AC9.5 Yearly after two payments, and half yearly. Loan EMIs and premium dates from the tracker show until payments are found. Card bills are listed but not in fixed costs. [recurring.test.ts]
-- AC9.6 Food and shopping are not fixed costs. An entry goes when its payments are relabelled. [recurring.test.ts]
+- AC9.6 Food and shopping are not fixed costs (a regular shop is listed apart, AC9.9). An entry goes when its payments are relabelled. [recurring.test.ts]
 - AC9.7 An entry can be added, changed, marked paid, stopped, followed again and removed, and the changes stay after the next run. A run without changes writes nothing. [recurring.test.ts]
+- AC9.8 Expenses and investments are never in one total, and each item stands under its purpose. [recurring-purpose.test.ts]
+- AC9.9 A food or grocery shop paid in each of the last 3 full months shows a usual month, with no due date. It is never counted twice when it becomes a commitment. [recurring-purpose.test.ts]
+- AC9.10 Changing the purpose relabels the payments and later ones follow. A payment without a label is in neither total until you choose. [recurring-purpose.test.ts, e2e demo]
 
 ## Autopay alerts and payee names (CR-083, CR-084)
 - AC-N1 An autopay alert changes no total and no balance; the real deduction counts once. [test_sms_autopay_and_payee, autopay-and-payee.test.ts]

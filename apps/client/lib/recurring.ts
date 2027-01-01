@@ -1,4 +1,6 @@
-import type { GroupId, RecurringEntry } from "@arthashastra/core/src/views/index";
+import { EXPENSE_PURPOSES, sideOf, type Purpose } from "@arthashastra/core/src/agents/purposes";
+import type { RegularShop } from "@arthashastra/core/src/agents/regular-shops";
+import type { RecurringEntry } from "@arthashastra/core/src/views/index";
 import type { IconName } from "../components/Icon";
 import { formatDay, formatINR } from "./format";
 
@@ -14,15 +16,31 @@ export const RECURRING_KIND: Record<string, { label: string; icon: IconName }> =
 };
 export const kindLook = (kind: string): { label: string; icon: IconName } => RECURRING_KIND[kind] ?? { label: "Repeating payment", icon: "event_repeat" };
 
-export const GROUP_NAME: Record<GroupId, string> = {
-  emis: "EMIs",
-  bills: "Bills and utilities",
-  subscriptions: "Subscriptions",
-  people: "Rent, family and help",
-  sips: "SIPs",
-  cards: "Card bills",
-  income: "Money coming in",
+const PURPOSE_ICON: Record<string, IconName> = {
+  home: "home",
+  daily: "storefront",
+  loans: "real_estate_agent",
+  bills: "bolt",
+  subscriptions: "subscriptions",
+  insurance: "verified_user",
+  school: "school",
+  health: "ecg_heart",
+  family: "person",
+  other: "receipt_long",
 };
+export const purposeIcon = (purpose: Purpose): IconName => PURPOSE_ICON[purpose] ?? (purpose === "investment.ppf" || purpose === "investment.epf" ? "account_balance" : "savings");
+
+/** The colours of the two sides. Words and an icon always go with them. */
+export const SIDE = {
+  expense: { title: "Recurring expenses", one: "Recurring expense", note: "Money that is spent", icon: "shopping_bag", tile: "brown" },
+  investment: { title: "Recurring investments", one: "Recurring investment", note: "Money that is still yours", icon: "trending_up", tile: "success" },
+} as const;
+export const sideLook = (purpose: Purpose) => SIDE[sideOf(purpose)];
+
+export const expenseChoices = (daily: boolean): { id: Purpose; label: string }[] => EXPENSE_PURPOSES.filter((p) => daily || p.id !== "daily").map((p) => ({ id: p.id, label: p.name }));
+
+/** "Usually 4 times a month". */
+export const shopWords = (s: Pick<RegularShop, "visits">): string => `Usually ${s.visits === 1 ? "once" : s.visits === 2 ? "twice" : `${s.visits} times`} a month`;
 
 export const EVERY: Record<string, string> = { weekly: "Every week", monthly: "Every month", quarterly: "Every 3 months", halfyearly: "Every 6 months", yearly: "Every year" };
 

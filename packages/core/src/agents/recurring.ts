@@ -14,13 +14,14 @@
  */
 import type { SqlDb, SqlValue } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
-import { CARD_BILL_SPENT, LENDING, READ_AS_RECEIVED } from "../views/flow";
+import { LENDING, READ_AS_RECEIVED } from "../views/flow";
 import { accountName, FEE_SOURCE } from "./own-moves";
 import { raiseAlert } from "./alerts";
 import { isNamelessAutopay } from "./autopay-key";
 import { billedCard } from "./card-bills";
 import { dayDiff, median } from "./days";
 import { istDay } from "./ledger";
+import { kindOfLabel, kindOfPurpose, RECURRING_KINDS, type Purpose, type RecurringKind } from "./purposes";
 import { findStreams, intervalOf, INTERVALS, nearAmount, nextDue, SAME_AMOUNT_PCT, usualDay, type Interval, type IntervalName, type Point, type Stream, type StreamRules } from "./streams";
 
 export { MIN_PAYMENTS, SAME_AMOUNT_PCT } from "./streams";
@@ -32,12 +33,9 @@ export interface RecurringEnv {
 }
 
 type Row = Record<string, SqlValue>;
-export const RECURRING_KINDS = ["emi", "subscription", "bill", "person", "sip", "card", "income"] as const;
-export type RecurringKind = (typeof RECURRING_KINDS)[number];
 
 const CARD_BILL = "cat:own_move.credit_card_bill";
 const HABITS = ["food_and_dining", "groceries", "transport_and_fuel", "shopping", "travel", "cash"].map((k) => `cat:spending.${k}`);
-const BILLS = new Set(["bills_and_utilities", "rent_and_housing", "insurance", "tax", "education", "health"].map((k) => `cat:spending.${k}`));
 const HOUSEHOLD = new Set(["cat:transfer_person.family", "cat:transfer_person.rent_to_landlord"]);
 const AUTO_MODES = new Set(["nach", "ecs", "si", "bill"]);
 
@@ -52,17 +50,7 @@ interface Payment extends Point {
   mode: string;
 }
 
-function kindOf(r: Row): RecurringKind | null {
-  if (r["direction"] === "credit") return "income";
-  const flow = String(r["flow_type"] ?? "");
-  const category = String(r["category_id"] ?? "");
-  if (category === CARD_BILL || category === CARD_BILL_SPENT) return "card";
-  if (flow === "emi") return "emi";
-  if (flow === "investment") return "sip";
-  if (flow === "transfer_person") return "person";
-  if (category === "cat:spending.subscriptions") return "subscription";
-  return BILLS.has(category) ? "bill" : null;
-}
+const kindOf = (r: Row): RecurringKind | null => (r["direction"] === "credit" ? "income" : kindOfLabel(String(r["flow_type"] ?? ""), String(r["category_id"] ?? "")));
 
 function payments(db: SqlDb): Payment[] {
   return db
@@ -126,6 +114,8 @@ const shareOwnWord = (a: string, b: string): boolean => {
 export interface RecurringEdit {
   name?: string;
   kind?: RecurringKind;
+  /** What it is for, when the labels of its payments do not say (purposes.ts). */
+  purpose?: Purpose;
   amountPaise?: number;
   interval?: IntervalName;
   /** The day of the month it is due. */
@@ -162,7 +152,7 @@ export function allRecurringEdits(db: SqlDb): Map<string, RecurringEdit> {
   return new Map(db.all<{ key: string; value: string }>("SELECT key, value FROM settings WHERE deleted = 0 AND key LIKE 'recurring:%' ORDER BY hlc").map((r) => [r.key.slice(EDIT.length), parseEdit(r.value)]));
 }
 
-async function saveEdit(env: RecurringEnv, id: string, edit: RecurringEdit): Promise<void> {
+export async function saveRecurringEdit(env: RecurringEnv, id: string, edit: RecurringEdit): Promise<void> {
   const row = editRow(env.db, id);
   await env.engine.upsert("settings", { ...(row ? { id: row.id } : {}), key: EDIT + id, value: JSON.stringify(edit) });
 }
@@ -461,6 +451,8 @@ export function recurringKindOf(db: SqlDb, counterpartyId: string): string | nul
 export interface RecurringInput {
   name: string;
   kind: RecurringKind;
+  /** What it is for. The kind then follows from it. */
+  purpose?: Purpose;
   /** Whole paise, or null when you do not know it. */
   amountPaise: number | null;
   interval: IntervalName;
@@ -478,7 +470,7 @@ function check(input: RecurringInput): RecurringInput {
   if (input.amountPaise !== null && (!Number.isSafeInteger(input.amountPaise) || input.amountPaise <= 0)) throw new Error("Enter an amount above zero");
   if (!(RECURRING_KINDS as readonly string[]).includes(input.kind) || !INTERVALS.some((i) => i.name === input.interval)) throw new Error("Choose what it is and how often it comes");
   if (input.dueOn !== null && !isDay(input.dueOn)) throw new Error("Type the day as year-month-day, for example 2026-12-04");
-  return { ...input, name };
+  return { ...input, name, kind: input.purpose ? kindOfPurpose(input.purpose) : input.kind };
 }
 
 /** Add an entry yourself. Payments that fit it are found from then on. */
@@ -497,7 +489,7 @@ export async function addRecurring(env: RecurringEnv, input: RecurringInput): Pr
     last_seen_on: null,
     active: 1,
   });
-  await saveEdit(env, id, { manual: true, name: v.name, kind: v.kind, interval: v.interval, day, ...(v.amountPaise !== null ? { amountPaise: v.amountPaise } : {}) });
+  await saveRecurringEdit(env, id, { manual: true, name: v.name, kind: v.kind, ...(v.purpose ? { purpose: v.purpose } : {}), interval: v.interval, day, ...(v.amountPaise !== null ? { amountPaise: v.amountPaise } : {}) });
   return id;
 }
 
@@ -512,13 +504,13 @@ export async function editRecurring(env: RecurringEnv, id: string, input: Recurr
   if (v.interval !== s["interval"]) edit.interval = v.interval;
   if (v.amountPaise !== null && v.amountPaise !== s["amount_typical_paise"]) edit.amountPaise = v.amountPaise;
   if (v.dueOn !== null && v.dueOn !== s["next_due_on"]) Object.assign(edit, { day: Number(v.dueOn.slice(8, 10)), dueOn: v.dueOn, dueAfter: typeof s["last_seen_on"] === "string" ? s["last_seen_on"] : "" });
-  await saveEdit(env, id, edit);
+  await saveRecurringEdit(env, id, edit);
   await put(env, id, { kind: v.kind, interval: v.interval, amount_typical_paise: v.amountPaise ?? s["amount_typical_paise"] ?? null, ...(v.dueOn !== null ? { next_due_on: v.dueOn, day_of_period: Number(v.dueOn.slice(8, 10)) } : {}) });
 }
 
 /** Stop following an entry, or follow it again. Stopped entries are in no total and give no reminder. */
 export async function setRecurringStopped(env: RecurringEnv, id: string, stopped: boolean): Promise<void> {
-  await saveEdit(env, id, { ...recurringEdit(env.db, id), stopped });
+  await saveRecurringEdit(env, id, { ...recurringEdit(env.db, id), stopped });
   await put(env, id, { active: stopped ? 0 : 1 });
 }
 
@@ -530,7 +522,7 @@ export async function markRecurringPaid(env: RecurringEnv, id: string, day: stri
   const iv: Interval = intervalOf(String(s["interval"]));
   const dom = edit.day ?? (typeof s["day_of_period"] === "number" ? s["day_of_period"] : null);
   const next = typeof s["next_due_on"] === "string" ? dueAfterPaid(iv, s["next_due_on"], day, dom) : nextDue(iv, day, dom);
-  await saveEdit(env, id, { ...edit, paidOn: day });
+  await saveRecurringEdit(env, id, { ...edit, paidOn: day });
   await put(env, id, { last_seen_on: day, next_due_on: next });
 }
 
