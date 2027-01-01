@@ -148,7 +148,7 @@ export function MonthSide({ side, section, current, before, empty, onOpen }: { s
 const BAR = 120;
 
 /** The last months next to each other. Tap one to open it. */
-export function MonthBars({ history, selected, onPick }: { history: MonthBar[]; selected: string; onPick: (month: string) => void }) {
+export function RecurringBars({ history, selected, onPick }: { history: MonthBar[]; selected: string; onPick: (month: string) => void }) {
   const { color } = useTheme();
   const top = Math.max(1, ...history.map((h) => h.expensesPaise + h.investmentsPaise));
   const high = (paise: number): number => (paise === 0 ? 0 : Math.max(4, Math.round((paise / top) * BAR)));

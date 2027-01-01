@@ -106,7 +106,7 @@ export default function Report() {
           ) : null}
           {r.recurring ? (
             <>
-              <SectionHeader title="Recurring costs" trailing="Open Recurring" onTrailing={() => router.navigate("/recurring")} />
+              <SectionHeader title="Recurring costs" trailing="Open Recurring" onTrailing={() => router.navigate({ pathname: "/recurring", params: { month } } as never)} />
               {([["Recurring expenses", r.recurring.expenses, "bg-secondary"], ["Recurring investments", r.recurring.investments, "bg-success"]] as const).map(([title, part, tone]) =>
                 part.paidPaise > 0 || part.toComePaise > 0 ? (
                   <Card key={title}>

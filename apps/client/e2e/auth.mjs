@@ -611,6 +611,15 @@ try {
     await heading("Monthly report");
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await heading("Activity");
+    await press("Report of December 2026");
+    await page.getByRole("button", { name: /^November 2026, income/ }).click();
+    await text("In November 2026 you earned");
+    await press("Open Recurring");
+    await text("Recurring in November");
+    await press("Next month");
+    await text("Recurring this month");
+    await tab("Activity", "Activity");
+    await heading("Activity");
     await tabsTour("dark");
     await page.emulateMedia({ colorScheme: "light" });
   });

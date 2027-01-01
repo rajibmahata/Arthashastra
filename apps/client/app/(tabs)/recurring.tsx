@@ -1,9 +1,9 @@
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { setSide } from "@arthashastra/core/src/agents/set-purpose";
 import { dueCalendar, monthOf, recurringMonth, recurringView, shiftMonth } from "@arthashastra/core/src/views/index";
-import { Card, DueRow, EmptyState, EntryRow, IconButton, InsightCard, InsightRow, MonthBars, MonthHero, MonthSide, MonthSwitcher, SecondaryButton, SectionHeader, ShopRow, TabScreen, Text, UnsortedCard } from "../../components";
+import { Card, DueRow, EmptyState, EntryRow, IconButton, InsightCard, InsightRow, RecurringBars, MonthHero, MonthSide, MonthSwitcher, SecondaryButton, SectionHeader, ShopRow, TabScreen, Text, UnsortedCard } from "../../components";
 import { useDevice, useView } from "../../lib/device";
 import { formatINR, monthOnly } from "../../lib/format";
 import { kindLook, monthChange } from "../../lib/recurring";
@@ -21,6 +21,14 @@ export default function Recurring() {
   const month = calendar ? (picked ?? thisMonth) : (m?.month ?? thisMonth);
   const { data: cal } = useView((db) => (calendar ? dueCalendar(db, month) : null), [calendar, month]);
   const go = (to: string): void => setPicked(to === thisMonth ? null : to);
+  // The monthly report opens the month it shows. The address is then cleared, so the arrows are in charge.
+  const { month: asked } = useLocalSearchParams<{ month?: string }>();
+  useEffect(() => {
+    if (!asked || !/^\d{4}-\d{2}$/.test(asked)) return;
+    setCalendar(false);
+    setPicked(asked < thisMonth ? asked : null);
+    router.setParams({ month: undefined });
+  }, [asked, router, thisMonth]);
   const open = (id: string): void => router.push({ pathname: "/recurring-item", params: { id, from: "/recurring" } } as never);
   const addOne = (): void => router.push("/recurring-item?from=%2Frecurring" as never);
   const entries = r?.entries ?? [];
@@ -61,7 +69,7 @@ export default function Recurring() {
               {m.history.length > 1 ? (
                 <View className="gap-2">
                   <SectionHeader title={`Last ${m.history.length} months`} />
-                  <MonthBars history={m.history} selected={m.month} onPick={go} />
+                  <RecurringBars history={m.history} selected={m.month} onPick={go} />
                 </View>
               ) : null}
               {m.current && r.radar.length > 0 ? (
