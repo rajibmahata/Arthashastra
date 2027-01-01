@@ -12,6 +12,11 @@
  * and the debit goes to the review queue so you can say. The same when more than one match is possible. A credit
  * labelled as income or refund is never paired. A label you set by hand is never changed.
  *
+ * "Account ending 5678" on a debit is proof of where the money went when 5678 is your account, and of someone else when it
+ * is not. A payment known to be a move also takes a credit from a UPI ID the app does not know, when it came within 30
+ * minutes and nothing else fits. One credit told by two messages is counted once: the one that is not part of the move is
+ * marked as a duplicate, which you can take back (CR-092).
+ *
  * Only one bank may tell the app about a move. You can then say which account the other side was: that side is written
  * as a mirror (source "mirror"), so both balances move. The real record takes its place when it arrives (ledger.ts).
  *
@@ -24,11 +29,15 @@ import { categoryId, setLabel } from "./label";
 import { isOwnName, ownNames } from "./own-name";
 
 import { clearLabel, UNLABELLED } from "./label-clear";
+import { flagDuplicate, saidBothReal } from "./duplicates";
+import { accountTail, isHandle, namesNobody } from "./names";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WINDOW_MS = 2 * DAY_MS;
 const WEEKEND_WINDOW_MS = 4 * DAY_MS;
-const REF_WINDOW_MS = 5 * DAY_MS;
+export const REF_WINDOW_MS = 5 * DAY_MS;
+/** Two messages about one credit, or the two sides of one move, come this close. */
+const SOON_MS = 30 * 60 * 1000;
 const SELF = "own_move.self_transfer";
 export const PAIR_RULE = "own_move.pair";
 export const REF_RULE = "own_move.reference";
@@ -36,6 +45,8 @@ export const FEE_PAIR_RULE = "own_move.pair_less_fee";
 /** You said what the other side was. */
 export const YOU_RULE = "own_move.you";
 export const FEE_RULE = "own_move.fee";
+/** On a duplicate: another message about the credit of a move. */
+export const TOLD_TWICE_RULE = "own_move.told_twice";
 export const NOT_OWN = "-";
 /** A side of a move that you named and no bank has reported yet. */
 export const MIRROR_SOURCE = "mirror";
@@ -72,12 +83,13 @@ interface Leg {
   rule: string | null;
   /** Normalised payee or payer, or null. */
   name: string | null;
+  balance: number | null;
 }
 
 type Row = Record<string, SqlValue>;
 const text = (v: SqlValue | undefined): string | null => (typeof v === "string" && v ? v : null);
 
-const LEG = `SELECT t.id, t.account_id, a.kind AS akind, t.amount_paise, t.occurred_at, t.flow_type, t.category_id, t.label_source, t.status, t.mode, t.ref_no, t.rule_id, c.normalized AS cname
+const LEG = `SELECT t.id, t.account_id, a.kind AS akind, t.amount_paise, t.occurred_at, t.flow_type, t.category_id, t.label_source, t.status, t.mode, t.ref_no, t.rule_id, t.balance_after_paise, c.normalized AS cname
        FROM transactions t LEFT JOIN accounts a ON a.id = t.account_id AND a.deleted = 0
        LEFT JOIN counterparties c ON c.id = t.counterparty_id AND c.deleted = 0
       WHERE t.deleted = 0 AND t.paired_with IS NULL AND t.status != 'excluded' AND (a.id IS NULL OR a.is_own = 1)`;
@@ -96,6 +108,7 @@ const toLeg = (r: Row): Leg => ({
   ref: text(r["ref_no"])?.toUpperCase() ?? null,
   rule: text(r["rule_id"]),
   name: text(r["cname"]),
+  balance: typeof r["balance_after_paise"] === "number" ? r["balance_after_paise"] : null,
 });
 
 function legs(db: SqlDb, direction: "debit" | "credit"): Leg[] {
@@ -140,27 +153,58 @@ function byAmount(all: Leg[]): Map<number, Leg[]> {
   return out;
 }
 
-/** Words that say how the money moved or which bank holds it, not who got it. A name made only of these names nobody. */
-const NEUTRAL = new Set("TRANSFER TRF TFR NEFT IMPS RTGS UPI INB MOB NETBANKING A C AC ACC ACCT ACCOUNT SAVINGS SB CURRENT BANK FUND FUNDS TO FROM BY THE OF OTHER LTD LIMITED INDIA STATE MAHINDRA FIRST IN".split(" "));
 const MYSELF = /\b(SELF|OWN (A\/?C|ACC\w*|BANK))\b/;
 
-/** Says whether the two legs may be one move, judged by the names on them. */
-function nameJudge(db: SqlDb): (d: Leg, c: Leg) => boolean {
+/** Your bank accounts that are surely yours: you kept them, or a message showed what only the owner is told (a debit, a
+ * balance, who paid). The app also adds an account from "credited to A/c XX4444", which may be the account of a payee. */
+export function sureAccounts(db: SqlDb): { id: string; last4: string }[] {
+  const all = db.all<{ id: string; last4: string; needs_review: number | null }>("SELECT id, last4, needs_review FROM accounts WHERE deleted = 0 AND is_own = 1 AND last4 IS NOT NULL AND kind != 'card'");
+  return all.filter(
+    (a) =>
+      a.needs_review !== 1 ||
+      db
+        .all<{ direction: string; b: number | null; name: string | null }>(
+          `SELECT t.direction, t.balance_after_paise AS b, c.normalized AS name FROM transactions t LEFT JOIN counterparties c ON c.id = t.counterparty_id
+            WHERE t.deleted = 0 AND t.account_id = ? AND t.source != '${MIRROR_SOURCE}'`,
+          [a.id],
+        )
+        .some((t) => t.direction === "debit" || t.b !== null || !namesNobody(t.name)),
+  );
+}
+
+interface Judge {
+  /** May the two legs be one move, judged by the names on them? */
+  mayBe: (d: Leg, c: Leg) => boolean;
+  /** A shop or a person that is not you is named on it. */
+  someoneElse: (l: Leg) => boolean;
+  /** An account number on either leg does not fit the account of the other one. */
+  otherAccount: (d: Leg, c: Leg) => boolean;
+}
+
+function nameJudge(db: SqlDb): Judge {
   const mine = ownNames(db);
+  const last4 = new Map(sureAccounts(db).map((a) => [a.id, a.last4]));
+  const sameEnd = (a: string, b: string): boolean => a.endsWith(b) || b.endsWith(a);
+  const points = (l: Leg, other: Leg): boolean => {
+    const tail = accountTail(l.name);
+    return tail === null || sameEnd(last4.get(other.accountId ?? "") ?? "-", tail);
+  };
+  const otherAccount = (d: Leg, c: Leg): boolean => !points(d, c) || !points(c, d);
   const banks = db
     .all<{ institution: string }>("SELECT institution FROM accounts WHERE deleted = 0 AND is_own = 1")
     .map((a) => a.institution.toUpperCase().split(/\s+/)[0] ?? "")
     .filter((w) => w.length >= 3);
   const someoneElse = (l: Leg): boolean =>
-    l.name !== null && !isMove(l) && !isOwnName(mine, l.name) && !MYSELF.test(l.name) && l.name.split(/[^A-Z]+/).some((w) => w !== "" && !NEUTRAL.has(w) && !banks.includes(w));
-  return (d, c) => {
-    if (isCash(d) || isCash(c)) return false;
+    l.name !== null && !isMove(l) && !isOwnName(mine, l.name) && !MYSELF.test(l.name) && accountTail(l.name) === null && !namesNobody(l.name, banks);
+  const mayBe = (d: Leg, c: Leg): boolean => {
+    if (isCash(d) || isCash(c) || otherAccount(d, c)) return false;
     if (isMove(d) && isMove(c)) return true;
     // A listed shop, a loan, an investment, or a purchase on a card.
     if (!isMove(d) && (d.labelSource === "directory" || d.flow === "emi" || d.flow === "investment" || d.accountKind === "card")) return false;
     if (d.name !== null && d.name === c.name) return true; // your name on both sides, before you told the app your name
     return !someoneElse(d) && !someoneElse(c);
   };
+  return { mayBe, someoneElse, otherAccount };
 }
 
 /** Link a leg to the other one. A leg already labelled as an own move (card bill, wallet top up) keeps its label,
@@ -219,6 +263,26 @@ function solve(g: { d: Leg[]; c: Leg[] }): [Leg, Leg][] | null {
   return pairs.every(([d, x]) => near(d, x)) ? pairs : null;
 }
 
+const WAYS = new Set(["upi", "imps", "neft", "rtgs", "cheque"]);
+const differ = <T>(a: T | null, b: T | null): boolean => a !== null && b !== null && a !== b;
+
+/** Two messages about one credit: the same account and amount, and either the same balance after it, or close together
+ * with a reference number in only one of them. Two different references or balances are two payments. */
+function sameCredit(a: Leg, b: Leg): boolean {
+  if (a.accountId === null || a.accountId !== b.accountId || a.amount !== b.amount || differ(a.ref, b.ref) || differ(a.balance, b.balance)) return false;
+  if (a.mode !== b.mode && WAYS.has(a.mode) && WAYS.has(b.mode)) return false; // an IMPS and a NEFT are two payments
+  const gap = Math.abs(a.at - b.at);
+  return (a.balance !== null && a.balance === b.balance && gap <= DAY_MS) || ((a.ref === null) !== (b.ref === null) && gap <= SOON_MS);
+}
+
+/** More credits than debits because one credit was told twice: the group without the extra ones, or null. */
+function withoutEchoes(g: { d: Leg[]; c: Leg[] }): { d: Leg[]; c: Leg[] } | null {
+  const kept: Leg[] = [];
+  // The one with a reference number stays.
+  for (const c of [...g.c].sort((a, b) => Number(a.ref === null) - Number(b.ref === null) || inOrder(a, b))) if (!kept.some((k) => sameCredit(k, c))) kept.push(c);
+  return kept.length < g.c.length && kept.length === g.d.length ? { d: g.d, c: kept } : null;
+}
+
 async function addFee(env: OwnMoveEnv, d: Leg, paise: number): Promise<void> {
   await env.engine.upsert("transactions", {
     id: `fee:${d.id}`,
@@ -247,7 +311,8 @@ export async function pairOwnMoves(env: OwnMoveEnv): Promise<OwnMoveReport> {
   const debits = legs(env.db, "debit");
   const credits = legs(env.db, "credit");
   const allCredits = byAmount(credits);
-  const mayBe = nameJudge(env.db);
+  const judge = nameJudge(env.db);
+  const { mayBe } = judge;
   const report: OwnMoveReport = { paired: 0, ambiguous: 0 };
   const done = new Set<string>();
   const free = (l: Leg): boolean => !done.has(l.id);
@@ -273,7 +338,7 @@ export async function pairOwnMoves(env: OwnMoveEnv): Promise<OwnMoveReport> {
     for (const pass of ["known", "all"] as const) {
       const fits = (d: Leg, c: Leg): boolean => near(d, c) && mayBe(d, c) && (pass === "all" || isMove(d) || isMove(c));
       for (const g of groups(ds.filter(free), cs.filter(free), fits)) {
-        const pairs = solve(g);
+        const pairs = solve(g) ?? solve(withoutEchoes(g) ?? g);
         if (pairs) for (const [d, c] of pairs) await pair(d, c, PAIR_RULE, 0.95);
         else if (pass === "all") for (const d of g.d) await ask(env, d, report);
       }
@@ -286,7 +351,53 @@ export async function pairOwnMoves(env: OwnMoveEnv): Promise<OwnMoveReport> {
   }
 
   await pairLessFee(env, debits.filter(free), credits.filter(free), mayBe, pair);
+  await pairUnknownUpi(debits.filter(free), credits.filter(free), judge, pair);
+  await hideEchoes(env, debits.filter(free), credits.filter(free), judge, pair);
   return report;
+}
+
+type Pair = (d: Leg, c: Leg, rule: string, confidence: number) => Promise<void>;
+
+/** A debit known to be a move, and within minutes the same amount from a UPI ID the app does not know: that ID is yours.
+ * Not with two different references: both sides of one transfer carry the same one, so that is money from someone else. */
+async function pairUnknownUpi(debits: Leg[], credits: Leg[], judge: Judge, pair: Pair): Promise<void> {
+  const fits = (d: Leg, c: Leg): boolean => d.amount === c.amount && !differ(d.ref, c.ref) && near(d, c) && Math.abs(d.at - c.at) <= SOON_MS && !judge.otherAccount(d, c);
+  const known = debits.filter((d) => isMove(d) && !isCash(d) && d.category === categoryId(SELF));
+  for (const g of groups(known, credits.filter((c) => isHandle(c.name) && !isCash(c)), fits)) for (const [d, c] of solve(g) ?? []) await pair(d, c, PAIR_RULE, 0.85);
+}
+
+/** A credit that is another message about the credit of a move counts once. When the debit it belongs to turns up after all,
+ * it was a move of its own and comes back. */
+async function hideEchoes(env: OwnMoveEnv, debits: Leg[], credits: Leg[], judge: Judge, pair: Pair): Promise<void> {
+  const moves = byAmount(
+    env.db
+      .all<Row>(`${LEG.replace("t.paired_with IS NULL", "t.paired_with IS NOT NULL AND t.paired_with != '-'")} AND t.direction = 'credit' AND t.flow_type = 'own_move' AND t.source != '${MIRROR_SOURCE}'`)
+      .map(toLeg),
+  );
+  const HIDDEN = `${LEG.replace("t.status != 'excluded'", "t.status = 'excluded'").replace("SELECT t.id", "SELECT t.duplicate_of, t.id")} AND t.direction = 'credit' AND t.rule_id = '${TOLD_TWICE_RULE}' AND t.duplicate_of IS NOT NULL`;
+  const told = new Map<string, Leg[]>(); // what already stands for another message about a credit
+  for (const r of env.db.all<Row>(HIDDEN)) told.set(String(r["duplicate_of"]), [...(told.get(String(r["duplicate_of"])) ?? []), toLeg(r)]);
+  // One other message per credit. A third only when it gives the same balance.
+  const another = (k: Leg, e: Leg): boolean => {
+    const all = [k, ...(told.get(k.id) ?? [])];
+    return !all.some((o) => differ(o.ref, e.ref) || differ(o.balance, e.balance)) && (all.length === 1 ? sameCredit(k, e) : all.some((o) => o.balance !== null && o.balance === e.balance && sameCredit(o, e)));
+  };
+  for (const e of credits) {
+    if (isCash(e) || e.labelSource === "user" || judge.someoneElse(e)) continue;
+    const k = (moves.get(e.amount) ?? []).find((m) => m.id !== e.id && another(m, e) && !saidBothReal(env.db, m.id, e.id));
+    if (!k) continue;
+    told.set(k.id, [...(told.get(k.id) ?? []), e]);
+    await flagDuplicate(env, e.id, k.id);
+    await env.engine.upsert("transactions", { id: e.id, ...UNLABELLED, status: "excluded", rule_id: TOLD_TWICE_RULE });
+  }
+  const hidden = env.db.all<Row>(HIDDEN).map(toLeg);
+  if (hidden.length === 0) return;
+  for (const g of groups(debits, hidden, (d, c) => d.amount === c.amount && Math.abs(d.at - c.at) <= SOON_MS && near(d, c) && judge.mayBe(d, c))) {
+    for (const [d, c] of solve(g) ?? []) {
+      await env.engine.upsert("transactions", { id: c.id, duplicate_of: null, ...UNLABELLED });
+      await pair(d, { ...c, rule: null }, PAIR_RULE, 0.85);
+    }
+  }
 }
 
 async function ask(env: OwnMoveEnv, d: Leg, report: OwnMoveReport): Promise<void> {
@@ -297,7 +408,7 @@ async function ask(env: OwnMoveEnv, d: Leg, report: OwnMoveReport): Promise<void
 
 const isFee = (d: Leg, c: Leg): boolean => d.amount > c.amount && d.amount - c.amount <= MAX_FEE_PAISE && (d.amount - c.amount) * FEE_SHARE <= d.amount;
 
-async function pairLessFee(env: OwnMoveEnv, debits: Leg[], credits: Leg[], mayBe: (d: Leg, c: Leg) => boolean, pair: (d: Leg, c: Leg, rule: string, confidence: number) => Promise<void>): Promise<void> {
+async function pairLessFee(env: OwnMoveEnv, debits: Leg[], credits: Leg[], mayBe: (d: Leg, c: Leg) => boolean, pair: Pair): Promise<void> {
   const bucket = (paise: number): number => Math.floor(paise / MAX_FEE_PAISE);
   const near60 = new Map<number, Leg[]>();
   for (const c of credits) near60.set(bucket(c.amount), [...(near60.get(bucket(c.amount)) ?? []), c]);
@@ -378,7 +489,7 @@ export function moveCandidates(db: SqlDb, id: string): MoveSide[] {
   if (!row || !dir) return [];
   const leg = toLeg(row);
   const debit = dir === "debit";
-  const mayBe = nameJudge(db);
+  const { mayBe } = nameJudge(db);
   const known: Leg = { ...leg, flow: "own_move", category: categoryId(SELF) }; // the person says it is a move
   return db
     .all<Row>(`${LEG} AND t.direction = ? AND t.id != ? AND t.source != '${FEE_SOURCE}' AND t.amount_paise BETWEEN ? AND ? AND (t.label_source IS NOT 'user' OR t.flow_type = 'own_move')`, [
@@ -421,26 +532,66 @@ function getLeg(db: SqlDb, id: string): { leg: Leg; direction: string } {
 }
 
 /** "These two are one move." Both sides change together. */
-export async function linkMove(env: OwnMoveEnv, id: string, otherId: string): Promise<void> {
+export async function linkMove(env: OwnMoveEnv, id: string, otherId: string, rule = YOU_RULE): Promise<void> {
   const a = getLeg(env.db, id);
   const b = getLeg(env.db, otherId);
   if (a.direction === b.direction) throw new Error("A move has one side that went out and one that came in");
   const [d, c] = a.direction === "debit" ? [a.leg, b.leg] : [b.leg, a.leg];
   if (d.amount !== c.amount && !isFee(d, c)) throw new Error("The two amounts are too far apart to be one move");
   await dropHelpers(env, [d.id, c.id]);
-  await link(env, d, c, YOU_RULE, 1);
-  await link(env, c, d, YOU_RULE, 1);
+  const sure = rule === YOU_RULE ? 1 : 0.95;
+  await link(env, d, c, rule, sure);
+  await link(env, c, d, rule, sure);
   if (d.amount !== c.amount) await addFee(env, d, d.amount - c.amount);
 }
 
 /** A side you had named is now reported by its bank: the real payment takes its place. When someone else is named on it,
  * it is another payment and both stay. Runs for payments read here and for those that came from another device. */
 export async function mergeMirrors(env: OwnMoveEnv): Promise<number> {
+  const mirrors = env.db.all<{ id: string; account_id: string; paired_with: string; rule_id: string; at: string; direction: string }>(
+    "SELECT id, account_id, paired_with, rule_id, occurred_at AS at, direction FROM transactions WHERE deleted = 0 AND source = ? AND paired_with IS NOT NULL ORDER BY occurred_at, id",
+    [MIRROR_SOURCE],
+  );
+  if (mirrors.length === 0) return 0;
+  const { mayBe } = nameJudge(env.db);
+  const free = (direction: string): Leg[] =>
+    env.db.all<Row>(`${LEG} AND t.direction = ? AND a.id IS NOT NULL AND t.source NOT IN (?, ?) AND (t.label_source IS NOT 'user' OR t.flow_type = 'own_move')`, [direction, FEE_SOURCE, MIRROR_SOURCE]).map(toLeg);
+  const open = { debit: free("debit"), credit: free("credit") };
+  // Another device joined the real report while this one wrote the mirror: both stand for the same side.
+  const joined = new Map(
+    env.db
+      .all<{ id: string; p: string; a: string }>(
+        `SELECT t.id, t.paired_with AS p, t.account_id AS a FROM transactions t JOIN transactions m ON m.source = '${MIRROR_SOURCE}' AND m.deleted = 0 AND m.paired_with = t.paired_with
+          WHERE t.deleted = 0 AND t.status != 'excluded' AND t.source NOT IN ('${MIRROR_SOURCE}', '${FEE_SOURCE}')`,
+      )
+      .map((r) => [`${r.p}|${r.a}`, r.id]),
+  );
+  const done = new Set<string>();
   let n = 0;
-  for (const m of env.db.all<{ account_id: string; paired_with: string }>("SELECT account_id, paired_with FROM transactions WHERE deleted = 0 AND source = ? AND paired_with IS NOT NULL ORDER BY occurred_at, id", [MIRROR_SOURCE])) {
-    const real = moveCandidates(env.db, m.paired_with).find((c) => c.accountId === m.account_id && !c.otherName);
+  for (const m of mirrors) {
+    const already = joined.get(`${m.paired_with}|${m.account_id}`);
+    if (already) {
+      await env.engine.remove("transactions", m.id);
+      await env.engine.upsert("transactions", { id: m.paired_with, paired_with: already });
+      n += 1;
+      continue;
+    }
+    const row = env.db.all<Row>(`${LEG.replace("t.paired_with IS NULL", "1 = 1")} AND t.id = ?`, [m.paired_with])[0];
+    if (!row) continue;
+    const leg = toLeg(row);
+    const known: Leg = { ...leg, flow: "own_move", category: categoryId(SELF) };
+    const debit = m.direction === "credit"; // the payment itself went out
+    const real = (debit ? open.credit : open.debit)
+      .filter((o) => {
+        if (done.has(o.id) || o.accountId !== m.account_id || Math.abs(o.at - leg.at) > REF_WINDOW_MS) return false;
+        if (o.amount !== leg.amount && !(debit ? isFee(leg, o) : isFee(o, leg))) return false;
+        if (o.ref !== null && o.ref === leg.ref) return true; // the same reference is proof, whoever is named
+        return (debit ? mayBe(known, o) : mayBe(o, known)) || (isHandle(o.name) && !differ(o.ref, leg.ref) && Math.abs(o.at - leg.at) <= SOON_MS);
+      })
+      .sort((a, b) => Number(a.ref === null || a.ref !== leg.ref) - Number(b.ref === null || b.ref !== leg.ref) || Number(a.amount !== leg.amount) - Number(b.amount !== leg.amount) || Math.abs(a.at - leg.at) - Math.abs(b.at - leg.at))[0];
     if (!real) continue;
-    await linkMove(env, m.paired_with, real.id);
+    done.add(real.id);
+    await linkMove(env, m.paired_with, real.id, m.rule_id === YOU_RULE ? YOU_RULE : PAIR_RULE);
     n += 1;
   }
   return n;
@@ -458,8 +609,13 @@ export async function linkToAccount(env: OwnMoveEnv, id: string, accountId: stri
   await dropHelpers(env, [id]);
   const card = account["kind"] === "card" || leg.accountKind === "card";
   const key = card ? "own_move.credit_card_bill" : account["kind"] === "wallet" && direction === "debit" ? "own_move.wallet_top_up" : SELF;
-  const mirror = `mirror:${id}`;
   await setLabel(env, id, key, YOU_RULE, 1, "user", "confirmed");
+  await writeMirror(env, leg, direction, accountId, categoryId(key), YOU_RULE, 1);
+}
+
+/** The side of a move that no bank has reported: its id is the same on every device. */
+export async function writeMirror(env: OwnMoveEnv, leg: Pick<Leg, "id" | "at" | "amount" | "mode">, direction: string, accountId: string, category: string, rule: string, confidence: number): Promise<void> {
+  const mirror = `mirror:${leg.id}`;
   await env.engine.upsert("transactions", {
     id: mirror,
     account_id: accountId,
@@ -473,13 +629,13 @@ export async function linkToAccount(env: OwnMoveEnv, id: string, accountId: stri
     status: "confirmed",
     source: MIRROR_SOURCE,
     source_hash: mirror,
-    category_id: categoryId(key),
+    category_id: category,
     flow_type: "own_move",
-    rule_id: YOU_RULE,
-    confidence: 1,
+    rule_id: rule,
+    confidence,
     label_source: "ownership",
-    paired_with: id,
+    paired_with: leg.id,
     deleted: 0,
   });
-  await env.engine.upsert("transactions", { id, paired_with: mirror });
+  await env.engine.upsert("transactions", { id: leg.id, paired_with: mirror });
 }
