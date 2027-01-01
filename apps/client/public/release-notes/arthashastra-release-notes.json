@@ -6,5 +6,9 @@
   "12": {
     "version": "1.5.1",
     "note": "Alerts for upcoming investments and regular shops. Recurring expenses and investments in two sections. Transfers between your own accounts no longer count as income. Notes when the app is updated."
+  },
+  "13": {
+    "version": "1.6.0",
+    "note": "Monthly report to share as a PDF. Recurring costs month by month. Alerts for investments and regular shops. Pick the account in the payment pop-up. Own transfers no longer count as income."
   }
 }
