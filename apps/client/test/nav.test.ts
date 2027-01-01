@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activityHref, backTarget } from "../lib/nav";
+import { activityHref, backTarget, reportHref } from "../lib/nav";
 
 describe("backTarget", () => {
   it("returns to the screen that opened the detail", () => {
@@ -25,5 +25,13 @@ describe("activityHref", () => {
   it("keeps the chosen filter", () => {
     expect(activityHref("all")).toBe("/activity");
     expect(activityHref("review")).toBe("/activity?filter=review");
+  });
+});
+
+describe("reportHref", () => {
+  it("keeps the whole address it came from", () => {
+    expect(reportHref("2026-12")).toBe("/report?month=2026-12");
+    const url = new URL(reportHref("2026-12", "/activity?filter=income&month=2026-11"), "https://app.example");
+    expect(url.searchParams.get("from")).toBe("/activity?filter=income&month=2026-11");
   });
 });

@@ -62,7 +62,7 @@ const SECTIONS: { title: string; steps: string[] }[] = [
       "In Activity, tap a payment and say what it is in one tap: Expense and what it was for, Credit card bill, Income, Own account and more. A credit card bill is never income. When the purchases on the card are in the app, the bill is not counted a second time. You can change that on the payment.",
       "Ask answers plain questions, such as how much did I spend on food in November. Every number comes from your own transactions.",
       "Paid or received on the last two days of a month, but meant for the next one? In Activity tap the small button under the amount, such as Move to Jan, or open the payment and choose the month under Count it in. At the month end a card lets you tick several and move them together. The bank date and your balances stay the same.",
-      "Monthly report on Home explains the month in a few sentences.",
+      "Monthly report on Home shows a month with graphs and every detail. Share as PDF makes a file you can send to anyone. You choose if it names your payees, and it never holds an account number.",
     ],
   },
   {

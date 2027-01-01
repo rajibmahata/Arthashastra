@@ -566,13 +566,45 @@ try {
     await fill("Your question", "tell me a joke");
     await press("Send");
     await text("I can answer questions about your spending");
-    // The report opens from Home and carries the same numbers.
+    // The report opens from Home and from Activity, carries the numbers of Home, and becomes a PDF (CR-095).
     await tab("Home", "Home");
-    await page.getByRole("link", { name: "See your monthly report" }).click();
+    await page.getByRole("button", { name: /^Monthly report/ }).click();
     await heading("Monthly report");
-    await text("In November 2026 you earned");
+    await text("In December 2026 you earned");
+    await text("December 2026 is not over yet");
     await check("report");
+    await page.getByRole("button", { name: /^November 2026, income/ }).click();
+    await text("In November 2026 you earned");
+    await text("Recurring expenses");
+    await text("Recurring investments");
+    const savePdf = async () => {
+      const [file] = await Promise.all([page.waitForEvent("download"), press("Save PDF")]);
+      if (file.suggestedFilename() !== "Arthashastra-report-2026-11.pdf") throw new Error(`report saved as ${file.suggestedFilename()}`);
+      const bytes = readFileSync(await file.path(), "latin1");
+      if (!bytes.startsWith("%PDF-") || !bytes.includes("1 to 30 November 2026")) throw new Error("the report is not a PDF of November");
+      return bytes;
+    };
+    await press("Share as PDF");
+    await text("No payee is named");
+    await page.waitForTimeout(400); // the sheet has finished sliding in
+    await check("report-share");
+    if ((await savePdf()).includes("Aarav Stores")) throw new Error("the summary names a payee");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await press("Share as PDF");
+    await page.getByText("Full details", { exact: true }).click();
+    await text("every payment with its date");
+    if (!(await savePdf()).includes("Aarav Stores")) throw new Error("the full report has no payees");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await check("report-dark");
+    await page.emulateMedia({ colorScheme: "light" });
     await page.getByRole("button", { name: "Back", exact: true }).click();
+    await home();
+    await tab("Activity", "Activity");
+    await press("Report of December 2026");
+    await heading("Monthly report");
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await heading("Activity");
     await tabsTour("dark");
     await page.emulateMedia({ colorScheme: "light" });
   });
