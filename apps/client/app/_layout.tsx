@@ -13,6 +13,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ThemeProvider } from "../design/theme";
 import { AuthProvider, useAuth } from "../lib/auth-context";
 import "../lib/background"; // registers the background task before anything renders
+import { startUpdateCheck } from "../lib/app-update";
 import { AutoLock } from "../lib/auto-lock";
 import * as SplashScreen from "expo-splash-screen";
 import { LoadingScreen } from "../components/Loader";
@@ -22,6 +23,7 @@ import { introSeen, markIntroSeen } from "../lib/intro";
 import { placeFor } from "../lib/place";
 import { ThemeChoiceProvider } from "../lib/theme-choice";
 
+startUpdateCheck();
 void SplashScreen.preventAutoHideAsync().catch(() => undefined); // the brand stays up until the first screen can be drawn
 
 const GALLERY = process.env["EXPO_PUBLIC_GALLERY"] === "1"; // demo components, off in real builds

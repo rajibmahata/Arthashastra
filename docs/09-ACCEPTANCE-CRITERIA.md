@@ -136,6 +136,11 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 - AC11.2 Upcoming dues above last known balance trigger a low-balance alert. [test_low_balance]
 - AC11.3 Alerts can be dismissed and snoozed; state syncs. [e2e_alerts]
 
+## App updates (CR-094)
+- AC-U1 The version in app.json always has a short release note, in house style, that fits Google Play. [app-news.test.ts]
+- AC-U2 Home shows a new version with its note, and after an update what changed, once. [app-news.test.ts, e2e demo]
+- AC-U3 The phone tells once about a version Google Play can install, and once after the update, also when the app is closed. [by hand on a phone]
+
 ## F12 Dashboard
 - AC12.1 Money-flow split equals the sum of local transactions per flow type (excluding own_move). [test_dashboard_totals]
 - AC12.2 Dashboard renders in < 300 ms on the phone with 10,000 local transactions. [perf_dashboard_device]

@@ -966,6 +966,24 @@ try {
     await page.getByText("After, in December").scrollIntoViewIfNeeded();
     await check("how-month-end");
   });
+  await step("Home tells about a new version and what is new in it (CR-094)", async () => {
+    if (!demo) return;
+    for (const [kind, title, button] of [["ready", "Version 1.5.1 is ready", "Later"], ["updated", "Updated to version 1.5.1", "Got it"]]) {
+      await page.evaluate((k) => localStorage.setItem("demo.update", k), kind);
+      await page.goto(base);
+      await fill("Password", PW);
+      await press("Unlock");
+      await home();
+      await heading(title);
+      for (const scheme of ["dark", "light"]) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.waitForTimeout(150);
+        await check(`app-news-${kind}-${scheme}`);
+      }
+      await press(button);
+      if (await page.getByRole("heading", { name: title }).count()) throw new Error("the card is still there");
+    }
+  });
   if (demo) throw new Error("demo run ends here");
 
   await step("lock, wrong password refused, right password unlocks", async () => {
