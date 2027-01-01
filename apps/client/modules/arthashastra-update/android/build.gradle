@@ -1,0 +1,25 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'in.rajiblabs.arthashastra.update'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.arthashastraupdate"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+  // The same release notes the site serves, so that an updated app can say what is new without a network.
+  sourceSets {
+    main.assets.srcDirs += "${projectDir}/../../../public/release-notes"
+  }
+}
+
+dependencies {
+  implementation 'androidx.work:work-runtime-ktx:2.10.5'
+  // Asks the Play Store app on the phone whether an update can be installed.
+  implementation 'com.google.android.play:app-update:2.1.0'
+}

@@ -28,4 +28,6 @@ if echo "$CERT" | grep -q "Android Debug"; then
   exit 1
 fi
 node -p 'const e = require("./../app.json").expo; `Built ${e.version} (versionCode ${e.android.versionCode})`'
+echo "Release note for Play Console:"
+node -p 'require("./../public/release-notes/arthashastra-release-notes.json")[require("./../app.json").expo.android.versionCode].note'
 echo "Upload: $PWD/$AAB"

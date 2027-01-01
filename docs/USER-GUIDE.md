@@ -51,6 +51,7 @@ Arthashastra keeps track of your money on your own phone. Follow these steps in 
 - Devices and sync shows each device and lets you remove one. A removed device can sync again only after a full sign in with your password and code.
 - Android phone: turn on fingerprint or face unlock when the app offers it, or under Password and sessions, so that you do not type your password each time. Every 30 days the app asks for your password and a code from your authenticator, on every device.
 - Tap your initials at the top for the account menu: sources, report, notifications, password, light or dark, lock and sign out.
+- When a new version is on Google Play, the phone tells you with a short note on what is new. Tap it to update. To stop these, open the phone settings for the app and switch off **App updates**.
 
 ## 6. If you forget your password
 

@@ -1,0 +1,10 @@
+{
+  "11": {
+    "version": "1.5.0",
+    "note": "Card bills, loans and money moved between your accounts are counted correctly. Check your bank balance from the Accounts page, and pick a single day in Activity."
+  },
+  "12": {
+    "version": "1.5.1",
+    "note": "Money moved between your own accounts is no longer counted as income. The app now tells you when a new version is ready and what is new in it."
+  }
+}

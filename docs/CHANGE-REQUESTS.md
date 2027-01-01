@@ -94,6 +94,7 @@ https://github.com/rajibmahata/Arthashastra/pull/N. Secrets and personal data ne
 | CR-089 | 2026-12-31 | In Activity, a small date control in the top corner opens the calendar of the month; picking a date shows only the activity of that date, and with no date the whole month is listed. Samples first. Approved the same day | Merged | #97 | A Date button and calendar with a dot on days that have payments. The totals follow the day |
 | CR-090 | 2026-12-31 | Marking a duplicate looks strange: the check box does not tick and there is no loader. Show a loader, the details of both payments with their times, and an option to mark all duplicates in one go | Done | #96 | The check box was drawn unticked at all times and the next question replaced the answered one at once. Tests in `activity-log.test.ts` and the browser run. Not tried on a real phone |
 | CR-091 | 2026-12-31 | Raise the Android version after the open pull requests are merged | In review. 1.5.0 (versionCode 11). Signed on the owner computer | #98 | One build and one website deploy bring everything of CR-079 to CR-090 |
+| CR-094 | 2027-01-01 | When a new version is on Google Play, the phone tells it by itself in a notification, with the short release note, and again after the update. Approved the same day | In review | PRNUM | Decision 032, requirement G36, tests `app-news.test.ts`. Works from the version after the first one that contains it. Not tried on a real phone |
 
 ## Standing items the owner has to do
 

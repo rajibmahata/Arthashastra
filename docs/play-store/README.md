@@ -15,7 +15,7 @@ export EXPO_PUBLIC_ADMIN_PUBLIC_KEY=<the admin recovery public key>
 bash apps/client/scripts/build-android-play.sh
 ```
 Output: `apps/client/android/app/build/outputs/bundle/release/app-release.aab`. The app targets Android 16 (API 36), the Play minimum from 31 August 2026.
-Raise `android.versionCode` in `apps/client/app.json` before every upload.
+Raise `android.versionCode` in `apps/client/app.json` before every upload, and add its short release note to `apps/client/public/release-notes/arthashastra-release-notes.json` (a test fails without it). Paste the same note in Play Console, and deploy the website so that phones can show it (decision 032).
 
 The merged manifest is checked with `node scripts/check-android-manifest.mjs <merged AndroidManifest.xml>`; GitHub does this on every pull request that changes something native.
 
