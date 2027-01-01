@@ -48,7 +48,7 @@ const SECTIONS: { title: string; steps: string[] }[] = [
       "Home offers two ways to begin: read your bank messages, or upload a bank statement. Your dashboard opens after that.",
       "Android phone: allow Arthashastra to read bank messages. It looks only at messages from banks. One time codes and personal messages are dropped on the phone.",
       "Files: tap Upload and choose any file: a bank or card statement, a CAS, your own list of payments or your tracker. PDF, Excel, CSV, text, HTML, ODS and ZIP files work. The app finds out what it is. If it has a password you type it each time. It is never saved.",
-      "Investments: upload your CAS (mutual funds and demat) or your Excel tracker for FD, PPF, EPF and loans.",
+      "Investments: upload your CAS, one free PDF with your mutual funds and shares. The upload page shows how to get it from CDSL, NSDL or CAMS. For FD, PPF, EPF and loans, use your Excel tracker.",
     ],
   },
   {

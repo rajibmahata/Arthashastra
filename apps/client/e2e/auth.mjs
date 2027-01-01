@@ -255,6 +255,33 @@ async function uploadFlow() {
   await press("Use these columns and import");
   await text("1 loan counted as money you owe");
   await back();
+  // how to get a CAS, with a link to the official page (CR-100)
+  await page.getByRole("button", { name: "Upload", exact: true }).nth(2).click();
+  await heading("Upload a CAS");
+  await check("upload-cas");
+  // The official sites are never called from a test.
+  await page.context().route(/cdslindia|nsdl|camsonline/, (r) => r.fulfill({ contentType: "text/html", body: "ok" }));
+  for (const [chip, link, host] of [
+    ["Shares, with CDSL", "Get my CAS from CDSL", "www.cdslindia.com"],
+    ["Shares, with NSDL", "Get my CAS from NSDL", "eservices.nsdl.com"],
+    ["Only mutual funds", "Get my CAS from CAMS", "www.camsonline.com"],
+  ]) {
+    await page.getByRole("radio", { name: chip, exact: true }).click();
+    const [tab] = await Promise.all([page.waitForEvent("popup"), press(link)]);
+    await tab.waitForURL((u) => u.hostname === host);
+    await tab.close();
+    await check(`upload-cas-${host.split(".")[1]}`);
+  }
+  await pick();
+  await press("Read the file");
+  await text("Type the file password");
+  await fill("File password", "wrong-password");
+  await press("Read the file");
+  await text("your PAN in capital letters. From CAMS");
+  await fill("File password", process.env.E2E_STATEMENT_PASSWORD);
+  await press("Read the file");
+  await text("We could not read this as a CAS");
+  await back();
   await sourcesPage("Validation status", "Validation status");
   await text("1 Dec 2026 to 3 Dec 2026");
   await check("validation");
