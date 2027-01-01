@@ -13,6 +13,7 @@
  */
 import type { SqlDb } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
+import { namesNobody } from "./names";
 import { giveMonth, monthChoice } from "./month-choice";
 
 export interface DuplicateEnv {
@@ -42,7 +43,8 @@ const get = (db: SqlDb, id: string): Row | undefined =>
 
 const sameWords = (s: string): string => s.replace(/\s+/g, " ").trim();
 
-async function flag(env: DuplicateEnv, id: string, keeperId: string): Promise<void> {
+/** Mark `id` as another report of `keeperId`: it stays, and stops counting. */
+export async function flagDuplicate(env: DuplicateEnv, id: string, keeperId: string): Promise<void> {
   // What pointed at this record now points at the one that stays: a copy of a copy is a copy of the original.
   for (const r of env.db.all<{ id: string }>("SELECT id FROM transactions WHERE deleted = 0 AND duplicate_of = ?", [id])) {
     await env.engine.upsert("transactions", { id: r.id, duplicate_of: keeperId });
@@ -71,7 +73,7 @@ export async function markTwinMessages(env: DuplicateEnv): Promise<number> {
       // The one you labelled yourself stays; otherwise the earlier one.
       const bothOrNone = (ta.label_source === "user") === (tb.label_source === "user");
       const [keep, drop] = (bothOrNone ? ta.occurred_at <= tb.occurred_at : ta.label_source === "user") ? [ta, tb] : [tb, ta];
-      await flag(env, drop.id, keep.id);
+      await flagDuplicate(env, drop.id, keep.id);
       marked += 1;
     }
   }
@@ -145,7 +147,7 @@ export async function markDuplicate(env: DuplicateEnv, id: string, ofId: string)
   if (t.amount_paise !== keeper.amount_paise || t.direction !== keeper.direction) {
     throw new Error("A duplicate must be the same amount and direction as the payment it copies");
   }
-  await flag(env, id, keeper.id);
+  await flagDuplicate(env, id, keeper.id);
 }
 
 const REAL = "duplicates.real";
@@ -159,6 +161,9 @@ function realPairs(db: SqlDb): { id?: string; pairs: Set<string> } {
   }
 }
 const pairKey = (a: string, b: string): string => [a, b].sort().join("|");
+
+/** You said that both of these are real payments. */
+export const saidBothReal = (db: SqlDb, a: string, b: string): boolean => realPairs(db).pairs.has(pairKey(a, b));
 
 /** "Both are real": this pair is not asked about again, on any of your devices. */
 export async function keepBoth(env: DuplicateEnv, a: string, b: string): Promise<void> {
@@ -199,6 +204,7 @@ const ist = (iso: string): { day: string; time: string } => {
  * Pairs that look like one payment reported twice, newest first. It asks, it never decides. What it weighs:
  *  - always: the same amount, direction and account (or one of them has no account);
  *  - two different reference numbers, or two different balances after, are two real payments: never asked;
+ *  - a name such as "IMPS transfer" is no payee;
  *  - two payees that are both known and differ are only asked about when the balance after is the same;
  *  - messages must be within 10 minutes. A statement line has no time of day, so it is compared by day, and only
  *    against another kind of source: one statement never lists a payment twice.
@@ -261,7 +267,8 @@ const differ = <T>(a: T | null, b: T | null): boolean => a !== null && b !== nul
 function whySame(a: SuspectRow, b: SuspectRow): string[] | null {
   if (differ(a.account_id, b.account_id) || differ(a.ref_no, b.ref_no) || differ(a.balance_after_paise, b.balance_after_paise)) return null;
   const sameBalance = a.balance_after_paise !== null && a.balance_after_paise === b.balance_after_paise;
-  if (differ(a.counterparty_id, b.counterparty_id) && !sameBalance) return null;
+  const payee = (r: SuspectRow): string | null => (namesNobody(r.cname) ? null : r.counterparty_id); // "IMPS transfer" is no payee
+  if (differ(payee(a), payee(b)) && !sameBalance) return null;
   const only = (r: SuspectRow): boolean => r.srcs === "statement";
   const reasons: string[] = [];
   if (sameBalance) reasons.push("The balance after is the same in both");

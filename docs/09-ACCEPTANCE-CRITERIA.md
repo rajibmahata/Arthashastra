@@ -73,6 +73,7 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 - AC-G7 A tracker loan lowers net worth; two rows with one name both count.
 - AC-G8 A SIP less stamp duty is confirmed, another amount is not.
 - AC-G9 The 13 cases of CR-079 for moves between accounts, balances and lent money, each with the totals it must give. A second run writes nothing. [account-moves.test.ts]
+- AC-G10 The four problems of CR-092, each from the message text to the income, spending, moved and balance totals, also on two devices and after a second run. [own-transfers.test.ts]
 
 ## F7 Classification
 - AC7.1 Accuracy >= 95% overall, >= 99% own_move and emi. [make accuracy]
