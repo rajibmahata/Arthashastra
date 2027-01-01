@@ -150,7 +150,8 @@ Each criterion maps to an automated test id. Format: Given / When / Then.
 - AC12.2 Dashboard renders in < 300 ms on the phone with 10,000 local transactions. [perf_dashboard_device]
 
 ## F13 / F14 (phase 2)
-- AC13.1 Report numbers equal dashboard numbers. [test_report_consistency]
+- AC13.1 Report numbers equal dashboard numbers. [chat.test.ts, monthly-report.test.ts]
+- AC13.2 The shared PDF carries the same totals, names no payee in the summary, and never holds a full account number, UPI ID or phone number. [monthly-report.test.ts, browser run]
 - AC14.1 Chat answers exact totals from local SQL tools and lists the transactions. [test_chat_tool_total]
 - AC14.2 Every number in a chat answer comes from a tool result. [test_chat_grounded]
 

@@ -7,7 +7,7 @@ import { istDay } from "@arthashastra/core/src/agents/ledger";
 import { activityDays, activityList, dayRange, flowTotals, latestMonth, monthRange, reviewCount, shiftMonth, type ActivityFilter } from "@arthashastra/core/src/views/index";
 import { useDevice, useView } from "../../lib/device";
 import { formatDay, formatINR, formatMonth, longDay, percent } from "../../lib/format";
-import { activityHref, isDay, paymentsHref } from "../../lib/nav";
+import { activityHref, isDay, paymentsHref, reportHref } from "../../lib/nav";
 import { movedAway } from "../../lib/activity";
 
 const FILTERS = [
@@ -118,6 +118,9 @@ export default function Activity() {
             />
           )}
         </>
+      ) : null}
+      {!looking && !day && filter === "all" && totals && totals.incomePaise + totals.spentPaise > 0 ? (
+        <SecondaryButton icon="bar_chart" label={`Report of ${formatMonth(month)}`} onPress={() => router.push(reportHref(month, from) as never)} />
       ) : null}
       {everything || day ? null : <MonthEndCard />}
       {suspects && !everything && !day ? <SuspectCard suspects={suspects} /> : null}

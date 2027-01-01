@@ -5,7 +5,8 @@ import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from "react-native-
 import { fontName } from "../design/tokens";
 import { useTheme } from "../design/theme";
 import { axisINR, barPath, niceTicks } from "../lib/chart";
-import { formatDay, formatINR, percent } from "../lib/format";
+import type { TrendMonth } from "@arthashastra/core/src/insights/details";
+import { formatDay, formatINR, formatMonth, monthOnly, percent } from "../lib/format";
 import { Money, Text } from "./Text";
 
 const PLOT = 150; // bar area height
@@ -111,7 +112,7 @@ export function DailyBars({ data, onPick, selected, today }: { data: DailySpend;
               if (crowded) return null;
               const strong = selected === d.day;
               return (
-                <SvgText key={d.day} x={cx(i)} y={base + 16} fontSize={11} fontFamily={FONT} textAnchor="middle" fill={strong ? color("secondary") : d.day === today ? color("on-surface") : color("on-surface-variant")}>
+                <SvgText key={d.day} x={Math.min(width - 8, cx(i))} y={base + 16} fontSize={11} fontFamily={FONT} textAnchor="middle" fill={strong ? color("secondary") : d.day === today ? color("on-surface") : color("on-surface-variant")}>
                   {d.day === today && !strong ? "Today" : String(d.dayOfMonth)}
                 </SvgText>
               );
@@ -209,7 +210,7 @@ export function CategoryBars({ items, onPick }: { items: CategorySpend[]; onPick
           </View>
           <Text variant="body-sm" className="mt-1 text-on-surface-variant">
             {percent(c.paise, total)}% of spending · {c.count} {c.count === 1 ? "payment" : "payments"}
-            {c.changePct === null ? "" : ` · ${c.changePct >= 0 ? "up" : "down"} ${Math.abs(c.changePct)}% on last month`}
+            {c.changePct === null ? "" : c.changePct === 0 ? " · same as last month" : ` · ${c.changePct > 0 ? "up" : "down"} ${Math.abs(c.changePct)}% on last month`}
           </Text>
         </Pressable>
       ))}
@@ -260,6 +261,80 @@ export function TargetBar({ usedPct }: { usedPct: number }) {
   return (
     <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.min(100, usedPct) }} accessibilityLabel={`${usedPct} percent of your limit for wants used`} className="h-2 rounded-full bg-surface-container-high">
       <View style={{ width: `${Math.min(100, Math.max(2, usedPct))}%` }} className={`h-2 rounded-full ${over ? "bg-error" : usedPct >= 80 ? "bg-warning" : "bg-success"}`} />
+    </View>
+  );
+}
+
+const TREND_PLOT = 120;
+const TREND_TOP = 8;
+const TREND_HEIGHT = TREND_TOP + TREND_PLOT + AXIS;
+
+/** Income beside spending for each month. Tap a month to open it. */
+export function MonthBars({ months, selected, onPick }: { months: TrendMonth[]; selected: string; onPick: (month: string) => void }) {
+  const { color } = useTheme();
+  const [width, setWidth] = useState(0);
+  const ticks = niceTicks(Math.max(0, ...months.flatMap((m) => [m.incomePaise, m.spentPaise])));
+  const top = ticks[ticks.length - 1] || 1;
+  const col = Math.max(0, width - GUTTER) / Math.max(1, months.length);
+  const barW = Math.max(4, Math.min(20, col * 0.3));
+  const base = TREND_TOP + TREND_PLOT;
+  const tall = (paise: number): number => (paise === 0 ? 0 : Math.max(3, (paise / top) * TREND_PLOT));
+  const key = (tone: string, label: string) => (
+    <View className="flex-row items-center gap-2">
+      <View className={`h-2.5 w-2.5 rounded-sm ${tone}`} />
+      <Text variant="body-sm" className="text-on-surface-variant">
+        {label}
+      </Text>
+    </View>
+  );
+  return (
+    <View className="gap-3">
+      <View className="flex-row gap-4">
+        {key("bg-primary", "Income")}
+        {key("bg-secondary", "Spent")}
+      </View>
+      <View style={{ height: TREND_HEIGHT }} onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}>
+        {width > 0 ? (
+          <Svg width={width} height={TREND_HEIGHT} accessible={false} importantForAccessibility="no-hide-descendants">
+            {ticks.map((t) => {
+              const y = base - (t / top) * TREND_PLOT;
+              return (
+                <G key={t}>
+                  <Line x1={GUTTER} x2={width} y1={y} y2={y} stroke={color("outline-variant")} strokeWidth={1} strokeOpacity={t === 0 ? 1 : 0.5} />
+                  <SvgText x={GUTTER - 8} y={y + 4} fontSize={11} fontFamily={FONT} fill={color("on-surface-variant")} textAnchor="end">
+                    {axisINR(t)}
+                  </SvgText>
+                </G>
+              );
+            })}
+            {months.map((m, i) => {
+              const mid = GUTTER + col * i + col / 2;
+              const on = m.month === selected;
+              return (
+                <G key={m.month}>
+                  <Path d={barPath(mid - barW - 1, base, barW, tall(m.incomePaise), 4)} fill={color("primary")} fillOpacity={on ? 1 : 0.55} />
+                  <Path d={barPath(mid + 1, base, barW, tall(m.spentPaise), 4)} fill={color("secondary")} fillOpacity={on ? 1 : 0.55} />
+                  <SvgText x={mid} y={base + 16} fontSize={11} fontFamily={FONT} textAnchor="middle" fill={on ? color("on-surface") : color("on-surface-variant")}>
+                    {monthOnly(m.month).slice(0, 3)}
+                  </SvgText>
+                </G>
+              );
+            })}
+          </Svg>
+        ) : null}
+        <View style={{ position: "absolute", left: GUTTER, right: 0, top: 0, height: TREND_HEIGHT }} className="flex-row">
+          {months.map((m) => (
+            <Pressable
+              key={m.month}
+              accessibilityRole="button"
+              accessibilityState={{ selected: m.month === selected }}
+              accessibilityLabel={`${formatMonth(m.month)}, income ${formatINR(m.incomePaise)}, spent ${formatINR(m.spentPaise)}`}
+              onPress={() => onPick(m.month)}
+              style={{ flex: 1, height: TREND_HEIGHT }}
+            />
+          ))}
+        </View>
+      </View>
     </View>
   );
 }

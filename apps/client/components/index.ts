@@ -38,3 +38,4 @@ export * from "./AccountParts";
 export * from "./AlertParts";
 export * from "./AppNews";
 export * from "./RecurringParts";
+export * from "./ShareReport";
