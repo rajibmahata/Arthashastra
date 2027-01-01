@@ -23,6 +23,8 @@ export function activityHref(filter: string, month?: string, day?: string): stri
 
 /** The Accounts page, with one account on top when it is given. */
 export const accountHref = (id: string | undefined, from: string): string => `/accounts?${id ? `account=${encodeURIComponent(id)}&` : ""}from=${encodeURIComponent(from)}`;
+/** The address of a monthly report, and where its back arrow goes. */
+export const reportHref = (month: string, from?: string): string => `/report?month=${month}${from ? `&from=${encodeURIComponent(from)}` : ""}`;
 
 /** The address of the payments behind a total: which total, narrowed how, what to call it and where back goes. */
 export type TotalParams = Partial<Record<"of" | "month" | "day" | "category" | "group" | "payee" | "name" | "from", string>>;

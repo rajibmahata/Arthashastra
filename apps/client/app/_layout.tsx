@@ -19,11 +19,17 @@ import * as SplashScreen from "expo-splash-screen";
 import { LoadingScreen } from "../components/Loader";
 import { ScreenGuard } from "../components/ScreenGuard";
 import { DeviceProvider } from "../lib/device";
+import { clearShared } from "../lib/files";
 import { introSeen, markIntroSeen } from "../lib/intro";
 import { placeFor } from "../lib/place";
 import { ThemeChoiceProvider } from "../lib/theme-choice";
 
 startUpdateCheck();
+try {
+  clearShared(); // a report shared before the app was closed
+} catch {
+  // the next share clears it
+}
 void SplashScreen.preventAutoHideAsync().catch(() => undefined); // the brand stays up until the first screen can be drawn
 
 const GALLERY = process.env["EXPO_PUBLIC_GALLERY"] === "1"; // demo components, off in real builds

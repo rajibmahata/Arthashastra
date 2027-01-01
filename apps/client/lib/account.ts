@@ -47,4 +47,4 @@ export function useAction() {
   return { busy, error, setError, run };
 }
 
-export { download, pickFile, pickNamedFile } from "./files";
+export { canShareFiles, download, pickFile, pickNamedFile, savesFiles, shareFile } from "./files";

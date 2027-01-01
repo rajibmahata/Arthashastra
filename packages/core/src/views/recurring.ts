@@ -48,6 +48,8 @@ export interface RecurringEntry extends Omit<DueItem, "dueOn" | "daysUntil"> {
   lastPaidOn: string | null;
   /** Paid (or received) in this calendar month. */
   paidThisMonth: boolean;
+  /** False when it has missed two periods, or you stopped it. */
+  active: boolean;
   stopped: boolean;
   source: RecurringSource;
 }
@@ -115,12 +117,13 @@ export function upcomingDues(db: SqlDb, today: string, withinDays = 30): DueItem
     }));
 }
 
-function entriesOf(db: SqlDb, today: string, only?: string): RecurringEntry[] {
+/** Every entry. `ended` adds the ones with no payment for two periods: they still cost money in their own months. */
+export function entriesOf(db: SqlDb, today: string, only?: string, ended = false): RecurringEntry[] {
   const edits = allRecurringEdits(db);
   return db
     .all<Row>(`SELECT s.*, ${LAST4}, ${CATEGORY} FROM recurring_series s WHERE s.deleted = 0 ${only === undefined ? "" : "AND s.id = ?"} ORDER BY COALESCE(s.next_due_on, '9999'), s.id`, only === undefined ? [] : [only])
     .map((s) => ({ s, id: str(s["id"]), stopped: edits.get(str(s["id"]))?.stopped === true }))
-    .filter((x) => x.stopped || x.s["active"] === 1 || only !== undefined)
+    .filter((x) => x.stopped || x.s["active"] === 1 || ended || only !== undefined)
     .map(({ s, id, stopped }) => {
       const dueOn = str(s["next_due_on"]) || null;
       const lastPaidOn = str(s["last_seen_on"]) || null;
@@ -140,6 +143,7 @@ function entriesOf(db: SqlDb, today: string, only?: string): RecurringEntry[] {
         accountLast4: typeof s["last4"] === "string" ? s["last4"] : null,
         lastPaidOn,
         paidThisMonth: lastPaidOn !== null && lastPaidOn.slice(0, 7) === today.slice(0, 7),
+        active: s["active"] === 1 && !stopped,
         stopped,
         source: recurringSource(id, edits.get(id)),
       };
@@ -204,7 +208,6 @@ export function recurringView(db: SqlDb, now: number): RecurringView {
 
 export interface RecurringDetail extends RecurringEntry {
   dayOfMonth: number | null;
-  active: boolean;
   payments: { id: string; day: string; amountPaise: number; account: string | null }[];
 }
 

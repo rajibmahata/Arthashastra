@@ -130,7 +130,7 @@ Design these in Stitch with the same Arthashastra system (preferred), or Claude 
 | K3 | Forgot password flow | Email code, waiting for admin approval, temporary password, set new password | 1 |
 | K4 | Devices and sync | Devices list, revoke, last sync, pending changes, snapshot status | 1 |
 | K5 | Admin panel (/admin) | Recovery requests (approve, download blob, upload result, reject), users list, audit | 1 |
-| S15 | Monthly report | Report view and history | 2 |
+| S15 | Monthly report | Totals, sentences, graphs (months, kinds of cost, categories, days), income, payees, biggest payments, and Share as PDF (Summary or Full details) | 2 |
 
 ## 7. Navigation
 
