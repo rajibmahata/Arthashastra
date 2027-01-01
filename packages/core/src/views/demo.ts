@@ -59,6 +59,8 @@ export interface DemoOptions {
   monthEnd?: boolean;
   /** Add a SIP due in two days and a shop paid on the weekday of tomorrow, so their alerts can be seen. */
   upcoming?: boolean;
+  /** Add a card bill the bank wrote about, a bill that is late and one paid for the first time, so the bill reminders can be seen. */
+  bills?: boolean;
   /** Epoch ms of "now"; the latest month is the month of this day. */
   now: number;
 }
@@ -133,6 +135,12 @@ export async function seedDemo(env: { db: SqlDb; engine: SyncEngine }, opts: Dem
     for (const back of [3, 2, 1]) await put(addMonths(addDays(today, 2), -back), "Flexi Cap SIP", R(5000), "debit", "investment", "investment.mutual_funds");
     for (const [i, rupees] of [520, 560, 610, 540, 500, 580, 600, 550, 530, 590, 560, 540].entries()) await put(addDays(today, 1 - 7 * (12 - i)), "Fresh Chicken Corner", R(rupees), "debit", "spending", "spending.groceries");
   }
+  if (opts.bills) {
+    for (const back of [3, 2, 1]) await put(addMonths(addDays(today, -2), -back), "Tuition Fees", R(3200), "debit", "spending", "spending.education");
+    await put(addDays(today, -6), "City Gas", R(1150), "debit", "spending", "spending.bills_and_utilities");
+    const key = "bill:card|Demo Bank|4321";
+    await engine.upsert("settings", { id: key, key, value: JSON.stringify({ kind: "card", bank: "Demo Bank", last4: "4321", dueOn: addDays(today, 1), totalPaise: R(12480), minPaise: R(620), toldOn: addDays(today, -4) }) });
+  }
   // The balance the bank last stated.
   const last = db.all<{ id: string }>("SELECT id FROM transactions WHERE deleted = 0 ORDER BY occurred_at DESC, id DESC LIMIT 1")[0];
   if (last) await engine.upsert("transactions", { id: last.id, balance_after_paise: R(184500) });
@@ -148,5 +156,5 @@ export async function seedDemo(env: { db: SqlDb; engine: SyncEngine }, opts: Dem
   await engine.upsert("loans", { account_id: account, lender: "Demo Bank home loan", principal_paise: R(570000), emi_paise: R(18500) });
 
   await detectRecurring(env, opts.now);
-  if (opts.upcoming) await raiseDueAlerts(env, opts.now);
+  if (opts.upcoming || opts.bills) await raiseDueAlerts(env, opts.now);
 }

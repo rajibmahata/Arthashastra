@@ -17,8 +17,13 @@ export const PAGE = 500;
 
 /** Marker in device_flags: the inbox was read once more to find the messages of payments recorded before v6. */
 export const SOURCE_BACKFILL = "sms_source_backfill";
+/** Marker in device_flags: the inbox was read once more for the bills in messages that an older version set aside (CR-099). */
+export const BILLS_BACKFILL = "bill_notices_backfill";
+
+const flagged = (env: CaptureEnv, key: string): boolean => env.db.all("SELECT 1 FROM device_flags WHERE key = ?", [key]).length > 0;
 
 function needsBackfill(env: CaptureEnv): boolean {
+  if (!flagged(env, BILLS_BACKFILL)) return true;
   if (env.db.all("SELECT 1 FROM device_flags WHERE key = ?", [SOURCE_BACKFILL]).length > 0) return false;
   return env.db.all("SELECT 1 FROM transaction_sources WHERE deleted = 0 AND source = 'sms' LIMIT 1").length > 0;
 }
@@ -43,12 +48,13 @@ export async function syncInbox(env: CaptureEnv, reader: InboxReader, cursor: Cu
     );
     total.read += page.length;
     for (const k of ["dropped", "scam", "known", "created", "merged", "ignored", "failed"] as const) total[k] += r[k];
+    if (r.bills) total.bills = (total.bills ?? 0) + r.bills;
     since = Math.max(...page.map((m) => m.receivedAtMs));
     await cursor.set(Math.max(since, saved ?? 0));
     if (page.length < PAGE) break;
   }
   // Any complete read from here on keeps the text of what it records, so the backfill is never needed again.
-  if (backfill || saved === null) env.db.run("INSERT OR REPLACE INTO device_flags (key, value) VALUES (?, ?)", [SOURCE_BACKFILL, new Date(now).toISOString()]);
+  if (backfill || saved === null) for (const key of [SOURCE_BACKFILL, BILLS_BACKFILL]) env.db.run("INSERT OR REPLACE INTO device_flags (key, value) VALUES (?, ?)", [key, new Date(now).toISOString()]);
   return total;
 }
 
@@ -70,6 +76,7 @@ export async function rereadInbox(env: CaptureEnv, reader: InboxReader, cursor: 
   const add = (r: CaptureReport | RereadReport): void => {
     for (const k of ["dropped", "scam", "known", "created", "merged", "ignored", "failed"] as const) total[k] += r[k];
     if ("updated" in r) total.updated += r.updated;
+    if (r.bills) total.bills = (total.bills ?? 0) + r.bills;
   };
   for (;;) {
     const page = await reader.readInbox(since, PAGE);

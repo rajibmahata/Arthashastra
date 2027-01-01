@@ -420,9 +420,10 @@ try {
     a = await signUpAndSetup(email, demo ? "admin" : "code");
     await check("home");
   });
-  await step("an upcoming investment opens in a pop-up, once (CR-093)", async () => {
+  await step("bills and an upcoming investment open in a pop-up, once (CR-093, CR-099)", async () => {
     if (!demo) return;
-    await heading("Your upcoming investment");
+    await heading("Coming up");
+    for (const must of ["Bills to pay", "Demo Bank card xx4321 bill", "at least ₹620", "Tuition Fees"]) await text(must);
     await text("Flexi Cap SIP");
     await page.waitForTimeout(400); // the popup has finished sliding in
     await check("popup-upcoming");
@@ -430,6 +431,19 @@ try {
     await page.getByRole("button", { name: "Got it" }).waitFor({ state: "detached" });
     // The invented data is made again at each load, so later ones are closed as they come.
     await page.addLocatorHandler(page.getByRole("dialog").getByRole("button", { name: "Got it" }), async (b) => b.click());
+  });
+  await step("the bills of the month on Home: paid, taken back, and a question (CR-099)", async () => {
+    if (!demo) return;
+    await heading("Bills in December");
+    await page.getByRole("button", { name: "Paid, Tuition Fees" }).click();
+    await text("Tuition Fees is marked as paid");
+    await check("bills-paid");
+    await press("Undo");
+    await page.getByRole("button", { name: "Paid, Tuition Fees" }).waitFor();
+    await page.getByText("Does City Gas come again?").scrollIntoViewIfNeeded();
+    await check("bill-question");
+    await press("No, only once");
+    await page.getByText("Does City Gas come again?").waitFor({ state: "detached" });
   });
   await step("no request carried the password or the recovery words (AC-K1)", async () => {
     if (demo) return;

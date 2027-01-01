@@ -21,7 +21,9 @@ export const dueLine = (d: AlertDue): string => [SHORT_DAY(d.dueOn), EVERY[d.int
 
 /** What the last payments were, in words. Null when there were none. */
 export function lastLine(d: AlertDue): string | null {
-  if (d.daysUntil < 0) return "The app has not seen this payment yet.";
+  const least = d.leastPaise === null ? "" : ` The least to pay is ${formatINR(d.leastPaise)}.`;
+  if (d.daysUntil < 0) return `The app has not seen this payment yet.${least}`;
+  if (least) return least.trim();
   if (d.lastPaidOn === null || d.lastPaidPaise === null) return null;
   if (d.range) return `Usually ${rangeWords(d.range.lowPaise, d.range.highPaise)}. Last time ${formatINR(d.lastPaidPaise)} on ${formatDay(d.lastPaidOn)}.`;
   return `Last time ${formatINR(d.lastPaidPaise)} on ${formatDay(d.lastPaidOn)}.`;

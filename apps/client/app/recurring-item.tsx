@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { rupeesToPaise } from "@arthashastra/core/src/agents/balances";
+import { leastToPay } from "@arthashastra/core/src/agents/bill-notices";
 import { istDay } from "@arthashastra/core/src/agents/ledger";
 import {
   addRecurring, detectRecurring, editRecurring, markRecurringPaid, removeRecurring, setRecurringStopped,
@@ -15,6 +16,7 @@ import { recurringDetail, type RecurringDetail } from "@arthashastra/core/src/vi
 import { Card, ChangePurpose, EmptyState, FilterChips, FormError, Hero, HeroChip, IconTile, InfoBanner, Money, PrimaryButton, PurposeHero, PurposePicker, SecondaryButton, SectionHeader, Skeleton, SubScreen, Tappable, Text, TextField } from "../components";
 import { useAction } from "../lib/account";
 import { useDevice, useView } from "../lib/device";
+import { followBills } from "../lib/bills";
 import { dueWords, formatDay, formatINR, formatMonth } from "../lib/format";
 import { backTarget } from "../lib/nav";
 import { amountWords, dayOrdinal, EVERY, expenseChoices, kindLook, shopWords } from "../lib/recurring";
@@ -22,7 +24,7 @@ import { amountWords, dayOrdinal, EVERY, expenseChoices, kindLook, shopWords } f
 /** What is not an expense or an investment. */
 const APART = [{ id: "card", label: "Card bill" }, { id: "income", label: "Money in" }] as const;
 const INTERVALS = (["weekly", "monthly", "quarterly", "halfyearly", "yearly"] as const).map((id) => ({ id, label: EVERY[id]! }));
-const SOURCE = { payments: "Found from your payments", tracker: "From your tracker", you: "Added by you" } as const;
+const SOURCE = { payments: "Found from your payments", tracker: "From your tracker", you: "Added by you", bank: "From a message of your bank" } as const;
 /** "I paid this" is offered from this many days before it is due. */
 const PAY_EARLY_DAYS = 10;
 
@@ -210,8 +212,9 @@ function EntryItem({ id, from }: { id: string | undefined; from: string | undefi
 
   const income = e.kind === "income";
   const every = `${EVERY[e.interval] ?? "Repeats"}${e.dayOfMonth !== null && e.interval !== "weekly" ? `, around the ${dayOrdinal(e.dayOfMonth)}` : ""}`;
+  const least = e.dueOn && device.db ? leastToPay(device.db, e.dueOn, e.amountPaise) : null;
   const state = e.stopped ? "Stopped" : e.daysUntil === null ? "No due date yet" : e.daysUntil < 0 ? "Not seen yet" : income ? `Expected ${formatDay(e.dueOn!)}` : dueWords(e.daysUntil);
-  const act = (words: string, what: () => Promise<void>) => void run(async () => { await what(); await detectRecurring(env(), device.now()); setNote(words); device.refresh(); });
+  const act = (words: string, what: () => Promise<void>) => void run(async () => { await what(); await followBills(env(), device.now()); setNote(words); device.refresh(); });
   const today = istDay(new Date(device.now()).toISOString());
   return (
     <SubScreen title={e.name} back={back}>
@@ -225,10 +228,11 @@ function EntryItem({ id, from }: { id: string | undefined; from: string | undefi
       {note ? <InfoBanner tone="success" text={note} /> : null}
       {e.source === "tracker" && e.dueOn === null ? <InfoBanner tone="info" text="Your tracker gives the EMI but not the day. Tap Change and set the next due date to get a reminder" /> : null}
       {!e.stopped && !income && e.daysUntil !== null && e.daysUntil <= PAY_EARLY_DAYS ? (
-        <PrimaryButton label="I paid this" onPress={() => act("Marked as paid. The next due date moved on", () => markRecurringPaid(env(), e.id, today))} />
+        <PrimaryButton label="I paid this" onPress={() => act("Marked as paid. The next due date moved on", async () => void (await markRecurringPaid(env(), e.id, today)))} />
       ) : null}
       <Card>
         <Line label={income ? "Next expected" : "Next due"} value={e.dueOn && !e.stopped ? formatDay(e.dueOn, true) : "Not set"} />
+        {least ? <Line label="Least to pay" value={formatINR(least)} /> : null}
         <Line label={income ? "Last received" : "Last paid"} value={e.lastPaidOn ? `${e.payments[0]?.day === e.lastPaidOn ? `${formatINR(e.payments[0].amountPaise)} on ` : ""}${formatDay(e.lastPaidOn, true)}` : "Not seen yet"} />
         {e.interval !== "monthly" && e.amountPaise > 0 ? <Line label="Comes to, a month" value={formatINR(e.monthlyPaise)} /> : null}
         {e.accountLast4 ? <Line label="Account" value={`xx${e.accountLast4}`} /> : null}

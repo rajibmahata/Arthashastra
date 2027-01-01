@@ -229,10 +229,13 @@ export function InsightCard({ icon, tone, title, text, amount, note, children }:
 }
 
 /** A small pill button for an insight card. Solid for the main action, tonal for the other. */
-export function ChipButton({ label, onPress, solid }: { label: string; onPress: () => void; solid?: boolean }) {
+/** `about` tells a screen reader which of several equal buttons this is. */
+export function ChipButton({ label, onPress, solid, about, disabled }: { label: string; onPress: () => void; solid?: boolean; about?: string; disabled?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={about ? `${label}, ${about}` : undefined}
+      disabled={disabled}
       onPress={onPress}
       className={`min-h-[44px] justify-center rounded-full px-4 active:opacity-80 ${solid ? "bg-primary" : "bg-surface-container-high"}`}
     >

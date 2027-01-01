@@ -1,6 +1,7 @@
 // What the Alerts page, the bell and the pop-up show (CR-093, decision 031). Reads only from the local database.
 // Money is integer paise.
 import { alertKind, mutedKinds, openAlerts, payloadOf, textFor, weekdayName } from "../agents/alerts";
+import { leastToPay } from "../agents/bill-notices";
 import { dayDiff } from "../agents/days";
 import { findHabits, habitChoice, type MonthCost } from "../agents/habits";
 import { istDay } from "../agents/ledger";
@@ -10,8 +11,8 @@ import { recurringDetail } from "./recurring";
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const num = (v: unknown): number => (typeof v === "number" ? v : 0);
 
-export function alertText(db: SqlDb, a: Row): { title: string; body: string } {
-  const t = textFor(db, alertKind(db, a), payloadOf(a));
+export function alertText(db: SqlDb, a: Row, now?: number): { title: string; body: string } {
+  const t = textFor(db, alertKind(db, a), payloadOf(a), now);
   return { title: t.title, body: t.body.replace(/\bRs /g, "₹") };
 }
 
@@ -27,6 +28,8 @@ export interface AlertDue {
   amountPaise: number;
   dueOn: string;
   daysUntil: number;
+  /** The least to pay, when the bank named it. */
+  leastPaise: number | null;
   interval: string;
   accountLast4: string | null;
   lastPaidOn: string | null;
@@ -82,6 +85,7 @@ function dueOf(db: SqlDb, a: Row, now: number): AlertDue | null {
     amountPaise: e.amountPaise,
     dueOn: e.dueOn,
     daysUntil: e.daysUntil,
+    leastPaise: leastToPay(db, e.dueOn, e.amountPaise),
     interval: e.interval,
     accountLast4: e.accountLast4,
     lastPaidOn: e.payments[0]?.day ?? null,
@@ -123,7 +127,7 @@ export function alertList(db: SqlDb, now: number): AlertItem[] {
         id: str(a["id"]),
         kind,
         group,
-        ...alertText(db, a),
+        ...alertText(db, a, now),
         dueAt: str(a["due_at"]) || null,
         due: group === "investments" || group === "dues" ? dueOf(db, a, now) : null,
         regular: group === "regular" ? regularOf(db, a, now) : null,
@@ -138,14 +142,24 @@ export function alertList(db: SqlDb, now: number): AlertItem[] {
 
 export interface PopupView {
   items: AlertItem[];
+  /** What to remember as shown. A bill is shown again once it is late. */
+  keys: string[];
   /** All investments in it together. */
   investPaise: number;
 }
 
-/** What the pop-up tells when the app opens: investments of the next 3 days and the regular shops of tomorrow, each once.
+const popupKey = (a: AlertItem): string => (a.kind === "due_soon" ? `${a.id}@${(a.due?.daysUntil ?? 0) < 0 ? "late" : "day"}` : a.id);
+const POPUP_LATE_DAYS = 7;
+const inPopup = (a: AlertItem): boolean => {
+  const left = a.due?.daysUntil ?? 0;
+  return a.kind === "due_soon" ? a.due !== null && left <= 1 && left >= -POPUP_LATE_DAYS : (a.kind === "investment_due" || a.kind === "regular_spend") && left >= 0;
+};
+
+/** What the pop-up tells when the app opens: bills due today or tomorrow, or late, investments of the next 3 days and the
+ * regular shops of tomorrow, each once.
  * `seen` holds the alerts this device has shown before. Kinds you switched off are left out. */
 export function popupAlerts(db: SqlDb, now: number, seen: readonly string[]): PopupView {
   const muted = mutedKinds(db);
-  const items = alertList(db, now).filter((a) => (a.kind === "investment_due" || a.kind === "regular_spend") && !muted.includes(a.kind) && !seen.includes(a.id) && a.dueAt !== null && Date.parse(a.dueAt) <= now && (a.due?.daysUntil ?? 0) >= 0);
-  return { items, investPaise: items.reduce((sum, a) => sum + (a.group === "investments" ? num(a.due?.amountPaise) : 0), 0) };
+  const items = alertList(db, now).filter((a) => inPopup(a) && !muted.includes(a.kind) && !seen.includes(popupKey(a)) && a.dueAt !== null && Date.parse(a.dueAt) <= now);
+  return { items, keys: items.map(popupKey), investPaise: items.reduce((sum, a) => sum + (a.group === "investments" ? num(a.due?.amountPaise) : 0), 0) };
 }

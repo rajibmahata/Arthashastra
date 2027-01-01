@@ -8,6 +8,7 @@ import { popupAlerts, type AlertItem, type AlertRegular, type PopupView } from "
 import { useAction } from "../lib/account";
 import { CHECK_ICON, dayChip, dueLine, lastLine, planLine, rangeWords, visitLine } from "../lib/alerts";
 import { useAuth } from "../lib/auth-context";
+import { payBill } from "../lib/bills";
 import { categoryLook } from "../lib/categoryIcon";
 import { useDevice, useView } from "../lib/device";
 import { dueWords, formatINR, monthOnly } from "../lib/format";
@@ -68,10 +69,11 @@ export function AlertCard({ a, onManage }: { a: AlertItem; onManage: (r: AlertRe
       device.refresh();
     });
   const open = (pathname: string, id: string): void => router.push({ pathname, params: { id, from: "/alerts" } } as never);
+  const bill = a.kind === "due_soon";
   const later = (
     <>
       <ChipButton label="Snooze a day" onPress={() => act((env) => snoozeAlert(env, a.id, new Date(device.now() + DAY_MS).toISOString()))} />
-      <ChipButton label="Dismiss" onPress={() => act((env) => dismissAlert(env, a.id))} />
+      <ChipButton label={bill ? "Not this time" : "Dismiss"} onPress={() => act((env) => dismissAlert(env, a.id))} />
     </>
   );
   const invest = a.group === "investments";
@@ -102,7 +104,8 @@ export function AlertCard({ a, onManage }: { a: AlertItem; onManage: (r: AlertRe
         )}
         {device.engine ? (
           <View className="flex-row flex-wrap gap-2">
-            {d ? <ChipButton solid label="See details" onPress={() => open("/recurring-item", d.seriesId)} /> : null}
+            {bill && d ? <ChipButton solid label="I paid this" about={d.name} onPress={() => act(async (env) => void (await payBill(env, d.seriesId, device.now())))} /> : null}
+            {d ? <ChipButton solid={!bill} label="See details" onPress={() => open("/recurring-item", d.seriesId)} /> : null}
             {r ? <ChipButton solid label="Manage this cost" onPress={() => onManage(r)} /> : null}
             {!d && a.transactionId ? <ChipButton solid label="See the payment" onPress={() => open("/transaction", a.transactionId!)} /> : null}
             {later}
@@ -166,8 +169,23 @@ const SHOW_AFTER_MS = 1_500;
 export function UpcomingPanel({ v, onAll, onClose }: { v: PopupView; onAll: () => void; onClose: () => void }) {
   const invest = v.items.filter((a) => a.group === "investments" && a.due);
   const regular = v.items.filter((a) => a.regular);
+  const bills = v.items.filter((a) => a.kind === "due_soon" && a.due);
   return (
     <>
+      {bills.length > 0 && bills.length < v.items.length ? <Text variant="title-md">Bills to pay</Text> : null}
+      {bills.map((a) => (
+        <View key={a.id} className="min-h-[56px] flex-row items-center gap-3">
+          <IconTile icon={kindLook(a.due!.kind).icon} tone={a.due!.daysUntil < 0 ? "alert" : "teal"} />
+          <View className="flex-1">
+            <Text variant="title-md">{a.due!.name}</Text>
+            <Text variant="body-sm" className={a.due!.daysUntil < 0 ? "text-error" : "text-on-surface-variant"}>
+              {dueWords(a.due!.daysUntil)}
+              {a.due!.leastPaise !== null ? ` · at least ${formatINR(a.due!.leastPaise)}` : ""}
+            </Text>
+          </View>
+          {a.due!.amountPaise > 0 ? <Money text={formatINR(a.due!.amountPaise)} /> : null}
+        </View>
+      ))}
       {invest.length > 0 ? (
         <View className="rounded-lg bg-success-container p-4">
           <Text variant="label-md" className="text-on-success-container">
@@ -189,7 +207,7 @@ export function UpcomingPanel({ v, onAll, onClose }: { v: PopupView; onAll: () =
           {a.due!.amountPaise > 0 ? <Money text={formatINR(a.due!.amountPaise)} /> : null}
         </View>
       ))}
-      {regular.length > 0 && invest.length > 0 ? <Text variant="title-md">Your regular expenses</Text> : null}
+      {regular.length > 0 && invest.length + bills.length > 0 ? <Text variant="title-md">Your regular expenses</Text> : null}
       {regular.map((a) => (
         <View key={a.id} className="min-h-[56px] flex-row items-center gap-3">
           <IconTile icon={categoryLook(a.regular!.category ?? "").icon} tone="warning" />
@@ -207,7 +225,7 @@ export function UpcomingPanel({ v, onAll, onClose }: { v: PopupView; onAll: () =
   );
 }
 
-/** Opens by itself on Home when an investment goes out in the next 3 days, or a regular shop is tomorrow. Each one is shown once on this
+/** Opens by itself on Home when a bill is due today or tomorrow, or late, an investment goes out in the next 3 days, or a regular shop is tomorrow. Each one is shown once on this
  * device, and never on top of another pop-up. */
 export function UpcomingPopup() {
   const router = useRouter();
@@ -218,7 +236,7 @@ export function UpcomingPopup() {
   const [seen, setSeen] = useState<string[] | null>(null);
   const [shown, setShown] = useState<PopupView | null>(null);
   const { data: next } = useView((db, now) => (seen === null ? null : popupAlerts(db, now, seen)), [seen]);
-  const ids = next?.items.map((a) => a.id).join("|") ?? "";
+  const ids = next?.keys.join("|") ?? "";
   const latest = useRef(next);
   latest.current = next;
   useEffect(() => {
@@ -230,7 +248,7 @@ export function UpcomingPopup() {
     const timer = setTimeout(() => {
       const v = latest.current;
       if (!v || v.items.length === 0 || !claimPopup("upcoming")) return;
-      const all = addSeen(seen, v.items.map((a) => a.id));
+      const all = addSeen(seen, v.keys);
       setShown(v);
       setSeen(all);
       void kv.set(key, JSON.stringify(all)).catch(() => undefined);
@@ -242,9 +260,10 @@ export function UpcomingPopup() {
     setShown(null);
     freePopup("upcoming");
   };
+  const bills = shown?.items.filter((a) => a.kind === "due_soon").length ?? 0;
   const count = shown?.items.filter((a) => a.group === "investments").length ?? 0;
   return (
-    <Sheet visible={shown !== null && session !== null} title={count === 0 ? "Coming up" : count === 1 ? "Your upcoming investment" : "Your upcoming investments"} onClose={close}>
+    <Sheet visible={shown !== null && session !== null} title={bills > 0 && bills === shown?.items.length ? "Bills to pay" : bills > 0 || count === 0 ? "Coming up" : count === 1 ? "Your upcoming investment" : "Your upcoming investments"} onClose={close}>
       {shown ? (
         <UpcomingPanel
           v={shown}

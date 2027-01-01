@@ -10,6 +10,7 @@ import type { SyncEngine } from "../sync/engine";
 import { addDays, dayDiff, toMs } from "./days";
 import { istDay } from "./ledger";
 import { accountBalance } from "./balances";
+import { leastToPay } from "./bill-notices";
 import { findHabits, habitChoice } from "./habits";
 import { recurringName } from "./recurring";
 
@@ -54,6 +55,26 @@ const at6pm = (day: string): string => new Date(Date.parse(`${day}T18:00:00+05:3
 
 export const DUE_SOON_DAYS = 3;
 export const LOW_BALANCE_DAYS = 7;
+/** A payment that did not arrive stays this long after its day; then Recurring has it under "Not seen yet". */
+const LATE_DAYS = 3;
+/** A bill stays longer: it is the one not to miss. */
+const LATE_BILL_DAYS = 30;
+const LATE_RAISE_DAYS = 7;
+
+/** An investment goes out by itself and costs nothing when it is late. A weekly payment comes again too soon to chase. */
+const isBill = (kind: string, interval: string): boolean => kind !== "sip" && interval !== "weekly";
+
+/**
+ * The days a payment is told about, counted from its due date (CR-099, decision 035): early for one that comes a few times a
+ * year, three days before, on the day, and after it until it is paid. A subscription renews by itself, so it is asked about once.
+ */
+function reminderDays(kind: string, interval: string): number[] {
+  if (kind === "sip") return [-DUE_SOON_DAYS];
+  if (interval === "weekly") return [-DUE_SOON_DAYS, 0];
+  const early = interval === "yearly" ? [-30, -7] : interval === "halfyearly" ? [-14] : interval === "quarterly" ? [-7] : [];
+  return [...early, -DUE_SOON_DAYS, 0, ...(kind === "subscription" ? [3] : [1, 3, 7])];
+}
+const reminderTimes = (kind: string, interval: string, due: string): number[] => reminderDays(kind, interval).map((n) => Date.parse(at8am(addDays(due, n))));
 
 const dueSeries = (db: SqlDb): Row[] => db.all<Row>("SELECT * FROM recurring_series WHERE deleted = 0 AND active = 1 AND next_due_on IS NOT NULL AND kind != 'income'");
 
@@ -72,8 +93,8 @@ function duesByAccount(db: SqlDb, today: string): Map<string, { total: number; l
   return out;
 }
 
-/** Dues in the next days (EMI, subscription, bill): one alert per due date, shown at 08:00 IST
- * three days before. Also a low-balance alert when the dues of an account are more than its last
+/** Dues in the next days (EMI, subscription, bill): one alert per due date, told about more than once until it is paid
+ * (reminderDays), at 08:00 IST. Also a low-balance alert when the dues of an account are more than its last
  * known balance (AC11.2), and the friendly note about a shop you pay on that day of most weeks. */
 export async function raiseDueAlerts(env: AlertEnv, now: number): Promise<number> {
   const today = istDay(new Date(now).toISOString());
@@ -82,14 +103,16 @@ export async function raiseDueAlerts(env: AlertEnv, now: number): Promise<number
   for (const s of series) {
     const due = String(s["next_due_on"]);
     const left = dayDiff(due, today);
-    if (left < 0 || left > LOW_BALANCE_DAYS) continue;
-    if (s["interval"] === "weekly" && left > DUE_SOON_DAYS) continue; // or a weekly one would always be in the list
+    const [kind, interval] = [String(s["kind"]), String(s["interval"])];
+    const first = reminderDays(kind, interval)[0]!;
+    if (left < (isBill(kind, interval) ? -LATE_RAISE_DAYS : 0) || left > Math.max(LOW_BALANCE_DAYS, -first)) continue;
+    if (interval === "weekly" && left > DUE_SOON_DAYS) continue; // or a weekly one would always be in the list
     const ok = await raiseAlert(env, {
       key: `due_soon:${String(s["id"])}:${due}`,
       kind: "due_soon",
       refTable: "recurring_series",
       refId: String(s["id"]),
-      dueAt: at8am(addDays(due, -DUE_SOON_DAYS)),
+      dueAt: at8am(addDays(due, first)),
       payload: { series_id: String(s["id"]), due_on: due, amount_paise: Number(s["amount_typical_paise"] ?? 0), series_kind: String(s["kind"]) },
     });
     if (ok) raised += 1;
@@ -147,7 +170,7 @@ export interface Notification {
 
 /** An alert that is still to come, handed to the phone so that it shows also when the app stays closed. */
 export interface PlannedNotification {
-  /** The alerts it stands for. */
+  /** The alerts it stands for. A payment that is told about more than once has its time behind the id. */
   alertIds: string[];
   at: number;
   title: string;
@@ -189,14 +212,25 @@ export const payloadOf = (a: Row): Record<string, unknown> => {
 };
 
 /** The plain-words title and body of an alert. */
-export function textFor(db: SqlDb, kind: string, p: Record<string, unknown>): { title: string; body: string } {
+export function textFor(db: SqlDb, kind: string, p: Record<string, unknown>, now?: number): { title: string; body: string } {
   const name = (seriesId: unknown): string => {
     const s = db.all<{ counterparty_id: string | null }>("SELECT counterparty_id FROM recurring_series WHERE id = ?", [String(seriesId)])[0];
     return s ? recurringName(db, String(seriesId), s.counterparty_id) : "A payment";
   };
   switch (kind) {
-    case "due_soon":
-      return { title: "Payment due soon", body: `${name(p["series_id"])}${Number(p["amount_paise"]) > 0 ? `: ${rupees(Number(p["amount_paise"]))}` : ""} is due on ${dayWords(String(p["due_on"]))}.` };
+    case "due_soon": {
+      const due = String(p["due_on"]);
+      // The bank may have named the amount after the alert was made.
+      const s = db.all<{ amount: number | null }>("SELECT amount_typical_paise AS amount FROM recurring_series WHERE id = ? AND next_due_on = ?", [String(p["series_id"]), due])[0];
+      const paise = Number(s?.amount ?? p["amount_paise"]);
+      const what = `${name(p["series_id"])}${paise > 0 ? `: ${rupees(paise)}` : ""}`;
+      const min = leastToPay(db, due, paise);
+      const least = min === null ? "" : ` The least to pay is ${rupees(min)}.`;
+      const left = now === undefined ? 1 : dayDiff(due, istDay(new Date(now).toISOString()));
+      if (left < 0) return { title: "Did you pay this?", body: `${what} was due on ${dayWords(due)}. The app has not seen a payment yet.${least}` };
+      if (left === 0) return { title: "Payment due today", body: `${what} is due today.${least}` };
+      return { title: "Payment due soon", body: `${what} is due on ${dayWords(due)}.${least}` };
+    }
     case "investment_due":
       return { title: "Your upcoming investment", body: `${name(p["series_id"])}${Number(p["amount_paise"]) > 0 ? `: ${rupees(Number(p["amount_paise"]))}` : ""} goes out on ${dayWords(String(p["due_on"]))}.` };
     case "regular_spend": {
@@ -229,7 +263,7 @@ export function textFor(db: SqlDb, kind: string, p: Record<string, unknown>): { 
 /** Every alert the app can give, with the rule behind it in plain words. */
 export const ALERT_KINDS: { kind: string; label: string; help: string }[] = [
   { kind: "investment_due", label: "Upcoming investments", help: "A SIP or other regular investment goes out in the next 3 days" },
-  { kind: "due_soon", label: "Payments due soon", help: "A bill, EMI, subscription, rent or card bill is due in the next 3 days" },
+  { kind: "due_soon", label: "Payments due soon", help: "A bill, EMI, subscription, rent or card bill: 3 days before, on the day, and again after it until it is paid. A yearly one also a month before" },
   { kind: "regular_spend", label: "Regular expenses", help: "The evening before a shop you pay on the same day of most weeks, with the usual cost" },
   { kind: "low_balance", label: "Low balance", help: "Payments of the next 7 days are more than the balance of the account" },
   { kind: "price_change", label: "Price changes", help: "A steady payment changed by more than 5 percent" },
@@ -261,13 +295,18 @@ export async function setKindMuted(env: AlertEnv, kind: string, muted: boolean):
  */
 export async function notifyDue(env: AlertEnv, notifier: Notifier, now: number): Promise<number> {
   const waiting = env.db.all<Row>(
-    "SELECT * FROM alerts WHERE deleted = 0 AND status IN ('pending','snoozed') AND notified_at IS NULL AND due_at <= ? ORDER BY due_at, id",
+    "SELECT * FROM alerts WHERE deleted = 0 AND status IN ('pending','snoozed') AND (notified_at IS NULL OR kind = 'due_soon') AND due_at <= ? ORDER BY due_at, id",
     [new Date(now).toISOString()],
   );
-  const due = waiting.filter((a) => stillTrue(env.db, a, now)).map((a) => ({ id: String(a["id"]), kind: alertKind(env.db, a), payload: payloadOf(a) }));
+  const due = waiting.flatMap((a) => {
+    const at = a["kind"] === "due_soon" ? reminderNow(env.db, a, now) : Date.parse(String(a["due_at"]));
+    return at === null || !stillTrue(env.db, a, now) ? [] : [{ id: String(a["id"]), at, first: a["notified_at"] === null, kind: alertKind(env.db, a), payload: payloadOf(a) }];
+  });
   const muted = new Set(mutedKinds(env.db));
-  const already = new Set((await notifier.told?.(now)) ?? []);
-  const told = due.filter((a) => !muted.has(a.kind) && !already.has(a.id));
+  const already = (await notifier.told?.(now)) ?? [];
+  const phoneTold = (a: { id: string; at: number; first: boolean }): boolean =>
+    already.some((key) => (key === a.id ? a.first : key.startsWith(`${a.id}@`) && Number(key.slice(a.id.length + 1)) >= a.at));
+  const told = due.filter((a) => !muted.has(a.kind) && !phoneTold(a));
   // Several regular shops on one day are one notification, so they never pile up.
   const regular = told.filter((a) => a.kind === "regular_spend");
   let shown = 0;
@@ -276,7 +315,7 @@ export async function notifyDue(env: AlertEnv, notifier: Notifier, now: number):
       if (a !== regular[0]) continue;
       const names = regular.map((r) => textFor(env.db, r.kind, r.payload).title.replace(/^.* is your day for /, ""));
       await notifier.show({ alertId: a.id, kind: a.kind, title: "Your regular expenses", body: `Coming up: ${names.join(", ")}. Open Arthashastra to see the usual costs.` });
-    } else await notifier.show({ alertId: a.id, kind: a.kind, ...textFor(env.db, a.kind, a.payload) });
+    } else await notifier.show({ alertId: a.id, kind: a.kind, ...textFor(env.db, a.kind, a.payload, now) });
     shown += 1;
   }
   for (const a of due) await env.engine.upsert("alerts", { id: a.id, status: "pending", notified_at: new Date(now).toISOString() });
@@ -284,42 +323,61 @@ export async function notifyDue(env: AlertEnv, notifier: Notifier, now: number):
   return shown;
 }
 
+/** The reminder of a payment whose time has come and that was not told yet: its time, or null. */
+function reminderNow(db: SqlDb, a: Row, now: number): number | null {
+  const told = typeof a["notified_at"] === "string" ? Date.parse(a["notified_at"]) : null;
+  const from = Date.parse(String(a["due_at"]));
+  const s = db.all<{ kind: string; interval: string }>("SELECT kind, interval FROM recurring_series WHERE id = ?", [String(a["ref_id"])])[0];
+  if (!s) return null;
+  // Told for the first time, or again after a snooze. Otherwise the newest reminder that came after the last one.
+  const times = [...(told === null ? [from] : []), ...reminderTimes(s.kind, s.interval, String(payloadOf(a)["due_on"]))].filter((t) => t <= now && t >= from && (told === null || t > told));
+  return times.length > 0 ? Math.max(...times) : null;
+}
+
 const PLAN_DAYS = 30;
-const PLAN_MOST = 12;
+const PLAN_MOST = 30;
 
 /**
  * The notifications of the next 30 days, known from the due dates and the regular shops. They wait in the phone outside
  * the encrypted database, so they name no payee and no amount.
  */
 export function planAhead(db: SqlDb, now: number): PlannedNotification[] {
-  const today = istDay(new Date(now).toISOString());
   const muted = new Set(mutedKinds(db));
   const found: { id: string; kind: string; at: string; day: string }[] = [];
+  for (const s of dueSeries(db)) {
+    const due = String(s["next_due_on"]);
+    const [series, interval] = [String(s["kind"]), String(s["interval"])];
+    const kind = series === "sip" ? "investment_due" : "due_soon";
+    const id = `alert:due_soon:${String(s["id"])}:${due}`;
+    const have = db.all<Row>("SELECT status, due_at, notified_at FROM alerts WHERE id = ? AND deleted = 0", [id])[0];
+    if (muted.has(kind) || have?.["status"] === "dismissed") continue;
+    const snoozed = have?.["status"] === "snoozed" && typeof have["due_at"] === "string" ? Date.parse(have["due_at"]) : null;
+    const times = reminderTimes(series, interval, due).filter((t) => t > (snoozed ?? now));
+    for (const t of snoozed === null ? times : [snoozed, ...times]) found.push({ id: `${id}@${t}`, kind, at: new Date(t).toISOString(), day: due });
+  }
   const add = (key: string, kind: string, at: string, day: string): void => {
     const id = `alert:${key}`;
     const have = db.all<Row>("SELECT status, due_at, notified_at FROM alerts WHERE id = ? AND deleted = 0", [id])[0];
     if (muted.has(kind) || have?.["status"] === "dismissed" || (have !== undefined && have["notified_at"] !== null)) return;
     found.push({ id, kind, at: typeof have?.["due_at"] === "string" ? have["due_at"] : at, day });
   };
-  for (const s of dueSeries(db)) {
-    const due = String(s["next_due_on"]);
-    if (due >= today) add(`due_soon:${String(s["id"])}:${due}`, s["kind"] === "sip" ? "investment_due" : "due_soon", at8am(addDays(due, -DUE_SOON_DAYS)), due);
-  }
   for (const h of findHabits(db, now)) if (!habitChoice(db, h.payeeId).off) add(`regular_spend:${h.payeeId}:${h.nextOn}`, "regular_spend", at6pm(addDays(h.nextOn, -1)), h.nextOn);
   const groups = new Map<string, typeof found>();
   for (const f of found) {
     const at = Date.parse(f.at);
     if (at <= now || at > now + PLAN_DAYS * 86_400_000) continue;
-    const key = `${f.kind}|${at}`;
+    const key = `${f.kind}|${at}|${Math.sign(dayDiff(istDay(f.at), f.day))}`;
     groups.set(key, [...(groups.get(key) ?? []), f]);
   }
-  const words = (kind: string, n: number, day: string): { title: string; body: string } => {
+  const words = (kind: string, n: number, day: string, on: string): { title: string; body: string } => {
     if (kind === "investment_due") return { title: n === 1 ? "Your upcoming investment" : `${n} upcoming investments`, body: `Going out on ${dayWords(day)}. Open Arthashastra to see the details.` };
     if (kind === "regular_spend") return { title: n === 1 ? "A regular expense is coming up" : `${n} regular expenses are coming up`, body: `${weekdayName(day)} is your usual day. Open Arthashastra to see what it usually costs.` };
+    if (on > day) return { title: n === 1 ? "Did you pay this?" : `Did you pay these ${n}?`, body: n === 1 ? `A payment was due on ${dayWords(day)}. Open Arthashastra to check.` : "Their due dates have passed. Open Arthashastra to check." };
+    if (on === day) return { title: n === 1 ? "Payment due today" : `${n} payments due today`, body: "Open Arthashastra to see the details." };
     return { title: n === 1 ? "Payment due soon" : `${n} payments due soon`, body: `Due on ${dayWords(day)}. Open Arthashastra to see the details.` };
   };
   return [...groups.values()]
-    .map((g) => ({ alertIds: g.map((f) => f.id), at: Date.parse(g[0]!.at), ...words(g[0]!.kind, g.length, g.map((f) => f.day).sort()[0]!) }))
+    .map((g) => ({ alertIds: g.map((f) => f.id), at: Date.parse(g[0]!.at), ...words(g[0]!.kind, g.length, g.map((f) => f.day).sort()[0]!, istDay(g[0]!.at)) }))
     .sort((a, b) => a.at - b.at)
     .slice(0, PLAN_MOST);
 }
@@ -335,9 +393,6 @@ export async function snoozeAlert(env: AlertEnv, id: string, untilIso: string): 
 
 /** An alert that only tells you about something leaves the list after this many days. */
 const KEEP_DAYS = 30;
-/** A payment that did not arrive stays this long after its day; then Recurring has it under "Not seen yet". */
-const LATE_DAYS = 3;
-
 /** Whether an alert still says something true and useful. One that does not is left out, never deleted: what you dismissed
  * stays dismissed, and the same alert is not raised twice. */
 function stillTrue(db: SqlDb, a: Row, now: number): boolean {
@@ -348,8 +403,8 @@ function stillTrue(db: SqlDb, a: Row, now: number): boolean {
   switch (String(a["kind"])) {
     case "due_soon": {
       // Paid: the entry has moved on to its next date. Stopped, removed or given another date: nothing to remind about.
-      const s = db.all<Row>("SELECT next_due_on, active, deleted FROM recurring_series WHERE id = ?", [ref])[0];
-      return s !== undefined && s["deleted"] === 0 && s["active"] === 1 && s["next_due_on"] === p["due_on"] && dayDiff(today, String(p["due_on"])) <= LATE_DAYS;
+      const s = db.all<Row>("SELECT next_due_on, active, deleted, kind, interval FROM recurring_series WHERE id = ?", [ref])[0];
+      return s !== undefined && s["deleted"] === 0 && s["active"] === 1 && s["next_due_on"] === p["due_on"] && dayDiff(today, String(p["due_on"])) <= (isBill(String(s["kind"]), String(s["interval"])) ? LATE_BILL_DAYS : LATE_DAYS);
     }
     case "regular_spend": {
       const on = String(p["on"]);

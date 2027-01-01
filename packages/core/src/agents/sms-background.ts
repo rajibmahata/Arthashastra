@@ -48,7 +48,7 @@ export async function backgroundSms(env: LabelEnv, deps: BackgroundSmsDeps, now:
   }
   if (!report) return none;
   const recorded = report.created + report.merged;
-  if (recorded === 0) return { ...none, read: report.read };
+  if (recorded === 0 && !report.bills) return { ...none, read: report.read };
   const pipeline = await runPipeline(env, deps.notifier, now).catch(() => null);
   let synced = false;
   try {

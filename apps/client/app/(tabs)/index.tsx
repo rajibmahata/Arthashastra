@@ -8,7 +8,7 @@ import { NONE, type TotalQuery } from "@arthashastra/core/src/views/behind";
 import { categorySpend, dailySpend } from "@arthashastra/core/src/views/spend";
 import { findUnusual, markFine } from "@arthashastra/core/src/agents/unusual";
 import { istDay } from "@arthashastra/core/src/agents/ledger";
-import { AddPayments, AppNews, BiggestDays, CategoryBars, CategoryTiles, Card, ChipButton, DailyBars, DueRow, FirstHome, FormError, HeroCard, Icon, InsightCard, InsightRow, Loader, MonthSwitcher, NavRow, NeedsWantsBar, PrimaryButton, PrivacyBar, QuickActions, SavingsCard, SecondaryButton, SetupCard, Sheet, TabScreen, TargetBar, Text, TextField, Money, WeekStrip } from "../../components";
+import { AddPayments, AppNews, BiggestDays, BillsSection, CategoryBars, CategoryTiles, Card, ChipButton, DailyBars, DueRow, FirstHome, FormError, HeroCard, Icon, InsightCard, InsightRow, Loader, MonthSwitcher, NavRow, NeedsWantsBar, PrimaryButton, PrivacyBar, QuickActions, SavingsCard, SecondaryButton, SetupCard, Sheet, TabScreen, TargetBar, Text, TextField, Money } from "../../components";
 import { useAction } from "../../lib/account";
 import { useAuth } from "../../lib/auth-context";
 import { useDevice, useView } from "../../lib/device";
@@ -130,6 +130,7 @@ export default function Home() {
             </Card>
           )}
           <SetupCard />
+          {month === current && !nothing ? <BillsSection week={week} /> : null}
           {spotted > 0 ? (
             <>
               <View className="flex-row items-center justify-between">
@@ -259,26 +260,29 @@ export default function Home() {
               </Card>
             </>
           ) : null}
-          <View className="flex-row items-center justify-between">
-            <Text variant="title-lg" accessibilityRole="header">
-              {month === current ? "Next 7 days" : "Due soon"}
-            </Text>
-            <Pressable accessibilityRole="link" accessibilityLabel="View radar" onPress={() => router.push("/recurring")} className="min-h-[44px] justify-center">
-              <Text variant="label-lg" className="text-primary">
-                View radar
-              </Text>
-            </Pressable>
-          </View>
-          {month === current && week ? <WeekStrip days={week} /> : null}
-          <Card>
-            {h.dues.length === 0 ? (
-              <Text variant="body-md" className="py-2 text-on-surface-variant">
-                Nothing due in the next 2 weeks.
-              </Text>
-            ) : (
-              h.dues.map((d) => <DueRow key={d.id} name={d.name} sub={d.accountLast4 ? `xx${d.accountLast4}` : undefined} amountPaise={d.amountPaise} daysUntil={d.daysUntil} icon={kindLook(d.kind).icon} onPress={() => router.push({ pathname: "/recurring-item", params: { id: d.id, from: here } } as never)} tone={d.daysUntil < 0 ? "bad" : "neutral"} />)
-            )}
-          </Card>
+          {month === current ? null : (
+            <>
+              <View className="flex-row items-center justify-between">
+                <Text variant="title-lg" accessibilityRole="header">
+                  Due soon
+                </Text>
+                <Pressable accessibilityRole="link" accessibilityLabel="View radar" onPress={() => router.push("/recurring")} className="min-h-[44px] justify-center">
+                  <Text variant="label-lg" className="text-primary">
+                    View radar
+                  </Text>
+                </Pressable>
+              </View>
+              <Card>
+                {h.dues.length === 0 ? (
+                  <Text variant="body-md" className="py-2 text-on-surface-variant">
+                    Nothing due in the next 2 weeks.
+                  </Text>
+                ) : (
+                  h.dues.map((d) => <DueRow key={d.id} name={d.name} sub={d.accountLast4 ? `xx${d.accountLast4}` : undefined} amountPaise={d.amountPaise} daysUntil={d.daysUntil} icon={kindLook(d.kind).icon} onPress={() => router.push({ pathname: "/recurring-item", params: { id: d.id, from: here } } as never)} tone={d.daysUntil < 0 ? "bad" : "neutral"} />)
+                )}
+              </Card>
+            </>
+          )}
         </>
       ) : null}
       <Sheet visible={settingTarget} title="Monthly limit for wants" onClose={() => setSettingTarget(false)}>

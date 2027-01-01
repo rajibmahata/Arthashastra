@@ -18,6 +18,7 @@ import { LENDING, READ_AS_RECEIVED } from "../views/flow";
 import { accountName, FEE_SOURCE } from "./own-moves";
 import { raiseAlert } from "./alerts";
 import { isNamelessAutopay } from "./autopay-key";
+import { BillTold, billNotices } from "./bill-notices";
 import { billedCard } from "./card-bills";
 import { dayDiff, median } from "./days";
 import { istDay } from "./ledger";
@@ -39,7 +40,7 @@ const HABITS = ["food_and_dining", "groceries", "transport_and_fuel", "shopping"
 const HOUSEHOLD = new Set(["cat:transfer_person.family", "cat:transfer_person.rent_to_landlord"]);
 const AUTO_MODES = new Set(["nach", "ecs", "si", "bill"]);
 
-interface Payment extends Point {
+export interface Payment extends Point {
   payee: string | null;
   name: string;
   category: string;
@@ -162,17 +163,20 @@ export async function saveRecurringEdit(env: RecurringEnv, id: string, edit: Rec
 const LOAN = "loan-emi:";
 const PREMIUM = "premium:";
 const CARD = "card-bill:";
+/** An entry known only from a message of the bank that a bill is due (CR-099). */
+const TOLD = "bill-notice:";
 
-export type RecurringSource = "payments" | "tracker" | "you";
+export type RecurringSource = "payments" | "tracker" | "you" | "bank";
 /** Where an entry comes from. */
 export const recurringSource = (id: string, edit: RecurringEdit | undefined): RecurringSource =>
-  edit?.manual ? "you" : id.startsWith(LOAN) || id.startsWith(PREMIUM) ? "tracker" : "payments";
+  edit?.manual ? "you" : id.startsWith(LOAN) || id.startsWith(PREMIUM) ? "tracker" : id.startsWith(TOLD) ? "bank" : "payments";
 
 /** What an entry is called: your name for it, the payee, or what it stands for. */
 export function recurringName(db: SqlDb, id: string, counterpartyId: SqlValue | undefined): string {
   const yours = recurringEdit(db, id).name;
   if (yours) return yours;
   if (id.startsWith(CARD)) return `${accountName(db, id.slice(CARD.length)) ?? "Credit card"} bill`;
+  if (id.startsWith(TOLD)) return billNotices(db).find((n) => n.key === id.slice(TOLD.length))?.name ?? "Bill";
   if (id.startsWith(LOAN)) return db.all<{ lender: string }>("SELECT lender FROM loans WHERE id = ?", [id.slice(LOAN.length)])[0]?.lender ?? "Loan EMI";
   if (id.startsWith(PREMIUM)) return db.all<{ name: string }>("SELECT name FROM other_assets WHERE id = ?", [id.slice(PREMIUM.length)])[0]?.name ?? "Premium";
   if (typeof counterpartyId !== "string") return "Autopay with no name";
@@ -256,6 +260,7 @@ export async function detectRecurring(env: RecurringEnv, now: number): Promise<R
   const taken = new Set<string>();
   const inStream = new Set<string>();
   const found: Found[] = [];
+  const told = new BillTold(env.db, all, edits, today);
 
   for (const { stream, card } of allStreams(all, env.db)) {
     const list = stream.points;
@@ -272,16 +277,19 @@ export async function detectRecurring(env: RecurringEnv, now: number): Promise<R
     const days = list.map((p) => p.day);
     const lastDay = edit.paidOn && edit.paidOn > last.day ? edit.paidOn : last.day;
     const day = edit.day ?? usualDay(days);
+    const due = dueWith(edit, iv, lastDay, day, dueAfterPaid(iv, nextDue(iv, lastDay === last.day ? prev.day : last.day, day), lastDay, day));
+    // What the bank says about this bill is surer than the pattern.
+    const bill = told.take({ id, kind: edit.kind ?? kind, name: list.map((p) => p.name).join(" "), amount: last.amount, card, edit, due, iv, day });
     const isNew = await put(env, id, {
       counterparty_id: last.payee,
       kind: edit.kind ?? kind,
       interval: iv.name,
-      amount_typical_paise: edit.amountPaise ?? Math.round(changed ? last.amount : median(amounts)),
+      amount_typical_paise: bill?.amount ?? edit.amountPaise ?? Math.round(changed ? last.amount : median(amounts)),
       tolerance_pct: SAME_AMOUNT_PCT,
       day_of_period: day,
-      next_due_on: dueWith(edit, iv, lastDay, day, dueAfterPaid(iv, nextDue(iv, lastDay === last.day ? prev.day : last.day, day), lastDay, day)),
-      last_seen_on: lastDay,
-      active: edit.stopped || dayDiff(today, lastDay) > 2 * iv.length ? 0 : 1,
+      next_due_on: bill?.due ?? due,
+      last_seen_on: bill?.paidOn && bill.paidOn > lastDay ? bill.paidOn : lastDay,
+      active: edit.stopped || (!bill?.open && dayDiff(today, lastDay) > 2 * iv.length) ? 0 : 1,
     });
     if (isNew) report.created += 1;
     report.series += 1;
@@ -306,12 +314,13 @@ export async function detectRecurring(env: RecurringEnv, now: number): Promise<R
   const loose = all.filter((p) => !inStream.has(p.id));
   for (const s of env.db.all<Row>("SELECT * FROM recurring_series WHERE deleted = 0 ORDER BY id")) {
     const id = String(s["id"]);
-    if (taken.has(id)) continue;
+    if (taken.has(id) || id.startsWith(TOLD) || told.isCardEntry(id)) continue;
     const edit = edits.get(id);
     if (edit !== undefined || known.has(id)) byHand.add(id);
-    if (byHand.has(id)) await followByHand(env, s, edit ?? {}, loose, today, known, all.some((p) => p.recurringId === id));
+    if (byHand.has(id)) await followByHand(env, s, edit ?? {}, loose, today, known, all.some((p) => p.recurringId === id), told);
     else if (s["active"] === 1) await put(env, id, { active: 0 }); // its payments no longer make a commitment
   }
+  await fromBank(env, told, edits, byHand);
   const fits = new Set(all.map((p) => p.id));
   // A payment that left its entry (it was relabelled, or it was a one-off) no longer points at it.
   for (const p of env.db.all<{ id: string; recurring_id: string }>("SELECT id, recurring_id FROM transactions WHERE deleted = 0 AND recurring_id IS NOT NULL")) {
@@ -417,9 +426,36 @@ async function fromTracker(env: RecurringEnv, today: string, found: Found[], edi
   return use;
 }
 
+/** Bills the bank wrote about that no other entry stands for: a credit card or a loan with too few payments to see a pattern. */
+async function fromBank(env: RecurringEnv, told: BillTold, edits: Map<string, RecurringEdit>, byHand: Set<string>): Promise<void> {
+  const use = new Set<string>();
+  const iv = intervalOf("monthly");
+  for (const n of told.left()) {
+    const id = n.cardId !== null ? CARD + n.cardId : TOLD + n.key;
+    const have = env.engine.get("recurring_series", id);
+    const edit = edits.get(id) ?? {};
+    const day = edit.day ?? Number(n.dueOn.slice(8, 10));
+    const bill = told.stand(n, edit, edit.dueOn ?? null, iv, day);
+    use.add(id);
+    byHand.add(id);
+    await put(env, id, {
+      counterparty_id: null,
+      kind: edit.kind ?? n.kind,
+      interval: "monthly",
+      amount_typical_paise: bill.amount ?? edit.amountPaise ?? n.totalPaise,
+      tolerance_pct: SAME_AMOUNT_PCT,
+      day_of_period: day,
+      next_due_on: bill.due,
+      last_seen_on: bill.paidOn ?? (have?.["deleted"] === 0 ? (have["last_seen_on"] ?? null) : null),
+      active: edit.stopped || bill.old ? 0 : 1,
+    });
+  }
+  for (const s of env.db.all<{ id: string }>(`SELECT id FROM recurring_series WHERE deleted = 0 AND id LIKE '${TOLD}%'`)) if (!use.has(s.id)) await env.engine.remove("recurring_series", s.id);
+}
+
 /** An entry without a chain of payments: one you added or changed, or one from the tracker. A single payment that fits
  * marks it paid. A due date that is a whole period old moves on. */
-async function followByHand(env: RecurringEnv, s: Row, edit: RecurringEdit, open: Payment[], today: string, known: Set<string>, hasPayments: boolean): Promise<void> {
+async function followByHand(env: RecurringEnv, s: Row, edit: RecurringEdit, open: Payment[], today: string, known: Set<string>, hasPayments: boolean, told: BillTold): Promise<void> {
   const id = String(s["id"]);
   const iv = intervalOf(String(s["interval"]));
   const day = edit.day ?? (typeof s["day_of_period"] === "number" ? s["day_of_period"] : null);
@@ -440,7 +476,13 @@ async function followByHand(env: RecurringEnv, s: Row, edit: RecurringEdit, open
   }
   while (due !== null && dayDiff(today, due) > iv.length) due = nextDue(iv, due, day);
   const active = edit.stopped ? 0 : edit.manual || known.has(id) || (hasPayments && seen !== null && dayDiff(today, seen) <= 2 * iv.length) ? 1 : 0;
-  await put(env, id, { next_due_on: due, last_seen_on: seen, active });
+  const bill = told.take({ id, kind: String(s["kind"]), name, amount, card: null, edit, due, iv, day });
+  await put(env, id, {
+    next_due_on: bill?.due ?? due,
+    last_seen_on: bill?.paidOn && (seen === null || bill.paidOn > seen) ? bill.paidOn : seen,
+    active: bill?.open && !edit.stopped ? 1 : active,
+    ...(bill?.amount ? { amount_typical_paise: bill.amount } : bill && edit.amountPaise ? { amount_typical_paise: edit.amountPaise } : {}),
+  });
 }
 
 /** The kind of active series a payee belongs to, for the recurrence rule layer. */
@@ -519,8 +561,21 @@ export async function setRecurringStopped(env: RecurringEnv, id: string, stopped
 /** Five years of monthly payments. */
 const PAID_LOG = 60;
 
+/** How an entry was before "I paid this", to take a wrong tap back. */
+export interface BeforePaid {
+  id: string;
+  edit: RecurringEdit;
+  lastSeenOn: SqlValue;
+  nextDueOn: SqlValue;
+}
+
+export async function undoPaid(env: RecurringEnv, b: BeforePaid): Promise<void> {
+  await saveRecurringEdit(env, b.id, b.edit);
+  await put(env, b.id, { last_seen_on: b.lastSeenOn, next_due_on: b.nextDueOn });
+}
+
 /** "I paid this": for a payment the app cannot see. The next due date moves on. */
-export async function markRecurringPaid(env: RecurringEnv, id: string, day: string): Promise<void> {
+export async function markRecurringPaid(env: RecurringEnv, id: string, day: string): Promise<BeforePaid> {
   const s = env.engine.get("recurring_series", id);
   if (!s || s["deleted"] === 1 || !isDay(day)) throw new Error("This entry is no longer here");
   const edit = recurringEdit(env.db, id);
@@ -532,7 +587,9 @@ export async function markRecurringPaid(env: RecurringEnv, id: string, day: stri
     paidOn: day,
     paidLog: [...(edit.paidLog ?? []).filter((p) => p.day !== day), { day, paise: Number(s["amount_typical_paise"] ?? 0) }].slice(-PAID_LOG),
   });
+  const before: BeforePaid = { id, edit, lastSeenOn: s["last_seen_on"] ?? null, nextDueOn: s["next_due_on"] ?? null };
   await put(env, id, { last_seen_on: day, next_due_on: next });
+  return before;
 }
 
 /** Remove an entry you added. One the app found can only be stopped, or it would be found again. */

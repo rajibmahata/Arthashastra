@@ -422,6 +422,7 @@ export * from "./alerts";
 export * from "./flow";
 export * from "./recurring";
 export * from "./recurring-month";
+export { monthBills, type MonthBill, type MonthBills } from "./month-bills";
 
 // ------------------------------------------------------------------ accounts
 

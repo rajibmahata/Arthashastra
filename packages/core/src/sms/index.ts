@@ -7,6 +7,7 @@ import type { ProcessApi, SmsIn, SmsResult } from "../agents/process-api";
 import { parseSms } from "./parse";
 
 export { parseSms, type ParsedSms, type ReadResult } from "./parse";
+export { readBill, type BillText } from "./bill";
 export { extractCodes, modeFor } from "./codes";
 
 /** What /process/sms answered, computed on the phone. Same second line of defence: only bank senders, no codes, no scams. */

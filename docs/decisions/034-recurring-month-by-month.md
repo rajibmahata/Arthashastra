@@ -1,6 +1,6 @@
 # 034 Recurring costs month by month
 
-Date: 2027-01-01 (CR-096). The owner found the Recurring page slow to read, and asked for the recurring cost of each month and the last payment of each item. A sample was drawn and the page was built like it. The owner has not approved the design yet.
+Date: 2027-01-01 (CR-096). The owner found the Recurring page slow to read, and asked for the recurring cost of each month and the last payment of each item. A sample was drawn and the page was built like it. The owner merged it the same day.
 
 ## Decided
 - **One month at a time.** The top of the page says what the month comes to, what is paid and what is still to come. Before, it was an average month.
