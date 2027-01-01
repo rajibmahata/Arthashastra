@@ -7,8 +7,9 @@ import { importPaymentList } from "@arthashastra/core/src/agents/payment-list";
 import { importCas, importExcel, proposeExcel, saveMapping, savedMapping, NoMapping } from "@arthashastra/core/src/agents/portfolio";
 import { AccountMismatch, importStatement, NeedAccount } from "@arthashastra/core/src/agents/statement";
 import { accountList } from "@arthashastra/core/src/views/index";
-import { Card, DashboardReady, FilterChips, FormError, HeroChip, Icon, IconTile, InfoBanner, PrimaryButton, SecondaryButton, StatementGuide, SubScreen, Text, TextField, ToggleRow } from "../components";
+import { Card, CasGuide, DashboardReady, FilterChips, FormError, HeroChip, Icon, IconTile, InfoBanner, PrimaryButton, SecondaryButton, StatementGuide, SubScreen, Text, TextField, ToggleRow } from "../components";
 import { pickNamedFile, useAction } from "../lib/account";
+import type { CasWay } from "../lib/cas-guide";
 import { useDevice, useView } from "../lib/device";
 import { firstLook } from "../lib/first-look";
 import { formatDay, formatINR } from "../lib/format";
@@ -24,20 +25,20 @@ const HELP: Record<Kind, string> = {
   any: "A bank or card statement, a CAS, your own list of payments or your tracker. The app finds out what it is. The file is read and forgotten: the server keeps nothing. If it has a password, type it here. It is used once and never saved.",
   payments: "A sheet with a date, what it was and an amount on each line. Income and expense columns, and a category column, are read too. Payments the app already has are not added twice.",
   statement: "A PDF, Excel, CSV, text or HTML statement from your bank or card. The file is read and forgotten: the server keeps nothing. If it has a password, type it here. It is used once and never saved.",
-  cas: "The consolidated account statement for mutual funds and demat holdings. The file is read and forgotten. If it has a password, type it here. It is used once and never saved.",
+  cas: "A CAS is one free PDF that lists all your mutual funds and the shares in your demat account. Upload a new one each month to stay up to date. The file is read and forgotten. Its password is used once and never saved.",
   excel: "A spreadsheet of your fixed deposits, PPF, EPF and loans. The columns are matched once and remembered.",
 };
 const FIELD_WORDS: Record<string, string> = { name: "Name", value: "Current value", kind: "Type", maturity_on: "Maturity date", premium_due_on: "Premium due date", emi: "Monthly EMI" };
 
 /** Plain words for what the server can say about a file. */
-function uploadError(e: unknown): string {
+function uploadError(e: unknown, cas: boolean): string {
   if (e instanceof NoMapping) return "Choose how the columns match first";
   if (e instanceof ProcessHttpError) {
     switch (e.code) {
       case "password-required":
         return "This file needs a password. Tick the box and type it";
       case "wrong-password":
-        return "That password does not open the file";
+        return cas ? "That password does not open the file. From CDSL or NSDL it is your PAN in capital letters. From CAMS or KFintech it is the one you chose" : "That password does not open the file";
       case "unsupported-file":
         return "This file type is not supported. Use a PDF, Excel, CSV, text, HTML, ODS or ZIP file";
       case "picture-file":
@@ -55,6 +56,10 @@ function uploadError(e: unknown): string {
         return "We could not find the columns. Check that the sheet has a header row";
       case "file-too-large":
         return "This file is too large";
+      case "unreadable-cas":
+        return "We could not read this as a CAS. Use the PDF just as it came from CDSL, NSDL, CAMS or KFintech";
+      case "unsupported-cas":
+        return "A CAS is a PDF. Choose the PDF from CDSL, NSDL, CAMS or KFintech";
       case "unreadable-statement":
         return "We could not read this statement. Try another format from your bank, such as Excel or CSV";
     }
@@ -92,7 +97,8 @@ function UploadForm({ asked, guided }: { asked: Kind; guided: boolean }) {
   // Which account of a file with several: 0 is the one with the most lines.
   const [section, setSection] = useState(0);
   const [more, setMore] = useState(0);
-  const [locked, setLocked] = useState(false);
+  const [locked, setLocked] = useState(asked === "cas"); // a CAS always comes with one
+  const [way, setWay] = useState<CasWay | null>(null);
   const [password, setPassword] = useState("");
   // "auto" reads the account from the statement; "new" adds one by hand; otherwise an account id.
   const [accountId, setAccountId] = useState<string>("auto");
@@ -226,7 +232,7 @@ function UploadForm({ asked, guided }: { asked: Kind; guided: boolean }) {
           setConfirmMismatch(true);
           return;
         }
-        setError(uploadError(e));
+        setError(uploadError(e, kind === "cas"));
       } finally {
         setPassword(""); // the password is never kept
       }
@@ -285,6 +291,7 @@ function UploadForm({ asked, guided }: { asked: Kind; guided: boolean }) {
             </Text>
             <HeroChip text="Read once, never kept on the server" />
           </View>
+          {asked === "cas" ? <CasGuide way={way} onWay={setWay} /> : null}
           {kind === "statement" ? (
             <View className="gap-2">
               <Text variant="label-md" className="text-on-surface-variant">
