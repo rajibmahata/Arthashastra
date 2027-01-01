@@ -1,55 +1,56 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
-import { istDay } from "@arthashastra/core/src/agents/ledger";
+import { View } from "react-native";
 import { setSide } from "@arthashastra/core/src/agents/set-purpose";
-import { dueCalendar, monthOf, recurringView, shiftMonth } from "@arthashastra/core/src/views/index";
-import { Card, DueRow, EmptyState, EntryRow, Icon, InsightCard, InsightRow, RecurringHero, SecondaryButton, SectionHeader, SegmentedToggle, ShopRow, SideSection, TabScreen, Text, UnsortedCard, WeekStrip } from "../../components";
+import { dueCalendar, monthOf, recurringMonth, recurringView, shiftMonth } from "@arthashastra/core/src/views/index";
+import { Card, DueRow, EmptyState, EntryRow, IconButton, InsightCard, InsightRow, MonthBars, MonthHero, MonthSide, MonthSwitcher, SecondaryButton, SectionHeader, ShopRow, TabScreen, Text, UnsortedCard } from "../../components";
 import { useDevice, useView } from "../../lib/device";
-import { formatINR } from "../../lib/format";
-import { weekAhead } from "../../lib/home";
-import { kindLook } from "../../lib/recurring";
+import { formatINR, monthOnly } from "../../lib/format";
+import { kindLook, monthChange } from "../../lib/recurring";
 
-const WEEK = 6;
-
+/** Recurring costs one month at a time (CR-096): what is paid, what is still to come, and when each was last paid. */
 export default function Recurring() {
   const router = useRouter();
-  const [view, setView] = useState<"list" | "calendar">("list");
-  const [month, setMonth] = useState<string | null>(null);
   const device = useDevice();
+  const [calendar, setCalendar] = useState(false);
+  /** Null is this month, also after midnight on the last day. */
+  const [picked, setPicked] = useState<string | null>(null);
   const { data: r } = useView((db, now) => recurringView(db, now));
-  const week = weekAhead(istDay(new Date(device.now()).toISOString()), (r?.upcoming ?? []).map((d) => d.dueOn));
-  const { data: cal } = useView((db, now) => dueCalendar(db, month ?? monthOf(new Date(now).toISOString())), [month]);
+  const { data: m } = useView((db, now) => recurringMonth(db, now, picked), [picked]);
+  const thisMonth = monthOf(new Date(device.now()).toISOString());
+  const month = calendar ? (picked ?? thisMonth) : (m?.month ?? thisMonth);
+  const { data: cal } = useView((db) => (calendar ? dueCalendar(db, month) : null), [calendar, month]);
+  const go = (to: string): void => setPicked(to === thisMonth ? null : to);
   const open = (id: string): void => router.push({ pathname: "/recurring-item", params: { id, from: "/recurring" } } as never);
-  const add = <SecondaryButton icon="add" label="Add one yourself" onPress={() => router.push("/recurring-item?from=%2Frecurring" as never)} />;
-  const unsorted = (r?.entries ?? []).filter((e) => e.list === "unsorted");
-  const cards = (r?.entries ?? []).filter((e) => e.list === "card");
-  const income = (r?.entries ?? []).filter((e) => e.list === "income");
-  const soon = (r?.upcoming ?? []).filter((d) => d.daysUntil <= WEEK);
+  const addOne = (): void => router.push("/recurring-item?from=%2Frecurring" as never);
+  const entries = r?.entries ?? [];
+  const unsorted = entries.filter((e) => e.list === "unsorted");
+  const apart = entries.filter((e) => e.list === "card" || e.list === "income");
+  const before = m && m.beforePaise !== null ? shiftMonth(m.month, -1) : null;
+  const tools = r && !r.empty ? (
+    <View className="flex-row">
+      <IconButton icon={calendar ? "receipt_long" : "calendar_month"} label={calendar ? "Show the list" : "Show the calendar"} onPress={() => { setCalendar(!calendar); if (picked && picked > thisMonth) setPicked(null); }} />
+      <IconButton icon="add" label="Add one yourself" onPress={addOne} />
+    </View>
+  ) : null;
   return (
-    <TabScreen title="Recurring">
+    <TabScreen title="Recurring" trailing={tools}>
       {r?.empty ? (
         <>
           <EmptyState icon="event_repeat" title="Nothing repeats yet" text="After three payments to the same place at a steady gap, Arthashastra spots the pattern and shows it here. You can also add rent, bills or an EMI yourself." />
-          {add}
+          <SecondaryButton icon="add" label="Add one yourself" onPress={addOne} />
         </>
-      ) : r ? (
+      ) : r && m ? (
         <>
-          <RecurringHero expensesPaise={r.expenses.monthlyPaise} investmentsPaise={r.investments.monthlyPaise} />
-          <SegmentedToggle options={[{ id: "list", label: "List" }, { id: "calendar", label: "Calendar" }] as const} value={view} onChange={setView} />
-          {view === "calendar" && cal ? (
-            <Calendar cal={cal} onShift={(n) => setMonth(shiftMonth(cal.month, n))} onOpen={open} />
+          <MonthSwitcher month={month} onPrev={() => go(shiftMonth(month, -1))} onNext={() => go(shiftMonth(month, 1))} canPrev={month > m.firstMonth} canNext={calendar || month < thisMonth} />
+          {calendar && cal ? (
+            <Calendar cal={cal} onOpen={open} />
           ) : (
             <>
-              <SideSection
-                side="expense"
-                section={r.expenses}
-                empty="Nothing repeats here yet."
-                note={r.fixedCostsPaise < r.expenses.monthlyPaise && r.fixedCostsPaise > 0 ? `${formatINR(r.fixedCostsPaise)} of this has a due date. Shops are your average of the last months.` : undefined}
-                onOpen={open}
-              />
-              <SideSection side="investment" section={r.investments} empty="No SIP, PPF or other regular investment found yet." onOpen={open} />
-              {unsorted.length > 0 ? (
+              <MonthHero m={m} change={!m.current && before !== null ? monthChange(m.totalPaise, m.beforePaise!, before) : null} />
+              <MonthSide side="expense" section={m.expenses} current={m.current} before={before} empty="No recurring expense in this month." onOpen={open} />
+              <MonthSide side="investment" section={m.investments} current={m.current} before={before} empty="No SIP, PPF or other regular investment in this month." onOpen={open} />
+              {m.current && unsorted.length > 0 ? (
                 <View className="gap-3">
                   <SectionHeader title="What are these for?" trailing={String(unsorted.length)} />
                   {unsorted.map((e) => (
@@ -57,7 +58,13 @@ export default function Recurring() {
                   ))}
                 </View>
               ) : null}
-              {r.radar.length > 0 ? (
+              {m.history.length > 1 ? (
+                <View className="gap-2">
+                  <SectionHeader title={`Last ${m.history.length} months`} />
+                  <MonthBars history={m.history} selected={m.month} onPick={go} />
+                </View>
+              ) : null}
+              {m.current && r.radar.length > 0 ? (
                 <View className="gap-3">
                   <SectionHeader title="Radar alerts" trailing={`${r.radar.length} ${r.radar.length === 1 ? "alert" : "alerts"}`} />
                   <InsightRow>
@@ -67,55 +74,22 @@ export default function Recurring() {
                   </InsightRow>
                 </View>
               ) : null}
-              {r.overdue.length > 0 ? (
+              {m.current && apart.length > 0 ? (
                 <View className="gap-2">
-                  <SectionHeader title="Not seen yet" trailing={formatINR(r.overduePaise, { compact: true })} />
+                  <SectionHeader title="Not in the totals" />
                   <Card>
-                    {r.overdue.map((d) => (
-                      <DueRow key={d.id} icon={kindLook(d.kind).icon} name={d.name} sub={d.accountLast4 ? `xx${d.accountLast4}` : undefined} amountPaise={d.amountPaise} daysUntil={d.daysUntil} tone="bad" onPress={() => open(d.id)} />
-                    ))}
-                  </Card>
-                  <Text variant="body-sm" className="text-on-surface-variant">
-                    The day has passed and the app has not seen the payment. If you paid it another way, open it and tap I paid this.
-                  </Text>
-                </View>
-              ) : null}
-              <SectionHeader title="Next 7 days" trailing={r.weekPaise > 0 ? `${formatINR(r.weekPaise)} due` : undefined} />
-              <WeekStrip days={week} />
-              <Card>
-                {soon.length === 0 ? (
-                  <Text variant="body-md" className="py-2 text-on-surface-variant">
-                    Nothing is due in the next 7 days.
-                  </Text>
-                ) : null}
-                {soon.map((d) => (
-                  <DueRow key={d.id} icon={kindLook(d.kind).icon} name={d.name} sub={d.accountLast4 ? `xx${d.accountLast4}` : undefined} amountPaise={d.amountPaise} daysUntil={d.daysUntil} onPress={() => open(d.id)} />
-                ))}
-              </Card>
-              {cards.length > 0 ? (
-                <View className="gap-2">
-                  <SectionHeader title="Card bills, not in the totals" />
-                  <Card>
-                    {cards.map((e) => (
+                    {apart.map((e) => (
                       <EntryRow key={e.id} e={e} onPress={() => open(e.id)} />
                     ))}
                   </Card>
-                  <Text variant="body-sm" className="text-on-surface-variant">
-                    The usual size of the bill. It is not added, because the purchases on the card are already counted.
-                  </Text>
+                  {apart.some((e) => e.list === "card") ? (
+                    <Text variant="body-sm" className="text-on-surface-variant">
+                      A card bill is not added, because the purchases on the card are already counted.
+                    </Text>
+                  ) : null}
                 </View>
               ) : null}
-              {income.length > 0 ? (
-                <View className="gap-2">
-                  <SectionHeader title="Money coming in" />
-                  <Card>
-                    {income.map((e) => (
-                      <EntryRow key={e.id} e={e} onPress={() => open(e.id)} />
-                    ))}
-                  </Card>
-                </View>
-              ) : null}
-              {r.stopped.length + r.stoppedShops.length > 0 ? (
+              {m.current && r.stopped.length + r.stoppedShops.length > 0 ? (
                 <View className="gap-2">
                   <SectionHeader title="Stopped by you" />
                   <Card>
@@ -128,7 +102,6 @@ export default function Recurring() {
                   </Card>
                 </View>
               ) : null}
-              {add}
             </>
           )}
         </>
@@ -137,27 +110,15 @@ export default function Recurring() {
   );
 }
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-function Calendar({ cal, onShift, onOpen }: { cal: ReturnType<typeof dueCalendar>; onShift: (n: number) => void; onOpen: (id: string) => void }) {
-  const [y, m] = cal.month.split("-").map(Number) as [number, number];
+function Calendar({ cal, onOpen }: { cal: ReturnType<typeof dueCalendar>; onOpen: (id: string) => void }) {
+  const name = monthOnly(cal.month);
   const due = cal.weeks.flat().filter((c) => c && c.items.length > 0);
   return (
     <View className="gap-3">
-      <View className="flex-row items-center justify-between">
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => onShift(-1)} className="h-11 w-11 items-center justify-center">
-          <Icon name="chevron_left" />
-        </Pressable>
-        <Text variant="title-lg" accessibilityRole="header">
-          {MONTHS[m - 1]} {y}
-        </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => onShift(1)} className="h-11 w-11 items-center justify-center">
-          <Icon name="chevron_right" />
-        </Pressable>
-      </View>
       <Text variant="body-sm" className="text-on-surface-variant">
-        {cal.count} {cal.count === 1 ? "payment" : "payments"}, {formatINR(cal.totalPaise)} due in {MONTHS[m - 1]}
+        {cal.count} {cal.count === 1 ? "payment" : "payments"}, {formatINR(cal.totalPaise)} due in {name}
       </Text>
       <Card>
         <View className="flex-row">
@@ -188,7 +149,7 @@ function Calendar({ cal, onShift, onOpen }: { cal: ReturnType<typeof dueCalendar
         {due.length === 0 ? <Text variant="body-md">Nothing is due this month.</Text> : null}
         {due.flatMap((c) =>
           c!.items.map((it) => (
-            <DueRow key={`${c!.day}-${it.id}`} name={it.name} onPress={() => onOpen(it.id)} icon={kindLook(it.kind).icon} sub={kindLook(it.kind).label} whenText={`${c!.dayOfMonth} ${MONTHS[m - 1]}`} amountPaise={it.amountPaise} daysUntil={0} tone="neutral" />
+            <DueRow key={`${c!.day}-${it.id}`} name={it.name} onPress={() => onOpen(it.id)} icon={kindLook(it.kind).icon} sub={kindLook(it.kind).label} whenText={`${c!.dayOfMonth} ${name}`} amountPaise={it.amountPaise} daysUntil={0} tone="neutral" />
           )),
         )}
       </Card>

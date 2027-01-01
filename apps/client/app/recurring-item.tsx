@@ -229,7 +229,7 @@ function EntryItem({ id, from }: { id: string | undefined; from: string | undefi
       ) : null}
       <Card>
         <Line label={income ? "Next expected" : "Next due"} value={e.dueOn && !e.stopped ? formatDay(e.dueOn, true) : "Not set"} />
-        <Line label={income ? "Last received" : "Last paid"} value={e.lastPaidOn ? formatDay(e.lastPaidOn, true) : "Not seen yet"} />
+        <Line label={income ? "Last received" : "Last paid"} value={e.lastPaidOn ? `${e.payments[0]?.day === e.lastPaidOn ? `${formatINR(e.payments[0].amountPaise)} on ` : ""}${formatDay(e.lastPaidOn, true)}` : "Not seen yet"} />
         {e.interval !== "monthly" && e.amountPaise > 0 ? <Line label="Comes to, a month" value={formatINR(e.monthlyPaise)} /> : null}
         {e.accountLast4 ? <Line label="Account" value={`xx${e.accountLast4}`} /> : null}
         <Line label="Where it is from" value={SOURCE[e.source]} />

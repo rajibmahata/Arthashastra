@@ -516,18 +516,24 @@ try {
     await page.getByLabel("Search", { exact: true }).fill("zzzz-none");
     await text("Nothing matches");
     await tab("Recurring", /^Recurring$/);
-    await text("Goes out every month");
-    await heading("Recurring expenses");
-    await heading("Recurring investments");
+    await text("Recurring this month");
+    await heading("Expenses");
+    await heading("Investments");
     await text("Radar alerts");
-    await page.getByRole("radio", { name: "Calendar", exact: true }).click();
+    await press("Show the calendar");
     await text("payments,");
     await text(" due in ");
     await text("Mon");
     await check("recurring-calendar");
     await page.getByRole("button", { name: "Previous month" }).click();
     await text("payments,");
-    await page.getByRole("radio", { name: "List", exact: true }).click();
+    await press("Show the list");
+    // a month before: what was paid, and no row still to come (CR-096)
+    await text("Recurring in November");
+    if (await page.getByText("Still to come").count()) throw new Error("a past month has something still to come");
+    await check("recurring-month-before");
+    await press("Next month");
+    await text("Recurring this month");
     await tab("Wealth", "Wealth");
     await text("Net worth");
     // Alerts is opened from the bell in the header, not from a tab.
@@ -853,13 +859,20 @@ try {
     if (await page.getByText("Tip 1 of 3").count()) throw new Error("the tips came back");
 
     await tab("Recurring", /^Recurring$/);
-    // expenses and investments apart, shops with a usual month, and one tap for what the app does not know (CR-094)
-    await heading("Home and rent");
-    await heading("Mutual funds");
+    // expenses and investments apart, unpaid first, and one tap for what the app does not know (CR-094, CR-096)
+    await text("Still to come");
+    await text("Shops so far");
+    await text("Home and rent · paid 3 Dec");
+    await text("Mutual funds · paid 6 Dec");
     await text("What are these for?");
     await check("recurring-sections");
-    await page.getByRole("heading", { name: "Recurring investments" }).scrollIntoViewIfNeeded();
+    await page.getByRole("heading", { name: "Investments", exact: true }).scrollIntoViewIfNeeded();
     await check("recurring-investments");
+    await heading(/^Last \d months$/);
+    await page.getByRole("button", { name: /^₹.*Oct$/ }).click();
+    await text("Recurring in October");
+    await page.getByRole("button", { name: /^₹.*Dec$/ }).click();
+    await text("Recurring this month");
     await press("Investment");
     await page.getByText("What are these for?").waitFor({ state: "detached" });
     await page.getByRole("button", { name: /^NACH debit/ }).first().waitFor();
@@ -879,7 +892,7 @@ try {
     await text("Recurring expense · Health");
     await check("recurring-purpose");
     await back();
-    await heading(/^Health$/);
+    await text("Health · paid 7 Dec");
     await page.getByRole("button", { name: /^Rent to landlord/ }).first().click();
     await heading("Rent to landlord");
     await text("around the 3rd");
@@ -911,6 +924,8 @@ try {
     await back();
     await heading(/^Recurring$/);
     await check("recurring-list-dark");
+    await page.getByRole("heading", { name: /^Last \d months$/ }).scrollIntoViewIfNeeded();
+    await check("recurring-months-dark");
     await page.emulateMedia({ colorScheme: "light" });
     await tab("Home", "Home");
   });
