@@ -11,6 +11,7 @@ import type { SqlDb } from "../db/types";
 import type { SyncEngine } from "../sync/engine";
 import { accountFor, recordParsed, refreshParsed } from "./ledger";
 import { askedAccount, noteBalance } from "./balances";
+import { noteBill } from "./bill-notices";
 import { markIfAlert } from "./not-payment";
 import { balanceWithoutAccount, readBalances } from "../sms/parse";
 import { SMS_BATCH, type ProcessApi, type SmsResult } from "./process-api";
@@ -40,6 +41,8 @@ export interface CaptureReport {
   merged: number;
   ignored: number;
   failed: number;
+  /** Messages that gave a new or changed due date of a bill. Left out when there was none. */
+  bills?: number;
 }
 
 export const emptyReport = (): CaptureReport => ({ dropped: 0, scam: 0, known: 0, created: 0, merged: 0, ignored: 0, failed: 0 });
@@ -157,6 +160,8 @@ export async function captureSms(env: CaptureEnv, messages: SmsMessage[]): Promi
       report.scam += 1; // never stored, never sent: only counted
       continue;
     }
+    // Before the check for known messages, so the bills in messages read by an older version are found too.
+    if (await noteBill(env, message, headerCode(header))) report.bills = (report.bills ?? 0) + 1;
     const hash = await sourceHash(message);
     if (seen.has(hash) || isKnown(env.db, hash)) {
       // A payment recorded before its text was kept (or on another device) gets its message now.
@@ -220,6 +225,7 @@ export async function rereadSms(env: CaptureEnv, messages: SmsMessage[], handled
       report.scam += 1;
       continue;
     }
+    if (await noteBill(env, message, headerCode(header))) report.bills = (report.bills ?? 0) + 1;
     const hash = await sourceHash(message);
     if (handled.has(hash)) {
       report.known += 1;

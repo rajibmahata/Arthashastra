@@ -61,7 +61,7 @@ export function IconButton({ icon, label, onPress, badge }: { icon: IconName; la
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={badge ? `${label}, ${badge} new` : label}
+      accessibilityLabel={badge ? `${label}, ${badge > 9 ? "9+" : badge} new` : label}
       onPress={onPress}
       className="h-11 w-11 items-center justify-center rounded-full active:bg-surface-container-high"
     >

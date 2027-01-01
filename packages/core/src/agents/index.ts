@@ -13,6 +13,8 @@ export * from "./days";
 export * from "./alerts";
 export * from "./habits";
 export * from "./recurring";
+export * from "./bill-notices";
+export * from "./bill-questions";
 export * from "./purposes";
 export * from "./regular-shops";
 export * from "./set-purpose";

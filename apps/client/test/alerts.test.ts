@@ -4,7 +4,7 @@ import { dayChip, dueLine, lastLine, planLine, rangeWords, visitLine } from "../
 import { firedIds, planSlots, readPlan } from "../lib/plan";
 import { addSeen, claimPopup, freePopup, readSeen } from "../lib/popup";
 
-const due: AlertDue = { seriesId: "s", name: "Index Fund", kind: "sip", amountPaise: 500000, dueOn: "2026-12-19", daysUntil: 2, interval: "monthly", accountLast4: "1234", lastPaidOn: "2026-11-19", lastPaidPaise: 500000, range: null };
+const due: AlertDue = { seriesId: "s", name: "Index Fund", kind: "sip", amountPaise: 500000, dueOn: "2026-12-19", daysUntil: 2, leastPaise: null, interval: "monthly", accountLast4: "1234", lastPaidOn: "2026-11-19", lastPaidPaise: 500000, range: null };
 const shop: AlertRegular = { payeeId: "p", name: "Chicken Corner", category: "Groceries", weekday: "Sunday", on: "2026-12-20", daysUntil: 1, visits: 7, lowPaise: 50000, highPaise: 60000, monthlyPaise: 230000, months: [], thisMonthPaise: 110000, planPaise: null };
 
 describe("words of an alert (CR-093)", () => {
@@ -16,6 +16,7 @@ describe("words of an alert (CR-093)", () => {
     expect(lastLine(due)).toBe("Last time ₹5,000 on 19 Nov.");
     expect(lastLine({ ...due, range: { lowPaise: 220000, highPaise: 260000 } })).toContain("Usually ₹2,200 to ₹2,600.");
     expect(lastLine({ ...due, daysUntil: -1 })).toContain("not seen");
+    expect(lastLine({ ...due, leastPaise: 62000 })).toBe("The least to pay is ₹620.");
     expect(lastLine({ ...due, lastPaidOn: null })).toBeNull();
   });
   it("tells what a shop costs and never what to do about it", () => {

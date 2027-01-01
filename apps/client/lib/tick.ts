@@ -27,6 +27,6 @@ export async function openingTick(env: LabelEnv, email: string, now: () => numbe
 export async function newMessages(env: LabelEnv, email: string, now: () => number): Promise<boolean> {
   const r = await importSms(env, email, now());
   if (!r || r.created + r.merged + r.ignored + r.failed === 0) return false;
-  if (r.created + r.merged > 0) await runPipeline(env, notifier, now());
+  if (r.created + r.merged + (r.bills ?? 0) > 0) await runPipeline(env, notifier, now());
   return true;
 }

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { setSide } from "@arthashastra/core/src/agents/set-purpose";
 import { dueCalendar, monthOf, recurringMonth, recurringView, shiftMonth } from "@arthashastra/core/src/views/index";
-import { Card, DueRow, EmptyState, EntryRow, IconButton, InsightCard, InsightRow, RecurringBars, MonthHero, MonthSide, MonthSwitcher, SecondaryButton, SectionHeader, ShopRow, TabScreen, Text, UnsortedCard } from "../../components";
+import { BillQuestions, Card, DueRow, EmptyState, EntryRow, IconButton, InsightCard, InsightRow, RecurringBars, MonthHero, MonthSide, MonthSwitcher, SecondaryButton, SectionHeader, ShopRow, TabScreen, Text, UnsortedCard } from "../../components";
 import { useDevice, useView } from "../../lib/device";
 import { formatINR, monthOnly } from "../../lib/format";
 import { kindLook, monthChange } from "../../lib/recurring";
@@ -56,6 +56,7 @@ export default function Recurring() {
           ) : (
             <>
               <MonthHero m={m} change={!m.current && before !== null ? monthChange(m.totalPaise, m.beforePaise!, before) : null} />
+              {m.current ? <BillQuestions /> : null}
               <MonthSide side="expense" section={m.expenses} current={m.current} before={before} empty="No recurring expense in this month." onOpen={open} />
               <MonthSide side="investment" section={m.investments} current={m.current} before={before} empty="No SIP, PPF or other regular investment in this month." onOpen={open} />
               {m.current && unsorted.length > 0 ? (

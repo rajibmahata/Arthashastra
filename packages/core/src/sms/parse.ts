@@ -182,19 +182,22 @@ function dayNumber(year: number, month: number, day: number): number | null {
   return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day ? ms / DAY_MS : null;
 }
 
-function dates(body: string): number[] {
+/** Every date in the message, in order, as days since 1970, with where it starts. */
+export function datesIn(body: string): { at: number; day: number }[] {
   const found: { at: number; year: string; month: string; day: string }[] = [];
   for (const m of body.matchAll(ISO_DATE)) found.push({ at: m.index, year: m[1]!, month: m[2]!, day: m[3]! });
   for (const pattern of DATES) for (const m of body.matchAll(pattern)) found.push({ at: m.index, year: m[4]!, month: m[3]!, day: m[1]! });
   found.sort((a, b) => a.at - b.at || (a.year < b.year ? -1 : a.year > b.year ? 1 : 0));
-  const out: number[] = [];
+  const out: { at: number; day: number }[] = [];
   for (const f of found) {
     const month = /^\d+$/.test(f.month) ? Number(f.month) : MONTHS.indexOf(f.month.toLowerCase()) + 1;
     const n = dayNumber(Number(f.year) + (f.year.length === 2 ? 2000 : 0), month, Number(f.day));
-    if (n !== null) out.push(n);
+    if (n !== null) out.push({ at: f.at, day: n });
   }
   return out;
 }
+
+const dates = (body: string): number[] => datesIn(body).map((d) => d.day);
 
 /** The date and time in the message (IST), falling back to when it arrived. */
 function occurredAt(body: string, receivedMs: number): string {

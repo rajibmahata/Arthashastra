@@ -24,7 +24,7 @@ SQLite on Android (SQLCipher) and in-memory SQLite in the PWA, same schema and m
 | other_assets | kind (fd, rd, ppf, epf, nps, gold, insurance, other), name, value_paise, maturity_on, premium_due_on |
 | alerts | kind, ref_table, ref_id, due_at, payload JSON, status, notified_at |
 | chat_messages | session_id, role, content, tool_calls JSON |
-| settings | key, value JSON (thresholds, alert times, excel mapping, recovery mode). `regular:<payee id>` holds your plan for a regular shop, or that its alerts are off. `recurring:<series id>` holds what you changed on a repeating payment (name, kind, purpose, amount, interval, day, stopped, added by you, paid on, and every day you said it was paid with its amount). `recurring:shop:<payee id>` says that you follow or stopped a regular shop |
+| settings | key, value JSON (thresholds, alert times, excel mapping, recovery mode). `bill:<card or emi>\|<bank>\|<last 4>` holds the latest bill a bank wrote about: amount, least to pay, due date, last 4 digits and the day it was told, never the message. `repeat:<payee id>` holds your answer to "Does this come again?". `regular:<payee id>` holds your plan for a regular shop, or that its alerts are off. `recurring:<series id>` holds what you changed on a repeating payment (name, kind, purpose, amount, interval, day, stopped, added by you, paid on, and every day you said it was paid with its amount). `recurring:shop:<payee id>` says that you follow or stopped a regular shop |
 | local_audit | action, entity, entity_id, detail JSON, at |
 | sync_state | last_pulled_seq, pending_count, last_snapshot_seq |
 
