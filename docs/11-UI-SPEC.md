@@ -114,7 +114,7 @@ Design these in Stitch with the same Arthashastra system (preferred), or Claude 
 | S4 | Recurring calendar | Month grid of due dates | 1 |
 | S4b | Repeating payment | One entry: next due, last paid, its payments, I paid this, change, stop or remove. The same page without an id adds one | 1 |
 | S2a | What is this payment? | In the payment popup: Expense (with its category), Credit card bill, Invested, Own account, Lent, Income, Refund. For money received: Income, Expense, Credit card bill, Refund, Own account, Lent | 1 |
-| S2b | Which account did it go to? | On a move with one known side, in the payment popup and on its page: the payments that fit, or your other accounts | 1 |
+| S2b | Which account did it go to? | Right under Own account in the payment popup, and on the payment page: the payments that fit, then your other accounts with their balance. The chosen one is ticked and can be changed. A link opens it on the Accounts page (CR-097) | 1 |
 | S5 | Upload flow | File pick, password sheet (never saved), progress, result (parsed count, errors, reconciliation summary) | 1 |
 | S6 | Excel mapping | Detected columns mapped to fields, preview rows | 1 |
 | S7 | Validation status | Balance gaps, unreconciled lines, last CAS date | 1 |

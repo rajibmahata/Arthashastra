@@ -21,6 +21,8 @@ export function activityHref(filter: string, month?: string, day?: string): stri
   return q.length ? `/activity?${q.join("&")}` : "/activity";
 }
 
+/** The Accounts page, with one account on top when it is given. */
+export const accountHref = (id: string | undefined, from: string): string => `/accounts?${id ? `account=${encodeURIComponent(id)}&` : ""}from=${encodeURIComponent(from)}`;
 /** The address of a monthly report, and where its back arrow goes. */
 export const reportHref = (month: string, from?: string): string => `/report?month=${month}${from ? `&from=${encodeURIComponent(from)}` : ""}`;
 
