@@ -128,6 +128,8 @@ export interface RecurringEdit {
   stopped?: boolean;
   /** You said it was paid on this day. */
   paidOn?: string;
+  /** Every time you said so, with the amount then, newest last. The months they were paid in count them. */
+  paidLog?: { day: string; paise: number }[];
 }
 
 const EDIT = "recurring:";
@@ -514,6 +516,9 @@ export async function setRecurringStopped(env: RecurringEnv, id: string, stopped
   await put(env, id, { active: stopped ? 0 : 1 });
 }
 
+/** Five years of monthly payments. */
+const PAID_LOG = 60;
+
 /** "I paid this": for a payment the app cannot see. The next due date moves on. */
 export async function markRecurringPaid(env: RecurringEnv, id: string, day: string): Promise<void> {
   const s = env.engine.get("recurring_series", id);
@@ -522,7 +527,11 @@ export async function markRecurringPaid(env: RecurringEnv, id: string, day: stri
   const iv: Interval = intervalOf(String(s["interval"]));
   const dom = edit.day ?? (typeof s["day_of_period"] === "number" ? s["day_of_period"] : null);
   const next = typeof s["next_due_on"] === "string" ? dueAfterPaid(iv, s["next_due_on"], day, dom) : nextDue(iv, day, dom);
-  await saveRecurringEdit(env, id, { ...edit, paidOn: day });
+  await saveRecurringEdit(env, id, {
+    ...edit,
+    paidOn: day,
+    paidLog: [...(edit.paidLog ?? []).filter((p) => p.day !== day), { day, paise: Number(s["amount_typical_paise"] ?? 0) }].slice(-PAID_LOG),
+  });
   await put(env, id, { last_seen_on: day, next_due_on: next });
 }
 
