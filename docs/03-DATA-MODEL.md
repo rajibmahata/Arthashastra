@@ -24,7 +24,7 @@ SQLite on Android (SQLCipher) and in-memory SQLite in the PWA, same schema and m
 | other_assets | kind (fd, rd, ppf, epf, nps, gold, insurance, other), name, value_paise, maturity_on, premium_due_on |
 | alerts | kind, ref_table, ref_id, due_at, payload JSON, status, notified_at |
 | chat_messages | session_id, role, content, tool_calls JSON |
-| settings | key, value JSON (thresholds, alert times, excel mapping, recovery mode). `recurring:<series id>` holds what you changed on a repeating payment (name, kind, amount, interval, day, stopped, added by you, paid on) |
+| settings | key, value JSON (thresholds, alert times, excel mapping, recovery mode). `recurring:<series id>` holds what you changed on a repeating payment (name, kind, purpose, amount, interval, day, stopped, added by you, paid on). `recurring:shop:<payee id>` says that you follow or stopped a regular shop |
 | local_audit | action, entity, entity_id, detail JSON, at |
 | sync_state | last_pulled_seq, pending_count, last_snapshot_seq |
 

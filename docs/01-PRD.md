@@ -76,6 +76,7 @@ Found by checking the whole application on 2026-12-23. Each was a gap and is now
 | G31 | Accounts | Every detail of an account and its UPI IDs is changed where it stands. Check balance opens the dialler with the number the bank prints on its own website, and the SMS reply updates the balance. A bank without a confirmed number gets a note and a link to its page |
 | G32 | Activity | A day can be picked in a small calendar at the top of Activity. The list and its totals then show that day only, and the whole month when no day is picked |
 | G33 | Payment | A question about a likely duplicate shows both payments with their times and why the app asks, answers a tap at once with a loader and a tick, and offers to mark all of them in one reviewed list that can be undone |
+| G36 | Recurring | Recurring expenses and recurring investments are two sections with their own totals, grouped by purpose. Regular shops for daily needs are in the expenses with a usual month. The purpose of an item can be changed, and its payments change with it. What the app cannot label is in neither total until you choose |
 
 Known and not built: photos and scanned PDFs (no exact reading), XLSB, Word and OFX files, dates written as 20261201 or month first (they can be misread), messages in a foreign currency, removing sold holdings or old tracker rows.
 

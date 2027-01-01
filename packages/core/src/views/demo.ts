@@ -51,6 +51,8 @@ const VARIABLE: [string, number, number, string, string][] = [
 export interface DemoOptions {
   /** Add a payment that was reported twice. */
   twice?: boolean;
+  /** Add an autopay that names no one, so the app has to ask what it is for. */
+  autopay?: boolean;
   /** Add payments on the last day of each month. */
   monthEnd?: boolean;
   /** Epoch ms of "now"; the latest month is the month of this day. */
@@ -72,7 +74,7 @@ export async function seedDemo(env: { db: SqlDb; engine: SyncEngine }, opts: Dem
   const who = async (name: string): Promise<string> => {
     const have = people.get(name);
     if (have) return have;
-    const id = await engine.upsert("counterparties", { kind: "merchant", name, normalized: name.toLowerCase() });
+    const id = await engine.upsert("counterparties", { kind: "merchant", name, normalized: name === "NACH debit" ? "NACH DEBIT" : name.toLowerCase() });
     people.set(name, id);
     return id;
   };
@@ -105,6 +107,7 @@ export async function seedDemo(env: { db: SqlDb; engine: SyncEngine }, opts: Dem
     for (const m of MONTHLY) await put(`${ym}-${String(m.day).padStart(2, "0")}`, m.payee, R(latest && m.latest ? m.latest : m.rupees), "debit", m.flow, m.category);
     for (const [payee, day, rupees, flow, category] of VARIABLE) await put(`${ym}-${String(day).padStart(2, "0")}`, payee, R(flow === "transfer_person" ? rupees : Math.round(rupees * (swing[i] ?? 1))), "debit", flow, category);
   }
+  if (opts.autopay) for (const ym of months) await put(`${ym}-10`, "NACH debit", R(2200), "debit", "spending", null, "needs_review");
   if (opts.monthEnd) {
     for (const ym of months.slice(-2)) {
       const last = `${ym}-${new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5)), 0)).getUTCDate()}`;

@@ -33,7 +33,7 @@ Arthashastra keeps track of your money on your own phone. Follow these steps in 
 
 - Home shows what came in, what went out and what is left this month.
 - Activity lists every transaction. Tap one to see what it is and change it. Every label says how it was decided.
-- Recurring shows EMIs, rent and family, bills, subscriptions, SIPs, card bills and money that comes in regularly, with what is due in the next 7 days and what has not been seen yet. Tap one to see its payments, change its name, amount or day, tap I paid this, or stop following it. Add one yourself at the end of the page. A loan EMI from your tracker needs a due date once: tap Change.
+- Recurring has two sections with their own totals: recurring expenses, such as rent, EMIs, bills and the shops you go to every month, and recurring investments, such as SIPs and PPF. Each item stands under what it is for. Tap one to change that, and its payments change in Activity too. Something the app cannot place waits under What are these for, and one tap puts it in the right section. Below are card bills and money that comes in regularly, with what is due in the next 7 days and what has not been seen yet. Tap one to see its payments, change its name, amount or day, tap I paid this, or stop following it. Add one yourself at the end of the page. A loan EMI from your tracker needs a due date once: tap Change.
 - Credit cards: Accounts and Wealth show what you owe on each card, worked out from the payments the app knows. Set the figure once from your card app and it is counted from there.
 - Lent money: open a payment to a person and choose Lent. It then stands on its own line on Home, not in spending, and what comes back from that person is not income.
 - Wealth shows what you own and what you owe.
