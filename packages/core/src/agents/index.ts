@@ -19,6 +19,7 @@ export * from "./validate";
 export * from "./accounts";
 export * from "./own-moves";
 export * from "./own-name";
+export * from "./own-accounts";
 export * from "./balances";
 export * from "./savings";
 export * from "./unusual";
