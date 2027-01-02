@@ -10,5 +10,9 @@
   "13": {
     "version": "1.6.0",
     "note": "Monthly report to share as a PDF. Recurring costs month by month. Alerts for investments and regular shops. Pick the account in the payment pop-up. Own transfers no longer count as income."
+  },
+  "14": {
+    "version": "1.7.0",
+    "note": "Bill reminders repeat until a bill is paid, with due dates read from your bank messages. Home lists the bills of the month. New short steps show how to get your CAS and import it."
   }
 }
